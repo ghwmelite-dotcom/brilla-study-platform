@@ -21,7 +21,7 @@ interface GoogleSignInButtonProps {
   };
   onError?: (error: string) => void;
   disabled?: boolean;
-  turnstileToken?: string;
+  turnstileToken: string | null;
   className?: string;
 }
 
@@ -61,6 +61,10 @@ export function GoogleSignInButton({
 
   const handleClick = async () => {
     if (disabled || isLoading) return;
+    if (!turnstileToken) {
+      onError?.('Please complete the security check.');
+      return;
+    }
 
     setIsLoading(true);
     try {
@@ -77,7 +81,7 @@ export function GoogleSignInButton({
     <button
       type="button"
       onClick={handleClick}
-      disabled={disabled || isLoading}
+      disabled={disabled || isLoading || !turnstileToken}
       className={`
         w-full flex items-center justify-center gap-3
         bg-white border border-gray-300 rounded-lg py-3 px-4

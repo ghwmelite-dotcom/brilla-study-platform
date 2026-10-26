@@ -739,7 +739,8 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                   <GoogleSignInButton
                     mode="login"
                     onError={(error) => setFormErrors({ submit: error })}
-                    disabled={isLoading}
+                    disabled={isLoading || !turnstile.isVerified}
+                    turnstileToken={turnstile.token}
                   />
                   <div className="relative my-4">
                     <div className="absolute inset-0 flex items-center">
@@ -1244,8 +1245,8 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
               {/* Google Sign-Up (register mode only). Placed AFTER the form
                   fields so everything the user has chosen — plan, year group,
                   exam types, referral code, teacher credentials — is captured
-                  into the OAuth registration data. Turnstile is not needed here;
-                  the worker relies on Google's verified identity flow. */}
+                  into the OAuth registration data. OAuth initiation also uses
+                  the completed Turnstile challenge. */}
               {mode === 'register' && selectedRole && (
                 <>
                   <div className="relative my-4">
@@ -1274,7 +1275,8 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                       ...(referralCode.trim() ? { referralCode: referralCode.trim().toUpperCase() } : {}),
                     }}
                     onError={(error) => setFormErrors({ submit: error })}
-                    disabled={isLoading}
+                    disabled={isLoading || !turnstile.isVerified}
+                    turnstileToken={turnstile.token}
                   />
                 </>
               )}
