@@ -62,6 +62,23 @@ describe('examStore live subject catalogue', () => {
     });
   });
 
+  it.each([
+    ['nsmq', 'subj_nsmq_math', 'cat_nsmq_core', 'cat_nsmq_core'],
+    ['bece', 'subj_bece_math', null, 'cat_bece_core'],
+    ['bece', 'subj_bece_gh_lang', 'cat_bece_elective', 'cat_bece_elective'],
+    ['igcse', 'new-subject', 'new-category', 'new-category'],
+  ] as const)('groups %s subject %s under its catalogue heading', async (exam, id, category, expected) => {
+    useExamStore.setState({ currentExamType: exam });
+    vi.mocked(api.get).mockResolvedValue({ success: true, data: [{
+      ...apiSubject, id, exam_type_id: 'exam_' + exam, category_id: category,
+      category_name: 'Live category', category_slug: 'live',
+    }] });
+    await useExamStore.getState().fetchSubjects(exam);
+    const state = useExamStore.getState();
+    expect(state.categories.filter(c => c.id === expected)).toHaveLength(1);
+    expect(state.getCategorySubjects(expected).map(s => s.id)).toEqual([id]);
+  });
+
   it('uses live counts and availability from the requested exam', async () => {
     vi.mocked(api.get).mockResolvedValue({ success: true, data: [apiSubject] });
 

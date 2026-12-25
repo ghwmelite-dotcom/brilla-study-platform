@@ -4423,7 +4423,7 @@ export function LandingPage() {
       <PWAInstallBanner />
 
       {/* Promotional Popup */}
-      <PromoPopup onOpenAuth={handleOpenAuth} />
+      {!showAuthModal && <PromoPopup onOpenAuth={handleOpenAuth} />}
 
       {/* Floating CTA */}
       <FloatingCTA onOpenAuth={handleOpenAuth} isVisible={scrollState.showFloatingCTA} />

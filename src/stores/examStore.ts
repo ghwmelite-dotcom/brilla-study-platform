@@ -18,6 +18,9 @@ export interface ApiSubject {
   description?: string | null;
   exam_type_id?: string | null;
   category_id?: string | null;
+  category_name?: string | null;
+  category_slug?: string | null;
+  is_core?: number | boolean;
   waec_code?: string | null;
   is_active?: number | boolean;
   display_order?: number | string;
@@ -176,8 +179,30 @@ export const useExamStore = create<ExamState>()(
             return;
           }
 
+          const categories = getCategoriesByExamType(exam);
+          const defaults = new Map(getSubjectsByExamType(exam).map(s => [s.id, s]));
+          const subjects = response.data.map(row => {
+            const subject = mapApiSubject(row);
+            const fallback = defaults.get(subject.id);
+            if (!subject.categoryId && fallback && fallback.examTypeId === subject.examTypeId) {
+              subject.categoryId = fallback.categoryId;
+            }
+            if (row.category_id && row.category_name && row.category_slug && row.exam_type_id
+              && !categories.some(category => category.id === row.category_id)) {
+              categories.push({
+                id: row.category_id,
+                examTypeId: row.exam_type_id,
+                name: row.category_name,
+                slug: row.category_slug,
+                isCore: Number(row.is_core) === 1,
+                displayOrder: categories.length + 1,
+              });
+            }
+            return subject;
+          });
           set({
-            subjects: response.data.map(mapApiSubject),
+            subjects,
+            categories,
             isLoadingSubjects: false,
             error: null,
           });
