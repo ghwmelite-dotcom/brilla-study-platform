@@ -103,6 +103,18 @@ export default function Pricing() {
   const isSubscribed = isAuthenticated && subscriptionStatus?.status === 'active';
   const currentPlanId = isSubscribed ? subscriptionStatus.currentPlan?.id : null;
   const isFree = isAuthenticated && subscriptionStatus?.status === 'free';
+  const isRenewal = isAuthenticated && userRole === 'student' && subscriptionStatus?.status === 'expired';
+  const expiry = isSubscribed && subscriptionStatus.expiresAt ? Date.parse(subscriptionStatus.expiresAt) : NaN;
+  useEffect(() => {
+    if (!Number.isFinite(expiry) || expiry <= Date.now()) return;
+    const timer = window.setTimeout(() => void fetchStatus(), Math.min(expiry - Date.now() + 1000, 2_147_483_647));
+    const refresh = () => { if (Date.now() >= expiry) void fetchStatus(); };
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [expiry, fetchStatus, subscriptionStatus]);
 
   // Early bird discount
   const discountPercent = trialStatus?.discountPercent || 0;
@@ -116,7 +128,11 @@ export default function Pricing() {
             Choose Your Learning Journey
           </h1>
           <p className="text-lg text-neutral-600 max-w-2xl mx-auto">
-            Unlock your full potential with Brilla. Start with a free trial or jump right into premium features.
+            {userRole !== 'student' ? 'Choose the plan that fits your needs.' :
+              isSubscribed && Number.isFinite(expiry)
+                ? `Your access expires on ${new Date(expiry).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Accra' })} GMT. Renew here after expiry. You will not be charged automatically.`
+                : isRenewal ? 'Your student plan has expired. Choose a plan below to renew with a single payment.'
+                : 'Student plans are one-time payments. Renew manually after expiry. No automatic charges.'}
           </p>
 
           {/* Trial Banner */}
@@ -304,7 +320,7 @@ export default function Pricing() {
                         </>
                       ) : (
                         <>
-                          Get Started
+                          {isRenewal ? 'Renew Subscription' : 'Get Started'}
                           <ArrowRight className="w-4 h-4" />
                         </>
                       )}

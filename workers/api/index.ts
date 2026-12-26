@@ -17,6 +17,8 @@ import { moderationApp } from './moderation';
 import { paymentsApp, runPaymentReconciliation } from './payments';
 import { subscriptionsApp } from './subscriptions';
 import { schoolSeatsApp, adminSchoolSeatsApp, expireLapsedSchoolSeats, releaseSchoolSeat, sendSchoolRenewalReminders } from './school-seats';
+import { sendStudentRenewalReminders } from './student-renewals';
+import { paymentExceptions } from './payment-exceptions';
 import { schoolAdminApp } from './school-admin';
 import {
   affiliatesApp,
@@ -481,12 +483,14 @@ async function sendEmail(
   fromEmail: string,
   to: string,
   subject: string,
-  html: string
+  html: string,
+  deliveryKey?: string
 ): Promise<boolean> {
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
+        ...(deliveryKey ? { 'Idempotency-Key': deliveryKey } : {}),
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
@@ -497,13 +501,13 @@ async function sendEmail(
         html,
       }),
     });
-    if (!response.ok) {
+    if (!response.ok && !deliveryKey) {
       const errorData = await response.json();
       console.error('Resend API error:', errorData);
     }
     return response.ok;
   } catch (error) {
-    console.error('Email send error:', error);
+    if (!deliveryKey) console.error('Email send error:', error);
     return false;
   }
 }
@@ -11055,6 +11059,18 @@ protectedApp.get('/admin/audit/user/:userId/activity', userAuth, async (c) => {
 // ADMIN SUBSCRIPTION MANAGEMENT ENDPOINTS
 // =============================================
 
+protectedApp.get('/admin/subscriptions/exceptions', userAuth, async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  if ((c.get('user') as UserPayload).role !== 'admin') {
+    return c.json({ success: false, error: 'Admin access required' }, 403);
+  }
+  const offset = Number(c.req.query('offset') ?? 0);
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1000000) {
+    return c.json({ success: false, error: 'Invalid offset' }, 400);
+  }
+  return c.json({ success: true, data: await paymentExceptions(c.env.DB, offset) });
+});
+
 // Admin: Get subscription statistics
 protectedApp.get('/admin/subscriptions/stats', userAuth, async (c) => {
   const user = c.get('user') as UserPayload;
@@ -11069,13 +11085,15 @@ protectedApp.get('/admin/subscriptions/stats', userAuth, async (c) => {
       WHERE status = 'success'
     `).first();
 
-    // Active subscriptions (paid within last 30 days for monthly, 365 for yearly)
+    // Count current paid entitlements, not estimated periods.
     const activeSubs = await c.env.DB.prepare(`
-      SELECT COUNT(DISTINCT user_id) as count FROM payment_transactions
-      WHERE status = 'success'
-      AND (
-        (billing_cycle = 'monthly' AND created_at >= date('now', '-30 days'))
-        OR (billing_cycle = 'yearly' AND created_at >= date('now', '-365 days'))
+      SELECT COUNT(DISTINCT u.id) as count FROM users u
+      JOIN payment_transactions p ON p.user_id=u.id
+      JOIN subscription_tiers t ON t.id=p.plan_id
+      LEFT JOIN schools s ON s.id=json_extract(CASE WHEN json_valid(p.metadata) THEN p.metadata END,'$.school_id')
+      WHERE p.status='success' AND (
+        (t.user_type='school' AND julianday(s.seat_expires_at)>julianday('now')) OR
+        (t.user_type<>'school' AND p.plan_id=u.subscription_tier_id AND julianday(u.subscription_expires_at)>julianday('now'))
       )
     `).first();
 
@@ -11158,20 +11176,32 @@ protectedApp.get('/admin/subscriptions/list', userAuth, async (c) => {
         pt.user_id as userId,
         u.name as userName,
         u.email as userEmail,
-        pt.plan_type as planId,
+        pt.plan_id as planId,
         st.name as planName,
-        pt.created_at as startDate,
+        COALESCE(pt.settlement_applied_at,pt.created_at) as startDate,
+        CASE WHEN json_valid(pt.metadata) THEN json_extract(pt.metadata,'$.grantedExpiry') END AS grantedExpiry,
+        st.user_type as planAudience,
+        CASE WHEN st.user_type='school' THEN school.seat_expires_at ELSE u.subscription_expires_at END currentExpiry,
+        pt.paystack_subscription_code IS NOT NULL as recurring,
         pt.billing_cycle as billingCycle,
         pt.amount,
         pt.status as paymentStatus,
         CASE
-          WHEN pt.billing_cycle = 'monthly' AND pt.created_at >= date('now', '-30 days') THEN 'active'
-          WHEN pt.billing_cycle = 'yearly' AND pt.created_at >= date('now', '-365 days') THEN 'active'
+          WHEN st.user_type='school' AND julianday(school.seat_expires_at)>julianday('now')
+            AND pt.id=(SELECT p.id FROM payment_transactions p WHERE p.status='success'
+              AND json_extract(CASE WHEN json_valid(p.metadata) THEN p.metadata END,'$.school_id')=school.id
+              ORDER BY COALESCE(p.settlement_applied_at,p.created_at) DESC,p.id DESC LIMIT 1)
+          THEN 'active'
+          WHEN st.user_type<>'school' AND u.subscription_tier_id=pt.plan_id AND julianday(u.subscription_expires_at)>julianday('now')
+            AND pt.id=(SELECT p.id FROM payment_transactions p WHERE p.user_id=u.id AND p.status='success'
+              AND p.plan_id=pt.plan_id ORDER BY COALESCE(p.settlement_applied_at,p.created_at) DESC,p.id DESC LIMIT 1)
+          THEN 'active'
           ELSE 'expired'
         END as status
       FROM payment_transactions pt
       JOIN users u ON pt.user_id = u.id
-      LEFT JOIN subscription_tiers st ON pt.plan_type = st.id
+      LEFT JOIN subscription_tiers st ON pt.plan_id = st.id
+      LEFT JOIN schools school ON school.id=json_extract(CASE WHEN json_valid(pt.metadata) THEN pt.metadata END,'$.school_id')
       WHERE pt.status = 'success'
       ORDER BY pt.created_at DESC
       LIMIT 100
@@ -11196,10 +11226,10 @@ protectedApp.get('/admin/subscriptions/list', userAuth, async (c) => {
         planName: r.planName || 'Premium',
         status: r.status,
         billingCycle: r.billingCycle || 'monthly',
-        amount: r.amount || 50,
+        amount: r.amount,
         startDate: r.startDate,
-        endDate: endDate.toISOString(),
-        autoRenew: true,
+        endDate: r.status === 'active' ? r.currentExpiry : r.grantedExpiry || endDate.toISOString(),
+        autoRenew: r.planAudience === 'school' && Boolean(r.recurring),
       };
     });
 
@@ -13414,6 +13444,15 @@ export default {
       console.log(`School seat expiry: ${lapsed.schoolsProcessed} schools lapsed, ${lapsed.seatsExpired} seats expired`);
     } catch (error) {
       console.error('School seat expiry failed:', error);
+    }
+
+    if (event.cron === '0 */6 * * *') {
+      ctx.waitUntil(sendStudentRenewalReminders(env.DB, env.RESEND_API_KEY
+        ? (to, title, html, key) => sendEmail(env.RESEND_API_KEY as string,
+          env.FROM_EMAIL || 'Brilla Prep <noreply@brillaprep.org>', to, title, html, key)
+        : undefined)
+        .then(counts => console.log('Student expiry reminders', counts))
+        .catch(() => console.error('Student expiry reminders failed')));
     }
 
     // School seat packages (phase 2): renewal reminders to schools whose
