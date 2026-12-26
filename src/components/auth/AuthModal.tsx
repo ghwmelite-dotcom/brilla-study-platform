@@ -55,7 +55,8 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
   const { register, login, isLoading, clearError } = useAuthStore();
   const turnstile = useTurnstile();
 
-  const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [mode, setMode] = useState<AuthMode | 'forgot'>(initialMode);
+  const resetChallenge = turnstile.reset;
 
   // Sync mode with initialMode when modal opens and reset form when closed
   useEffect(() => {
@@ -96,12 +97,12 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
         setReferralValidation('idle');
         setReferralSchoolName(null);
         setGeneratedReferralCode(null);
-        turnstile.reset();
+        resetChallenge();
         clearError();
       }, 300);
       return () => clearTimeout(timer);
     }
-  }, [isOpen, clearError, turnstile]);
+  }, [isOpen, clearError, resetChallenge]);
 
   // Prefill the referral code from the ?ref= URL param — affiliate links
   // (/api/affiliates/ref/:code) land users on /register?ref=CODE, which
@@ -209,6 +210,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
 
   // Handle going back in the registration flow
   const handleRegistrationBack = () => {
+    resetChallenge();
     if (registrationStep === 'form') {
       if (selectedRole === 'student' || selectedRole === 'teacher') {
         setRegistrationStep('plan');
@@ -238,6 +240,11 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
     resetForm();
     turnstile.reset();
     setMode(newMode);
+  };
+
+  const handleGoogleError = (error: string) => {
+    setFormErrors({ submit: error });
+    resetChallenge();
   };
 
   // Live-check a referral/invite code against the public validate endpoint.
@@ -463,7 +470,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
 
           <div className="text-center">
             <h2 className="text-xl font-bold">
-              {mode === 'login'
+              {mode === 'forgot' ? 'Reset your password' : mode === 'login'
                 ? 'Welcome Back!'
                 : registrationStep === 'role'
                   ? 'Create Account'
@@ -473,7 +480,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
               }
             </h2>
             <p className="text-white/80 text-sm mt-1">
-              {mode === 'login'
+              {mode === 'forgot' ? 'Use the email you signed up with.' : mode === 'login'
                 ? 'Sign in to continue your learning journey'
                 : registrationStep === 'role'
                   ? 'Choose how you want to join Brilla'
@@ -487,7 +494,9 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6">
-          {registrationStatus === 'approved' ? (
+          {mode === 'forgot' ? (
+            <ForgotPasswordForm email={email} setEmail={setEmail} onBack={() => setMode('login')} />
+          ) : registrationStatus === 'approved' ? (
             <div className="text-center py-8">
               <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <CheckCircle2 className="w-10 h-10 text-green-600" />
@@ -727,8 +736,8 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
             // Login or Registration Form
             <form onSubmit={handleSubmit} className="space-y-4">
               {formErrors.submit && (
-                <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <div role="alert" className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                  <AlertCircle aria-hidden="true" className="w-4 h-4 flex-shrink-0" />
                   {formErrors.submit}
                 </div>
               )}
@@ -738,8 +747,8 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                 <>
                   <GoogleSignInButton
                     mode="login"
-                    onError={(error) => setFormErrors({ submit: error })}
-                    disabled={isLoading || !turnstile.isVerified}
+                    onError={handleGoogleError}
+                    disabled={isSubmitting || isLoading || !turnstile.isVerified}
                     turnstileToken={turnstile.token}
                   />
                   <div className="relative my-4">
@@ -799,13 +808,31 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">
-                  Password
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1 text-sm font-medium">
+                  <label htmlFor="auth-password" className="text-neutral-700">Password</label>
+                  {mode === 'login' && (
+                    <button
+                      type="button"
+                      disabled={isSubmitting || isLoading}
+                      className="min-h-11 text-primary hover:underline focus-visible:underline"
+                      onClick={() => {
+                        setPassword('');
+                        setShowPassword(false);
+                        setFormErrors({});
+                        clearError();
+                        resetChallenge();
+                        setMode('forgot');
+                      }}
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    id="auth-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
@@ -817,6 +844,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
                   >
                     {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -1219,6 +1247,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
               {/* Turnstile Security Check */}
               <div className="flex justify-center">
                 <Turnstile
+                  key={turnstile.widgetKey}
                   onVerify={turnstile.handleVerify}
                   onError={turnstile.handleError}
                   onExpire={turnstile.handleExpire}
@@ -1274,8 +1303,8 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                       ...(primaryExamType ? { primaryExamTypeId: primaryExamType } : {}),
                       ...(referralCode.trim() ? { referralCode: referralCode.trim().toUpperCase() } : {}),
                     }}
-                    onError={(error) => setFormErrors({ submit: error })}
-                    disabled={isLoading || !turnstile.isVerified}
+                    onError={handleGoogleError}
+                    disabled={isSubmitting || isLoading || !turnstile.isVerified}
                     turnstileToken={turnstile.token}
                   />
                 </>
@@ -1312,6 +1341,76 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function ForgotPasswordForm({ email, setEmail, onBack }: {
+  email: string;
+  setEmail: (email: string) => void;
+  onBack: () => void;
+}) {
+  const challenge = useTurnstile();
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState('');
+
+  const requestLink = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (sending || !challenge.token) return;
+    setSending(true);
+    setError('');
+    try {
+      const result = await api.forgotPassword(email.trim(), challenge.token);
+      if (result.success) {
+        setSent(true);
+      } else {
+        setError(result.error || 'Could not request a reset link. Please try again.');
+        challenge.reset();
+      }
+    } catch {
+      setError('Could not request a reset link. Check your connection and try again.');
+      challenge.reset();
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {sent ? (
+        <div role="status" className="space-y-2 text-neutral-700">
+          <h3 className="font-semibold text-neutral-900">Check your inbox</h3>
+          <p className="text-sm break-words">
+            If there’s a BrillaPrep account for {email}, we’ll send a reset link.
+            It expires in one hour. Check your spam folder too.
+          </p>
+        </div>
+      ) : (
+        <form onSubmit={requestLink} className="space-y-4">
+          <label className="block text-sm font-medium text-neutral-700">
+            Email address
+            <input
+              type="email" required autoFocus autoComplete="email" value={email}
+              disabled={sending} onChange={event => setEmail(event.target.value)}
+              className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2.5 focus:ring-2 focus:ring-primary"
+            />
+          </label>
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <div className="flex justify-center">
+            <Turnstile key={challenge.widgetKey} onVerify={challenge.handleVerify}
+              onError={challenge.handleError} onExpire={challenge.handleExpire} theme="light" />
+          </div>
+          <button type="submit" disabled={sending || !challenge.isVerified}
+            className="w-full rounded-lg bg-primary py-3 font-medium text-white disabled:opacity-50">
+            {sending ? 'Requesting link…' : 'Send reset link'}
+          </button>
+        </form>
+      )}
+      <button type="button" disabled={sending} onClick={onBack}
+        className="mx-auto flex min-h-11 items-center gap-2 text-sm font-medium text-primary hover:underline">
+        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Back to sign in
+      </button>
     </div>
   );
 }

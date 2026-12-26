@@ -1251,6 +1251,7 @@ export default function Settings() {
                   {/* Turnstile Security Check */}
                   <div className="flex justify-center pt-2">
                     <Turnstile
+                      key={passwordTurnstile.widgetKey}
                       onVerify={passwordTurnstile.handleVerify}
                       onError={passwordTurnstile.handleError}
                       onExpire={passwordTurnstile.handleExpire}

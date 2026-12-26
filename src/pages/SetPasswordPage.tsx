@@ -346,6 +346,7 @@ export function SetPasswordPage() {
             {/* Turnstile Security Check */}
             <div className="flex justify-center">
               <Turnstile
+              key={turnstile.widgetKey}
                 onVerify={turnstile.handleVerify}
                 onError={turnstile.handleError}
                 onExpire={turnstile.handleExpire}
