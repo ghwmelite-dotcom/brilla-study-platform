@@ -71,11 +71,14 @@ migrations_dir = "database/migrations"
 port = 8787
 local_protocol = "http"
 
-# Cron triggers: demo data cleanup every 6 hours, plus the weekly parent
-# progress digest on Mondays at 06:00 UTC (low-traffic hour — the digest
-# shares the Telegram 3 DM/day budget with race alerts).
+# Dedicated checkpoints only, never payment or subscription records.
+[[kv_namespaces]]
+binding = "PAYMENT_WATCH"
+id = "33ef6c52e42143bfa5402d50b20f5cf3"
+
 [triggers]
-crons = ["0 */6 * * *", "0 6 * * 1"]
+# Original maintenance and Monday digest, plus isolated read-only monitoring.
+crons = ["0 */6 * * *", "0 6 * * 1", "*/5 * * * *"]
 
 # Local development environment (wrangler dev --env dev)
 #

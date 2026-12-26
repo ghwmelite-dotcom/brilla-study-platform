@@ -1,8 +1,7 @@
 import { historicalExpirySql } from './payment-settlement';
 
 // Read-only operations queue. Never expose provider payloads or account data.
-export async function paymentExceptions(db: D1Database, offset: number) {
-  const result = await db.prepare(`
+export const paymentIssueGroups = `
     WITH issues AS (
       SELECT reference, created_at occurred,
         CASE WHEN reconciliation_checked_at IS NOT NULL AND
@@ -34,6 +33,10 @@ export async function paymentExceptions(db: D1Database, offset: number) {
       SELECT kind,reference,max(occurred) occurred FROM issues WHERE reference IS NOT NULL
       GROUP BY kind,reference
     )
+  `;
+
+export async function paymentExceptions(db: D1Database, offset: number) {
+  const result = await db.prepare(`${paymentIssueGroups}
     SELECT g.kind,g.reference,g.occurred,p.amount,p.currency,COUNT(*) OVER() total
     FROM grouped g LEFT JOIN payment_transactions p ON p.reference=g.reference
     ORDER BY datetime(g.occurred) DESC,g.reference,g.kind LIMIT 20 OFFSET ?
