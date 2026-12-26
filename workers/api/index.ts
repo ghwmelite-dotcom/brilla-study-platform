@@ -19,6 +19,7 @@ import { subscriptionsApp } from './subscriptions';
 import { schoolSeatsApp, adminSchoolSeatsApp, expireLapsedSchoolSeats, releaseSchoolSeat, sendSchoolRenewalReminders } from './school-seats';
 import { sendStudentRenewalReminders } from './student-renewals';
 import { paymentExceptions } from './payment-exceptions';
+import { runPaymentWatch } from './payment-watch';
 import { schoolAdminApp } from './school-admin';
 import {
   affiliatesApp,
@@ -90,6 +91,7 @@ import { announcementsApp } from './announcements';
 
 // Types for Cloudflare bindings
 export interface Env {
+  PAYMENT_WATCH?: KVNamespace;
   DB: D1Database;
   JWT_SECRET: string;
   SETUP_KEY?: string;
@@ -13250,6 +13252,16 @@ export default {
 
   // Scheduled handler for Cron triggers
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    // Fail closed: only the original two schedules can run mutating jobs.
+    if (event.cron !== '0 */6 * * *' && event.cron !== '0 6 * * 1') {
+      if (event.cron !== '*/5 * * * *' || env.ENVIRONMENT !== 'production') return;
+      if (!env.PAYMENT_WATCH || !env.RESEND_API_KEY || env.NOTIFICATION_EMAILS !== 'brillaprepgh@gmail.com') {
+        throw new Error('Payment watch configuration unavailable');
+      }
+      return runPaymentWatch(env.DB, env.PAYMENT_WATCH, event.scheduledTime,
+        (subject, body, key) => sendEmail(env.RESEND_API_KEY!, env.FROM_EMAIL || 'noreply@brillaprep.org',
+          env.NOTIFICATION_EMAILS!, subject, '<pre>' + escapeHtml(body) + '</pre>', key));
+    }
     console.log(`Scheduled cleanup triggered at ${new Date().toISOString()}`);
 
     try {
