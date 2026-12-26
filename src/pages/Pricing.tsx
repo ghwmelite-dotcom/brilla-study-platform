@@ -98,8 +98,10 @@ export default function Pricing() {
   )?.priceMonthly ?? null;
 
   const hasTrialAvailable = !trialStatus && subscriptionStatus?.status === 'free';
-  const isOnTrial = subscriptionStatus?.status === 'trial';
-  const isSubscribed = subscriptionStatus?.status === 'active';
+  const isOnTrial = isAuthenticated && subscriptionStatus?.status === 'trial';
+  const isSubscribed = isAuthenticated && subscriptionStatus?.status === 'active';
+  const currentPlanId = isSubscribed ? subscriptionStatus.currentPlan?.id : null;
+  const isFree = isAuthenticated && subscriptionStatus?.status === 'free';
 
   // Early bird discount
   const discountPercent = trialStatus?.discountPercent || 0;
@@ -175,12 +177,11 @@ export default function Pricing() {
               ))}
             </ul>
 
-            <button
-              disabled={isSubscribed || isOnTrial}
-              className="w-full py-3 px-4 rounded-xl border border-neutral-300 text-neutral-700 font-medium hover:bg-neutral-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isSubscribed ? 'Current Plan' : isOnTrial ? 'On Trial' : 'Current Plan'}
-            </button>
+            {(isFree || isOnTrial) && (
+              <p className="w-full py-3 px-4 rounded-xl border border-neutral-300 text-neutral-700 font-medium text-center">
+                {isOnTrial ? 'On Trial' : 'Current Plan'}
+              </p>
+            )}
           </div>
 
           {/* Premium Plans */}
@@ -278,29 +279,35 @@ export default function Pricing() {
                     )}
                   </ul>
 
-                  <button
-                    onClick={() => handleSelectPlan(plan)}
-                    disabled={isProcessing || isSubscribed || price == null}
-                    className={`w-full py-3 px-4 rounded-xl font-medium transition-all flex items-center justify-center gap-2 ${
-                      isPopular
-                        ? 'bg-primary text-white hover:bg-primary-dark'
-                        : 'bg-neutral-900 text-white hover:bg-neutral-800'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
-                  >
-                    {isProcessing && selectedPlan === plan.id ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        Processing...
-                      </>
-                    ) : isSubscribed ? (
-                      'Current Plan'
-                    ) : (
-                      <>
-                        Get Started
-                        <ArrowRight className="w-4 h-4" />
-                      </>
-                    )}
-                  </button>
+                  {currentPlanId === plan.id && (
+                    <p className="flex items-center justify-center gap-2 rounded-xl bg-primary-50 py-3 font-medium text-primary">
+                      <Check aria-hidden="true" className="w-4 h-4" />
+                      Current Plan
+                    </p>
+                  )}
+                  {!isSubscribed && (
+                    <button
+                      onClick={() => handleSelectPlan(plan)}
+                      disabled={isProcessing || price == null}
+                      className={`w-full py-3 px-4 rounded-xl font-medium transition-all flex items-center justify-center gap-2 ${
+                        isPopular
+                          ? 'bg-primary text-white hover:bg-primary-dark'
+                          : 'bg-neutral-900 text-white hover:bg-neutral-800'
+                      } disabled:opacity-50 disabled:cursor-not-allowed`}
+                    >
+                      {isProcessing && selectedPlan === plan.id ? (
+                        <>
+                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          Processing...
+                        </>
+                      ) : (
+                        <>
+                          Get Started
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               );
             })}
