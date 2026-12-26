@@ -10,6 +10,8 @@ import {
 import { getActiveCycleForUser, recordRaceCrossingIfReached } from './points';
 import {
   isTerminalProviderFailure,
+  historicalExpirySql,
+  recordHistoricalReview,
   reconcilePendingSubscriptionPayments,
   sanitizeProviderTransaction,
   settleRecurringSchoolPlanCharge,
@@ -311,7 +313,7 @@ paymentsApp.post('/initialize', requireAuth, async (c) => {
     }
 
     // Reserve the checkout in one serialized write, including across tabs.
-    // Only a terminal result releases a pending reservation, never a timeout alone.
+    // Exclude explicitly reviewed historical attempts, never age out a live reservation.
     const transactionId = crypto.randomUUID();
     const reservation = await c.env.DB.prepare(`
       INSERT INTO payment_transactions (
@@ -323,6 +325,7 @@ paymentsApp.post('/initialize', requireAuth, async (c) => {
           AND julianday(subscription_expires_at) > julianday('now')
       ) AND NOT EXISTS (
         SELECT 1 FROM payment_transactions WHERE user_id = ? AND status = 'pending'
+          AND NOT (${historicalExpirySql})
           AND reference GLOB 'SUB_*'
       )
     `).bind(
@@ -344,6 +347,7 @@ paymentsApp.post('/initialize', requireAuth, async (c) => {
         UPDATE payment_transactions SET reconciliation_checked_at = datetime('now')
         WHERE id = (
           SELECT id FROM payment_transactions WHERE user_id = ? AND status = 'pending'
+            AND NOT (${historicalExpirySql})
             AND reference GLOB 'SUB_*' AND settlement_applied_at IS NULL
           ORDER BY created_at DESC LIMIT 1
         ) AND datetime(COALESCE(reconciliation_checked_at, created_at)) <= datetime('now', '-1 minute')
@@ -351,12 +355,13 @@ paymentsApp.post('/initialize', requireAuth, async (c) => {
       `).bind(userId).first<{ reference: string }>();
       if (pending?.reference) {
         const checked = await verifyPaystackTransaction(c.env.PAYSTACK_SECRET_KEY, pending.reference);
-        if (checked.ok && checked.data) {
+        if (checked.ok && checked.data && checked.data.reference === pending.reference) {
           const status = sanitizeProviderTransaction(checked.data).status;
           if (isTerminalProviderFailure(status)) {
             const released = await c.env.DB.prepare(`
               UPDATE payment_transactions SET status = 'failed', paystack_response = ?
               WHERE reference = ? AND status = 'pending' AND settlement_applied_at IS NULL
+                AND NOT (${historicalExpirySql})
             `).bind(JSON.stringify(sanitizeProviderTransaction(checked.data)), pending.reference).run();
             if (released.meta.changes === 1) {
               return c.json({ success: false, error: 'Your previous payment was unsuccessful. You can now start a new checkout.' }, 409);
@@ -478,6 +483,9 @@ paymentsApp.get('/verify/:reference', requireAuth, async (c) => {
     }
 
     const provider = sanitizeProviderTransaction(verification.data);
+    if (provider.reference !== reference) {
+      return c.json({ success: false, error: 'Payment reference mismatch' }, 502);
+    }
     if (provider.status !== 'success') {
       const terminal = isTerminalProviderFailure(provider.status);
       await c.env.DB.prepare(`
@@ -488,6 +496,7 @@ paymentsApp.get('/verify/:reference', requireAuth, async (c) => {
         WHERE reference = ?
           AND status = 'pending'
           AND settlement_applied_at IS NULL
+          AND NOT (${historicalExpirySql})
       `).bind(
         terminal ? 1 : 0,
         JSON.stringify(provider),
@@ -507,6 +516,9 @@ paymentsApp.get('/verify/:reference', requireAuth, async (c) => {
       'callback',
     );
 
+    if (settlement.outcome === 'late_review') {
+      return c.json({ success: false, error: 'An earlier payment needs review. Please contact support before paying again.' }, 409);
+    }
     if (settlement.outcome === 'mismatch') {
       console.error('ALERT: provider-confirmed payment did not match the stored transaction');
       return c.json({ success: false, error: 'Payment amount mismatch' }, 400);
@@ -920,7 +932,12 @@ paymentsApp.post('/webhook', async (c) => {
           c.env.PAYSTACK_SECRET_KEY,
           reference,
         );
-        if (!verification.ok || !verification.data) {
+        if (!verification.ok || !verification.data || verification.data.reference !== reference || verification.data.status !== 'success') {
+          const expired = await c.env.DB.prepare(`
+            SELECT 1 AS expired FROM payment_transactions
+            WHERE reference = ? AND status='pending' AND ${historicalExpirySql}
+          `).bind(reference).first();
+          if (expired) await recordHistoricalReview(c.env.DB, reference, 'late_unverified_review');
           console.error('Paystack charge webhook verification unavailable');
           return c.json({ success: false, error: 'Verification unavailable' }, 503);
         }
@@ -930,6 +947,7 @@ paymentsApp.post('/webhook', async (c) => {
           verification.data,
           'webhook',
         );
+        if (settlement.outcome === 'late_review') break;
         if (settlement.outcome === 'mismatch') {
           console.error('ALERT: signed charge webhook did not match stored payment');
         } else if (settlement.outcome === 'applied' && settlement.context) {
@@ -948,7 +966,7 @@ paymentsApp.post('/webhook', async (c) => {
           await c.env.DB.prepare(`
             UPDATE payment_transactions
             SET paystack_subscription_code = COALESCE(paystack_subscription_code, ?)
-            WHERE reference = ?
+            WHERE reference = ? AND status = 'success'
           `).bind(subscriptionCode, reference).run();
         }
         break;
@@ -1005,6 +1023,8 @@ paymentsApp.get('/history', requireAuth, async (c) => {
     const { results } = await c.env.DB.prepare(`
       SELECT
         pt.*,
+        CASE WHEN pt.status='pending' AND (${historicalExpirySql}) THEN 'expired_unverified'
+          ELSE pt.status END AS effective_status,
         st.name as plan_name,
         st.description as plan_description
       FROM payment_transactions pt
@@ -1014,7 +1034,8 @@ paymentsApp.get('/history', requireAuth, async (c) => {
       LIMIT ? OFFSET ?
     `).bind(userId, limit, offset).all();
 
-    return c.json({ success: true, data: results });
+    return c.json({ success: true, data: results.map(({ effective_status, ...payment }) =>
+      ({ ...payment, status: effective_status })) });
   } catch (error) {
     console.error('Fetch payment history error:', error);
     return c.json({ success: false, error: 'Failed to fetch payment history' }, 500);

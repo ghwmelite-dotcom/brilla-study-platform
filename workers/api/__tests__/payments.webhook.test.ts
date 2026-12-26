@@ -179,7 +179,8 @@ describe('POST /payments/webhook', () => {
     }, env);
 
     expect(res.status).toBe(503);
-    expect(queries).toHaveLength(0);
+    expect(queries).toHaveLength(1);
+    expect(queries[0].sql.trim()).toMatch(/^SELECT 1 AS expired/);
   });
 
   it('records a signed transfer.success receipt atomically with completion', async () => {

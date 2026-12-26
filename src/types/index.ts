@@ -1968,7 +1968,7 @@ export interface PaymentTransaction {
   planId: string;
   planType: string;
   billingCycle: 'monthly' | 'yearly';
-  status: 'pending' | 'success' | 'failed' | 'refunded';
+  status: 'pending' | 'success' | 'failed' | 'refunded' | 'expired_unverified';
   planName?: string;
   planDescription?: string;
   createdAt: string;
