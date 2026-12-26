@@ -76,6 +76,30 @@ const pendingTx = {
 };
 
 describe('GET /payments/verify/:reference', () => {
+  it('never reports a refunded settlement as successful on a callback replay', async () => {
+    const { db } = createMockDb(sql => isAuthLookup(sql) ? ACTIVE_USER :
+      { ...pendingTx, status: 'refunded', settlement_applied_at: '2026-12-25' });
+    const provider = vi.fn();
+    vi.stubGlobal('fetch', provider);
+    const response = await paymentsApp.request('/verify/SUB_ref_1', {
+      headers: await authHeader('user_1'),
+    }, { ...baseEnv, DB: db });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ success: false, data: { status: 'refunded' } });
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it.each([['ongoing', 'pending'], ['abandoned', 'failed'], ['cancelled', 'failed']])(
+    'reports %s as %s without granting access', async (providerStatus, status) => {
+      stubPaystackVerify(2500, 'GHS', providerStatus);
+      const { db, queries } = createMockDb(sql => isAuthLookup(sql) ? ACTIVE_USER : pendingTx);
+      const response = await paymentsApp.request('/verify/SUB_ref_1', {
+        headers: await authHeader('user_1'),
+      }, { ...baseEnv, DB: db });
+      expect(await response.json()).toMatchObject({ success: false, data: { status } });
+      expect(queries.some(q => q.sql.includes('UPDATE users'))).toBe(false);
+    },
+  );
   it('returns 404 when the transaction belongs to a different user (no ownership leak)', async () => {
     stubPaystackVerify();
     const { db, queries } = createMockDb((sql) => {

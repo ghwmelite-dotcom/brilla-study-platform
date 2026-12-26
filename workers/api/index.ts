@@ -6186,6 +6186,7 @@ protectedApp.post('/papers/attempts/:attemptId/submit', async (c) => {
         SELECT u.ai_grading_credits, st.ai_grading_quota
         FROM users u
         LEFT JOIN subscription_tiers st ON u.subscription_tier_id = st.id
+          AND (st.id = 'tier_free' OR julianday(u.subscription_expires_at) > julianday('now'))
         WHERE u.id = ?
       `).bind(userId).first<{ ai_grading_credits: number | null; ai_grading_quota: number | null }>();
       const quota = Number(user?.ai_grading_quota) || 0;
@@ -6339,6 +6340,7 @@ protectedApp.post('/papers/attempts/:attemptId/remark', async (c) => {
         SELECT u.ai_grading_credits, st.ai_grading_quota
         FROM users u
         LEFT JOIN subscription_tiers st ON u.subscription_tier_id = st.id
+          AND (st.id = 'tier_free' OR julianday(u.subscription_expires_at) > julianday('now'))
         WHERE u.id = ?
       `).bind(attempt.user_id).first<{ ai_grading_credits: number | null; ai_grading_quota: number | null }>();
       const quota = Number(user?.ai_grading_quota) || 0;
@@ -6482,6 +6484,7 @@ protectedApp.post('/essays/submit', async (c) => {
       SELECT u.*, st.ai_grading_quota
       FROM users u
       LEFT JOIN subscription_tiers st ON u.subscription_tier_id = st.id
+        AND (st.id = 'tier_free' OR julianday(u.subscription_expires_at) > julianday('now'))
       WHERE u.id = ?
     `).bind(userId).first();
 
@@ -6493,7 +6496,7 @@ protectedApp.post('/essays/submit', async (c) => {
     const wantsAIGrading = gradingType === 'ai';
     const quota = (user.ai_grading_quota as number) || 0;
     const credits = (user.ai_grading_credits as number) || 0;
-    const canUseAI = quota === -1 || credits > 0; // -1 = unlimited
+    const canUseAI = quota === -1 || (quota > 0 && credits > 0);
 
     if (wantsAIGrading && !canUseAI) {
       return c.json({

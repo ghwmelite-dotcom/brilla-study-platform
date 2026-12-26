@@ -61,7 +61,9 @@ interface SubscriptionState {
   completeTrialTask: (taskId: string) => Promise<boolean>;
   claimBonusWeek: () => Promise<boolean>;
   initializePayment: (planId: string, billingCycle: 'monthly' | 'yearly') => Promise<PaymentInitResponse | null>;
-  verifyPayment: (reference: string) => Promise<{ success: boolean; planId?: string; expiresAt?: string }>;
+  verifyPayment: (reference: string) => Promise<{
+    success: boolean; planId?: string; expiresAt?: string; status?: 'failed' | 'pending' | 'refunded';
+  }>;
   fetchPaymentHistory: () => Promise<void>;
   cancelSubscription: () => Promise<boolean>;
   getFeatureAccess: () => Promise<{
@@ -296,7 +298,7 @@ export const useSubscriptionStore = create<SubscriptionState>()(
             return { success: false };
           }
 
-          const response = await fetchWithAuth(`${API_BASE}/payments/verify/${reference}`, {
+          const response = await fetchWithAuth(`${API_BASE}/payments/verify/${encodeURIComponent(reference)}`, {
             headers: {
               'Authorization': `Bearer ${token}`,
               'Content-Type': 'application/json',
@@ -315,8 +317,9 @@ export const useSubscriptionStore = create<SubscriptionState>()(
               expiresAt: data.data.expiresAt,
             };
           } else {
+            if (data.data?.status === 'refunded') await get().fetchStatus();
             set({ error: data.error });
-            return { success: false };
+            return { success: false, status: data.data?.status };
           }
         } catch {
           set({ error: 'Failed to verify payment', isLoading: false });

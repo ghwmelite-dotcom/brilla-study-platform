@@ -72,20 +72,20 @@ export async function isPremiumUser(
     return true;
   }
 
-  const now = new Date().toISOString();
+  const now = Date.now();
 
   // Check active paid subscription
   if (
     user.subscription_tier_id &&
     user.subscription_tier_id !== 'tier_free' &&
     user.subscription_expires_at &&
-    user.subscription_expires_at > now
+    Date.parse(user.subscription_expires_at) > now
   ) {
     return true;
   }
 
   // Check active trial
-  if (user.trial_expires_at && user.trial_expires_at > now) {
+  if (user.trial_expires_at && Date.parse(user.trial_expires_at) > now) {
     return true;
   }
 
