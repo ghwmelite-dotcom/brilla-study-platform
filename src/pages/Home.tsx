@@ -22,6 +22,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { Card, Button, Badge } from '@/components/common';
+import { draft } from '@/growth/Revision';
 import { useAuthStore } from '@/stores/authStore';
 import { useExamStore } from '@/stores/examStore';
 import { getExamConfig, getExamGradient } from '@/config';
@@ -448,6 +449,7 @@ export function HomePage() {
 
   return (
     <div className="space-y-12">
+      {user?.role==='student' && draft(user.id) && <Link className="block rounded-xl bg-primary p-4 font-semibold text-white" to="/dashboard#revision">Save your readiness check and start Counselor Brie’s plan →</Link>}
       {/* Hero Section */}
       <section className={cn(
         "relative overflow-hidden rounded-2xl bg-gradient-to-br text-white p-8 md:p-12",

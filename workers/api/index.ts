@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import type { Context, MiddlewareHandler } from 'hono';
 import { cors } from 'hono/cors';
 import { sign } from 'hono/jwt';
+import { grade } from '../../shared/readiness';
+import { growthReport, recordVisit } from './growth';
 import { requireAuth, requireAdmin, constantTimeEqual } from './auth-middleware';
 import { parseBoundedJsonBody, parseLimit, parseJsonBody } from './http';
 import type { JWTPayload } from 'hono/utils/jwt/types';
@@ -959,6 +961,45 @@ const protectedApp = new Hono<AppEnv>();
 // Authentication middleware for protected routes: verified JWT + fresh DB
 // role/status/is_active re-check (shared middleware, sets userId/userRole/user).
 protectedApp.use('*', requireAuth);
+protectedApp.use('/growth/plan', async (c,next)=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.get('userRole')!=='student') return c.json({success:false,error:'Students only'},403);
+  await next();
+});
+protectedApp.get('/growth/plan',async c=>{
+  const row=await c.env.DB.prepare('SELECT exam,subject,answers,completed,version FROM growth_plans WHERE student=?')
+    .bind(c.get('userId')).first<{exam:string;subject:string;answers:string;completed:number;version:string}>();
+  return c.json({success:true,data:row?{...row,answers:JSON.parse(row.answers)}:null});
+});
+protectedApp.post('/growth/plan',async c=>{
+  const body=await c.req.json().catch(()=>null);
+  const student=c.get('userId');
+  if(body?.day!==undefined){
+    if(!Number.isInteger(body.day)||body.day<0||body.day>=14||typeof body.done!=='boolean'||typeof body.version!=='string')
+      return c.json({success:false,error:'Invalid day'},400);
+    const bit=1<<body.day;
+    const row=await c.env.DB.prepare('UPDATE growth_plans SET completed=(completed & ?) | ? WHERE student=? AND version=? RETURNING completed')
+      .bind(~bit,body.done?bit:0,student,body.version).first();
+    if(!row)return c.json({success:false,error:'Refresh to load your current plan'},409);
+    return c.json({success:true,data:row});
+  }
+  if(!grade(body))return c.json({success:false,error:'Invalid assessment'},400);
+  const version=crypto.randomUUID();
+  const result=await c.env.DB.prepare(`INSERT INTO growth_plans(student,version,exam,subject,answers)
+    VALUES(?,?,?,?,?) ON CONFLICT(student) DO UPDATE SET version=excluded.version,exam=excluded.exam,
+    subject=excluded.subject,answers=excluded.answers,completed=0 WHERE version=?`)
+    .bind(student,version,body.exam,body.subject,JSON.stringify(body.answers),typeof body.version==='string'?body.version:null).run();
+  if(!result.meta.changes)return c.json({success:false,error:'Refresh to load your current plan'},409);
+  return c.json({success:true,data:{version,completed:0}});
+});
+publicApp.post('/growth/visit', publicReadRateLimit, async c => {
+  const ok = await recordVisit(c.env.DB, await c.req.json().catch(() => null));
+  return c.json({success:ok}, ok ? 200 : 400);
+});
+protectedApp.post('/growth/link', async c => {
+  const ok = await recordVisit(c.env.DB, await c.req.json().catch(() => null), c.get('userId'));
+  return c.json({success:ok}, ok ? 200 : 400);
+});
 
 // Identity comes only from verified JWT context (set by requireAuth).
 function getUserId(c: { get: (key: string) => string | undefined }): string | undefined {
@@ -8081,6 +8122,10 @@ protectedApp.put('/parents/preferences', userAuth, async (c) => {
 // sets user/userId/userRole like the old adminAuth did).
 const adminApp = new Hono<AppEnv>();
 adminApp.use('*', requireAdmin);
+adminApp.get('/growth', async c => {
+  c.header('Cache-Control','private, no-store');
+  return c.json({ success:true, data:await growthReport(c.env.DB) });
+});
 
 // TTS spike (kept permanently, admin-only): runs the configured Aura TTS
 // model on a short text and reports the raw response shape so response
@@ -13163,6 +13208,7 @@ app.route('/api/chat', chatApp);
 app.route('/api/moderation', moderationApp);
 
 // Mount Payments routes
+app.use('/api/payments/sponsor/*', publicReadRateLimit);
 app.route('/api/payments', paymentsApp);
 
 // Mount Subscriptions routes

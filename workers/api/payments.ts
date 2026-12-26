@@ -1,3 +1,4 @@
+import { sponsorRoutes } from './sponsors';
 import { Hono } from 'hono';
 import { requireAuth } from './auth-middleware';
 import { recordSubscriptionRefund } from './subscription-refunds';
@@ -27,6 +28,7 @@ interface Env {
   PAYSTACK_SECRET_KEY: string;
   PAYSTACK_PUBLIC_KEY: string;
   PAYSTACK_WEBHOOK_SECRET?: string;
+  SPONSOR_CHECKOUT_ENABLED?: string;
   APP_URL: string;
 }
 
@@ -211,6 +213,7 @@ export const REFERRAL_PAID_CONVERSION_POINTS = 500;
 // =============================================
 
 export const paymentsApp = new Hono<{ Bindings: Env }>();
+paymentsApp.route('/sponsor', sponsorRoutes(initializeTransaction));
 
 // Get subscription plans
 // PUBLIC (no requireAuth): the pricing page lists plans pre-login. Mirrors the

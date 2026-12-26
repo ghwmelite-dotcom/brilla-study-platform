@@ -17,6 +17,7 @@ const SCHOOL_PACKAGES = [
   { seats: 250, perSeat: 20, monthly: 5000, yearly: 50000 },
 ];
 
+import { AskParent } from '@/growth/Sponsor';
 function getPlanBillingCycle(plan: SubscriptionPlan): BillingCycle {
   if (plan.priceYearly != null && plan.priceMonthly == null) {
     return 'yearly';
@@ -326,6 +327,7 @@ export default function Pricing() {
                       )}
                     </button>
                   )}
+                  {isAuthenticated && userRole==='student' && !isSubscribed && price!=null && <AskParent plan={plan.id}/>}
                 </div>
               );
             })}

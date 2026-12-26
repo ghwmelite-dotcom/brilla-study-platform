@@ -1,3 +1,7 @@
+import {readFileSync} from 'node:fs';
+import {sponsorRoutes} from '../sponsors';
+import worker from '../index';
+import {growthReport,recordVisit} from '../growth';
 import Database from 'better-sqlite3';
 import { sign } from 'hono/jwt';
 import { paymentsApp, runPaymentReconciliation } from '../payments';
@@ -150,6 +154,112 @@ const verifiedSuccess = {
   customer: { email: 'private@example.com' },
   authorization: { last4: '4081' },
 };
+
+function growthFixture(){
+  const {sqlite,db}=createPaymentDb();
+  sqlite.exec(`
+    ALTER TABLE users ADD COLUMN is_demo INTEGER DEFAULT 0;
+    ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 1;
+    ALTER TABLE users ADD COLUMN created_at TEXT;
+    ALTER TABLE user_trials ADD COLUMN expires_at TEXT;
+    ALTER TABLE subscription_tiers ADD COLUMN name TEXT DEFAULT 'Monthly';
+    ALTER TABLE subscription_tiers ADD COLUMN price_yearly REAL;
+    CREATE TABLE practice_sessions(user_id TEXT,questions_count INTEGER,is_demo_data INTEGER,completed_at TEXT);
+    INSERT INTO users(id,created_at) VALUES('learner',datetime('now'));
+    INSERT INTO subscription_tiers(id,ai_grading_quota) VALUES('tier_student_monthly',10);
+  `);
+  sqlite.exec(readFileSync('database/migrations/636_growth_engine.sql','utf8'));
+  return {sqlite,db};
+}
+
+describe('growth pilot',()=>{
+  it('guards admin reports and scopes plan saves, stale edits and progress to the signed-in student',async()=>{
+    const {sqlite,db}=growthFixture();
+    const JWT_SECRET='test-only';
+    const call=async(userId:string,body?:object,path='/growth/plan')=>worker.fetch(
+      new Request('http://x/api'+path,{method:body?'POST':'GET',
+        headers:{Authorization:'Bearer '+await sign({userId},JWT_SECRET),'Content-Type':'application/json'},
+        body:JSON.stringify(body)}),{DB:db,JWT_SECRET});
+    expect((await call('learner',undefined,'/admin/growth')).status).toBe(403);
+    const attempt={exam:'WASSCE',subject:'Mathematics',answers:Array(10).fill(2)};
+    expect((await call('learner',{...attempt,answers:[1]})).status).toBe(400);
+    const saved=await call('learner',attempt);
+    expect(saved.status).toBe(200);
+    const {data:{version}}=await saved.json() as {data:{version:string}};
+    const edit={version,day:13,done:true};
+    expect((await call('user_1',edit)).status).toBe(409);
+    expect((await call('learner',edit)).status).toBe(200);
+    expect(await (await call('learner')).json()).toMatchObject({data:{completed:8192}});
+    expect((await call('learner',{...attempt,version})).status).toBe(200);
+    expect((await call('learner',edit)).status).toBe(409);
+    sqlite.exec("UPDATE users SET role='admin' WHERE id='learner'");
+    expect((await call('learner')).status).toBe(403);
+    expect((await call('learner',undefined,'/admin/growth')).status).toBe(200);
+  });
+  it('deduplicates visits, preserves first touch and excludes pending money',async()=>{
+    const {sqlite,db}=growthFixture();
+    const id=crypto.randomUUID();
+    await recordVisit(db,{id,channel:'school',stage:'finish'});
+    await recordVisit(db,{id,channel:'other',stage:'visit'});
+    sqlite.exec("UPDATE users SET created_at=datetime('now') WHERE id='learner'");
+    await recordVisit(db,{id},'learner');
+    sqlite.exec("INSERT INTO practice_sessions VALUES('learner',3,0,datetime('now'))");
+    const report=await growthReport(db);
+    expect(report.channels).toMatchObject([{channel:'school',visits:1,starts:1,finishes:1,registrations:1,practiced:1,buyers:0}]);
+    expect(report.totals).toMatchObject({daily:1,monthly:1,revenue:0});
+    sqlite.exec(`
+      INSERT INTO user_trials(user_id,started_at,status) VALUES('learner',CURRENT_TIMESTAMP,'converted');
+      INSERT INTO payment_transactions(id,user_id,reference,amount,plan_type,status,settlement_applied_at,metadata)
+        VALUES('p1','learner','SUB_PAID',50,'student','success',CURRENT_TIMESTAMP,NULL),
+              ('p2','learner','SUB_REPEAT',50,'student','success',CURRENT_TIMESTAMP,NULL),
+              ('test','learner','SUB_TEST',1,'student','success',CURRENT_TIMESTAMP,'{"oneOffLiveTest":1}'),
+              ('refund','learner','SUB_REFUND',50,'student','refunded',CURRENT_TIMESTAMP,NULL);
+    `);
+    const paid=await growthReport(db);
+    expect(paid.totals).toMatchObject({buyers:1,repeat:1,revenue:100,trials:1,converted:1});
+    expect(paid.channels).toMatchObject([{channel:'school',trials:1,paid:1,renewed:1}]);
+  });
+  it('reserves once and applies verified payment to the linked student only',async()=>{
+    const {sqlite,db}=growthFixture();
+    const initialize=vi.fn(async (_key:string,_email:string,_amount:number,reference:string)=>({
+      status:true,data:{reference,authorization_url:'https://checkout.paystack.com/mock',access_code:'mock'}
+    }));
+    const app=sponsorRoutes(initialize);
+    const env={DB:db,JWT_SECRET:'local-only',PAYSTACK_SECRET_KEY:'sk_test_mock',APP_URL:'https://example.org',SPONSOR_CHECKOUT_ENABLED:'false',ENVIRONMENT:'staging'};
+    const auth=await sign({userId:'learner'},env.JWT_SECRET,'HS256');
+    const call=(path:string,body:object)=>app.request('/'+path,{method:'POST',headers:path==='create'?{Authorization:'Bearer '+auth}:{},body:JSON.stringify(body)},env);
+    const create=()=>call('create',{plan:'tier_student_monthly'});
+    expect((await create()).status).toBe(404);
+    env.SPONSOR_CHECKOUT_ENABLED='true';
+    env.PAYSTACK_SECRET_KEY='sk_live_mock';
+    expect((await create()).status).toBe(404);
+    env.PAYSTACK_SECRET_KEY='sk_test_mock';
+    sqlite.exec("UPDATE users SET role='teacher' WHERE id='learner'");
+    expect((await create()).status).toBe(409);
+    sqlite.exec("UPDATE users SET role='student' WHERE id='learner'");
+    const expired=(await (await create()).json() as {data:{token:string}}).data;
+    sqlite.exec("UPDATE growth_sponsors SET expires=datetime('now','-1 day')");
+    expect((await call('preview',expired)).status).toBe(409);
+    const replaced=(await (await create()).json() as {data:{token:string}}).data;
+    const link=(await (await create()).json() as {data:{token:string}}).data;
+    expect((await call('preview',replaced)).status).toBe(409);
+    expect(await (await call('preview',link)).json()).toEqual({success:true,data:{name:'Monthly',cycle:'monthly',pesewas:2500}});
+    const pay=()=>call('pay',{...link,email:'payer@example.org',pesewas:2500,userId:'user_1'});
+    sqlite.exec('UPDATE subscription_tiers SET price_monthly=40');
+    expect((await pay()).status).toBe(409);
+    sqlite.exec('UPDATE subscription_tiers SET price_monthly=25');
+    expect(initialize).not.toHaveBeenCalled();
+    expect((await Promise.all([pay(),pay()])).map(r=>r.status).sort()).toEqual([200,409]);
+    expect(initialize).toHaveBeenCalledTimes(1);
+    const reference=initialize.mock.calls[0][3];
+    const settle=()=>settleVerifiedSubscriptionPayment(db,{...verifiedSuccess,reference},'webhook');
+    expect((await settle()).outcome).toBe('applied');
+    await settle();
+    expect(sqlite.prepare("SELECT id,ai_grading_credits FROM users WHERE subscription_tier_id IS NOT NULL").all()).toEqual([{id:'learner',ai_grading_credits:10}]);
+    expect((await create()).status).toBe(409);
+    expect((await growthReport(db)).totals).toMatchObject({buyers:1,revenue:25});
+  });
+});
 
 function seedScout(sqlite: Database.Database) {
   sqlite.exec(`
