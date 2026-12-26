@@ -45,6 +45,23 @@ const baseEnv = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('POST /payments/webhook', () => {
+  it('routes a signed processed refund using its original transaction reference', async () => {
+    const { db, queries } = createMockDb({
+      id: 'tx', user_id: 'u', plan_id: 'tier', user_type: 'student', amount: 25, currency: 'GHS',
+      status: 'success', outcome: 'applied',
+    });
+    const secret = 'test-signing-secret';
+    const body = JSON.stringify({ event: 'refund.processed', data: {
+      transaction_reference: 'SUB_original', status: 'processed', amount: '2500', currency: 'GHS',
+    } });
+    const res = await paymentsApp.request('/webhook', {
+      method: 'POST', body,
+      headers: { 'x-paystack-signature': await hmacSha512Hex(secret, body) },
+    }, { ...baseEnv, DB: db, PAYSTACK_WEBHOOK_SECRET: secret });
+    expect(res.status).toBe(200);
+    expect(queries.some(q => q.params.includes('refund.processed:SUB_original'))).toBe(true);
+    expect(queries.some(q => q.sql.includes("SET status='refunded'"))).toBe(true);
+  });
   it('refuses to process when PAYSTACK_WEBHOOK_SECRET is unset: 5xx and zero DB writes', async () => {
     const { db, queries } = createMockDb();
     const env = { ...baseEnv, DB: db }; // deliberately no PAYSTACK_WEBHOOK_SECRET

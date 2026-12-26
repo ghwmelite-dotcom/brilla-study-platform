@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { requireAuth } from './auth-middleware';
+import { recordSubscriptionRefund } from './subscription-refunds';
 import { parseLimit } from './http';
 import {
   applyFailedTransferRefund,
@@ -248,7 +249,7 @@ paymentsApp.post('/initialize', requireAuth, async (c) => {
     const userId = c.get('userId') as string;
     const { planId, billingCycle } = await c.req.json();
 
-    if (!planId || !billingCycle) {
+    if (typeof planId !== 'string' || !planId || !['monthly', 'yearly'].includes(billingCycle)) {
       return c.json({ success: false, error: 'Plan ID and billing cycle required' }, 400);
     }
 
@@ -263,8 +264,9 @@ paymentsApp.post('/initialize', requireAuth, async (c) => {
 
     // Get plan details
     const plan = await c.env.DB.prepare(`
-      SELECT * FROM subscription_tiers WHERE id = ?
-    `).bind(planId).first();
+      SELECT * FROM subscription_tiers WHERE id = ? AND is_active = 1
+        AND user_type = ? AND user_type != 'school' AND currency = 'GHS'
+    `).bind(planId, user.role).first();
 
     if (!plan) {
       return c.json({ success: false, error: 'Plan not found' }, 404);
@@ -280,7 +282,7 @@ paymentsApp.post('/initialize', requireAuth, async (c) => {
     }
 
     // Convert to pesewas (Paystack uses smallest currency unit)
-    const amountInPesewas = amount * 100;
+    const amountInPesewas = Math.round(amount * 100);
 
     // Generate unique reference
     const reference = generateReference('SUB');
@@ -308,12 +310,21 @@ paymentsApp.post('/initialize', requireAuth, async (c) => {
       }
     }
 
-    // Create payment record
+    // Reserve the checkout in one serialized write, including across tabs.
+    // Only a terminal result releases a pending reservation, never a timeout alone.
     const transactionId = crypto.randomUUID();
-    await c.env.DB.prepare(`
+    const reservation = await c.env.DB.prepare(`
       INSERT INTO payment_transactions (
         id, user_id, reference, amount, currency, plan_id, plan_type, billing_cycle, status, metadata
-      ) VALUES (?, ?, ?, ?, 'GHS', ?, ?, ?, 'pending', ?)
+      )
+      SELECT ?, ?, ?, ?, 'GHS', ?, ?, ?, 'pending', ?
+      WHERE NOT EXISTS (
+        SELECT 1 FROM users WHERE id = ? AND subscription_tier_id != 'tier_free'
+          AND julianday(subscription_expires_at) > julianday('now')
+      ) AND NOT EXISTS (
+        SELECT 1 FROM payment_transactions WHERE user_id = ? AND status = 'pending'
+          AND reference GLOB 'SUB_*'
+      )
     `).bind(
       transactionId,
       userId,
@@ -322,8 +333,47 @@ paymentsApp.post('/initialize', requireAuth, async (c) => {
       planId,
       user.role,
       billingCycle,
-      JSON.stringify({ discountPercent, originalAmount: amount })
+      JSON.stringify({ discountPercent, originalAmount: amount }),
+      userId,
+      userId,
     ).run();
+    if (reservation.meta.changes !== 1) {
+      // Recheck the existing checkout without waiting for the six-hour cron.
+      // Throttle across tabs. Never create another charge in the same request.
+      const pending = await c.env.DB.prepare(`
+        UPDATE payment_transactions SET reconciliation_checked_at = datetime('now')
+        WHERE id = (
+          SELECT id FROM payment_transactions WHERE user_id = ? AND status = 'pending'
+            AND reference GLOB 'SUB_*' AND settlement_applied_at IS NULL
+          ORDER BY created_at DESC LIMIT 1
+        ) AND datetime(COALESCE(reconciliation_checked_at, created_at)) <= datetime('now', '-1 minute')
+        RETURNING reference
+      `).bind(userId).first<{ reference: string }>();
+      if (pending?.reference) {
+        const checked = await verifyPaystackTransaction(c.env.PAYSTACK_SECRET_KEY, pending.reference);
+        if (checked.ok && checked.data) {
+          const status = sanitizeProviderTransaction(checked.data).status;
+          if (isTerminalProviderFailure(status)) {
+            const released = await c.env.DB.prepare(`
+              UPDATE payment_transactions SET status = 'failed', paystack_response = ?
+              WHERE reference = ? AND status = 'pending' AND settlement_applied_at IS NULL
+            `).bind(JSON.stringify(sanitizeProviderTransaction(checked.data)), pending.reference).run();
+            if (released.meta.changes === 1) {
+              return c.json({ success: false, error: 'Your previous payment was unsuccessful. You can now start a new checkout.' }, 409);
+            }
+          } else if (status === 'success') {
+            const settled = await settleVerifiedSubscriptionPayment(c.env.DB, checked.data, 'reconciliation');
+            if (settled.outcome === 'applied' && settled.context) {
+              await completeAffiliateSettlement(c.env.DB, settled.context);
+            }
+            if (settled.outcome === 'applied' || settled.outcome === 'already_applied') {
+              return c.json({ success: false, error: 'Payment confirmed. Refresh this page to see your plan. No new charge was made.' }, 409);
+            }
+          }
+        }
+      }
+      return c.json({ success: false, error: 'You have an active plan or a payment awaiting confirmation. Check your plan or try again in a minute. If you were charged, contact support before paying again.' }, 409);
+    }
 
     // Initialize Paystack transaction
     const callbackUrl = `${c.env.APP_URL}/payment/callback?reference=${reference}`;
@@ -409,6 +459,9 @@ paymentsApp.get('/verify/:reference', requireAuth, async (c) => {
       return c.json({ success: false, error: 'Transaction not found' }, 404);
     }
 
+    if (transaction.status === 'refunded') {
+      return c.json({ success: false, error: 'Payment has been refunded', data: { status: 'refunded' } }, 409);
+    }
     if (transaction.status === 'success' || transaction.settlement_applied_at) {
       return c.json({
         success: true,
@@ -444,7 +497,7 @@ paymentsApp.get('/verify/:reference', requireAuth, async (c) => {
       return c.json({
         success: false,
         error: terminal ? 'Payment was not successful' : 'Payment is still pending',
-        data: { status: provider.status },
+        data: { status: terminal ? 'failed' : 'pending' },
       }, 400);
     }
 
@@ -515,7 +568,7 @@ async function processAffiliateCommission(
       user_role: string;
       commission_rate: number;
     }>();
-    if (!affiliate) return true;
+    if (!affiliate || affiliate.user_id === referredUserId) return true;
 
     const referral = await db.prepare(`
       SELECT id, status, signup_at
@@ -526,7 +579,7 @@ async function processAffiliateCommission(
       status: string;
       signup_at: string;
     }>();
-    if (!referral || referral.status === 'converted') return true;
+    if (!referral || !['pending', 'trial'].includes(referral.status)) return true;
 
     const existingCommission = await db.prepare(`
       SELECT id, effects_applied_at
@@ -543,7 +596,8 @@ async function processAffiliateCommission(
 
     const signupTime = new Date(referral.signup_at).getTime();
     const hoursSinceSignup = (Date.now() - signupTime) / (1000 * 60 * 60);
-    const commissionAmount = amount * affiliate.commission_rate;
+    if (!(affiliate.commission_rate > 0 && affiliate.commission_rate <= 1)) return false;
+    const commissionAmount = Math.round(Math.round(amount * 100) * affiliate.commission_rate) / 100;
     const isSuspicious = !Number.isFinite(hoursSinceSignup)
       || hoursSinceSignup < FRAUD_THRESHOLDS.MIN_SIGNUP_TO_CONVERSION_HOURS
       || (dailyConversions?.count ?? 0) >= FRAUD_THRESHOLDS.MAX_CONVERSIONS_PER_DAY
@@ -553,7 +607,10 @@ async function processAffiliateCommission(
     const commissionGuard = `
       EXISTS (
         SELECT 1 FROM affiliate_commissions guard_commission
+        JOIN payment_transactions payment ON payment.id = guard_commission.transaction_id
         WHERE guard_commission.transaction_id = ?
+          AND payment.status = 'success' AND payment.settlement_applied_at IS NOT NULL
+          AND guard_commission.status IN ('pending', 'approved')
           AND guard_commission.effects_applied_at IS NULL
       )
     `;
@@ -566,7 +623,13 @@ async function processAffiliateCommission(
         INSERT OR IGNORE INTO affiliate_commissions (
           id, affiliate_id, referral_id, transaction_id, amount,
           commission_rate, status, effects_applied_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'pending', NULL)
+        )
+        SELECT ?, ?, ?, ?, ?, ?, 'pending', NULL
+        FROM affiliate_referrals r JOIN payment_transactions p ON p.user_id = r.referred_user_id
+        JOIN subscription_tiers tier ON tier.id = p.plan_id
+        WHERE r.id = ? AND r.status IN ('pending','trial') AND r.first_payment_id IS NULL
+          AND p.id = ? AND p.status = 'success' AND p.settlement_applied_at IS NOT NULL
+          AND tier.user_type != 'school'
       `).bind(
         commissionId,
         affiliate.id,
@@ -574,6 +637,8 @@ async function processAffiliateCommission(
         transactionId,
         commissionAmount,
         affiliate.commission_rate,
+        referral.id,
+        transactionId,
       ),
       db.prepare(`
         UPDATE affiliate_referrals
@@ -594,7 +659,7 @@ async function processAffiliateCommission(
         db.prepare(`
           UPDATE affiliate_commissions
           SET status = 'approved', approved_at = datetime('now')
-          WHERE transaction_id = ? AND effects_applied_at IS NULL
+          WHERE transaction_id = ? AND effects_applied_at IS NULL AND status = 'pending'
         `).bind(transactionId),
         db.prepare(`
           UPDATE affiliate_profiles
@@ -799,6 +864,14 @@ paymentsApp.post('/webhook', async (c) => {
     }
 
     switch (event.event) {
+      case 'refund.processed':
+      case 'refund.failed':
+      case 'refund.pending':
+      case 'refund.processing': {
+        const outcome = await recordSubscriptionRefund(c.env.DB, event.event, event.data);
+        if (outcome === 'review') console.error('Refund requires manual reconciliation');
+        break;
+      }
       case 'charge.success': {
         const reference = event.data.reference;
         if (typeof reference !== 'string' || reference.length > 200) {

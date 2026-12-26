@@ -127,7 +127,8 @@ export async function verifyPaystackTransaction(
     if (!response.ok) return { ok: false };
 
     const payload = await response.json() as { status?: unknown; data?: unknown };
-    if (payload.status !== true || !payload.data || typeof payload.data !== 'object') {
+    if (payload.status !== true || !payload.data || typeof payload.data !== 'object'
+      || (payload.data as ProviderTransaction).reference !== reference) {
       return { ok: false };
     }
 
@@ -149,8 +150,12 @@ function paymentContext(row: PaymentSettlementRow): SettledPaymentContext {
 
 function calculateExpiry(billingCycle: 'monthly' | 'yearly'): string {
   const expiry = new Date();
-  if (billingCycle === 'yearly') expiry.setFullYear(expiry.getFullYear() + 1);
-  else expiry.setMonth(expiry.getMonth() + 1);
+  // Clamp to the last day of the target month (including leap days).
+  const day = expiry.getUTCDate();
+  expiry.setUTCMonth(expiry.getUTCMonth() + (billingCycle === 'yearly' ? 12 : 1), 1);
+  const end = new Date(expiry);
+  end.setUTCMonth(end.getUTCMonth() + 1, 0);
+  expiry.setUTCDate(Math.min(day, end.getUTCDate()));
   return expiry.toISOString();
 }
 
@@ -202,9 +207,8 @@ export async function settleVerifiedSubscriptionPayment(
     return { outcome: 'refunded', context };
   }
 
-  const paidAmountGhs = provider.amount === null ? Number.NaN : provider.amount / 100;
-  const amountMatches = Number.isFinite(paidAmountGhs)
-    && Math.abs(paidAmountGhs - row.amount) < 0.01;
+  const amountMatches = Number.isSafeInteger(provider.amount) && row.amount > 0
+    && provider.amount === Math.round(row.amount * 100);
   const currencyMatches = provider.currency === row.currency.toUpperCase();
   const referenceMatches = provider.reference === row.reference;
 
@@ -249,7 +253,7 @@ export async function settleVerifiedSubscriptionPayment(
           subscription_expires_at = ?,
           ai_grading_credits = CASE
             WHEN ? = -1 THEN -1
-            ELSE COALESCE(ai_grading_credits, 0) + ?
+            ELSE MAX(0, COALESCE(ai_grading_credits, 0)) + ?
           END
       WHERE id = ? AND ${guard}
     `).bind(
@@ -272,11 +276,13 @@ export async function settleVerifiedSubscriptionPayment(
           paystack_response = ?,
           settlement_applied_at = datetime('now'),
           settlement_source = ?,
+          metadata = json_set(CASE WHEN json_valid(metadata) THEN metadata ELSE '{}' END,
+            '$.grantedExpiry', ?, '$.grantedCredits', ?),
           reconciliation_checked_at = datetime('now')
       WHERE reference = ?
         AND settlement_applied_at IS NULL
         AND status NOT IN ('success', 'refunded')
-    `).bind(serializeProviderSummary(providerTransaction), source, row.reference),
+    `).bind(serializeProviderSummary(providerTransaction), source, expiresAt, row.ai_grading_quota, row.reference),
   ];
 
   if (source === 'webhook') {

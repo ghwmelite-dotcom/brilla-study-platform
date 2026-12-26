@@ -84,6 +84,7 @@ subscriptionsApp.get('/plans', async (c) => {
         description,
         price_monthly,
         price_yearly,
+        user_type,
         features,
         ai_grading_quota,
         is_active
@@ -97,7 +98,7 @@ subscriptionsApp.get('/plans', async (c) => {
       .map((plan: Record<string, unknown>) => ({
         ...plan,
         features: JSON.parse((plan.features as string) || '[]'),
-        userType: (plan.id as string).includes('teacher') ? 'teacher' : 'student',
+        userType: plan.user_type,
       }))
       .filter((plan: Record<string, unknown>) => {
         // Admins see every tier (user management can assign any tier)
@@ -151,7 +152,10 @@ subscriptionsApp.get('/status', async (c) => {
     let isActive = false;
     let daysRemaining = 0;
 
-    if (user.subscription_expires_at) {
+    if (user.subscription_tier_id && user.subscription_tier_id !== 'tier_free') {
+      status = 'expired';
+    }
+    if (status === 'expired' && user.subscription_expires_at) {
       const expiresAt = new Date(user.subscription_expires_at as string);
       if (expiresAt > now) {
         status = 'active';
@@ -178,7 +182,7 @@ subscriptionsApp.get('/status', async (c) => {
       };
 
       // If still in active trial and no subscription, user has trial access
-      if (trial.status === 'active' && trialDaysRemaining > 0 && status === 'free') {
+      if (trial.status === 'active' && trialDaysRemaining > 0 && status !== 'active') {
         status = 'trial';
         isActive = true;
         daysRemaining = trialDaysRemaining;
@@ -191,15 +195,15 @@ subscriptionsApp.get('/status', async (c) => {
         status,
         isActive,
         daysRemaining,
-        currentPlan: {
+        currentPlan: status === 'active' ? {
           id: user.subscription_tier_id,
           name: user.plan_name,
           description: user.plan_description,
           features: JSON.parse((user.features as string) || '[]'),
-        },
+        } : { id: 'tier_free', name: 'Free', features: [] },
         expiresAt: user.subscription_expires_at,
         aiGradingCredits: user.ai_grading_credits,
-        aiGradingQuota: user.ai_grading_quota,
+        aiGradingQuota: status === 'active' ? user.ai_grading_quota : 0,
         trial: trialInfo,
       },
     });
@@ -517,7 +521,8 @@ subscriptionsApp.post('/cancel', async (c) => {
       SELECT subscription_tier_id, subscription_expires_at FROM users WHERE id = ?
     `).bind(userId).first();
 
-    if (!user?.subscription_tier_id || user.subscription_tier_id === 'tier_free') {
+    if (!user?.subscription_tier_id || user.subscription_tier_id === 'tier_free'
+      || !(Date.parse(String(user.subscription_expires_at)) > Date.now())) {
       return c.json({ success: false, error: 'No active subscription to cancel' }, 400);
     }
 

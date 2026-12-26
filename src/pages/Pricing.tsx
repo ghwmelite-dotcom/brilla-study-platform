@@ -36,6 +36,7 @@ export default function Pricing() {
   const {
     plans,
     subscriptionStatus,
+    error,
     trialStatus,
     fetchPlans,
     fetchStatus,
@@ -148,6 +149,7 @@ export default function Pricing() {
           )}
         </div>
 
+        {error && <p role="alert" className="mb-6 text-center text-red-700">{error}</p>}
         {/* Pricing Cards */}
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-5xl mx-auto">
           {/* Free Tier */}

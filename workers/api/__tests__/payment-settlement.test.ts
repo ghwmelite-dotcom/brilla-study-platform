@@ -1,4 +1,8 @@
 import Database from 'better-sqlite3';
+import { sign } from 'hono/jwt';
+import { paymentsApp, runPaymentReconciliation } from '../payments';
+import { isPremiumUser } from '../usage-limits';
+import { recordSubscriptionRefund } from '../subscription-refunds';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   reconcilePendingSubscriptionPayments,
@@ -50,6 +54,9 @@ function createPaymentDb() {
   sqlite.exec(`
     CREATE TABLE users (
       id TEXT PRIMARY KEY,
+      role TEXT DEFAULT 'student', status TEXT DEFAULT 'approved', is_active INTEGER DEFAULT 1,
+      session_version INTEGER DEFAULT 0, email TEXT DEFAULT 'student@example.org', name TEXT,
+      trial_expires_at TEXT, school_id TEXT,
       referred_by TEXT,
       subscription_tier_id TEXT,
       subscription_expires_at TEXT,
@@ -59,6 +66,7 @@ function createPaymentDb() {
     );
     CREATE TABLE subscription_tiers (
       id TEXT PRIMARY KEY,
+      price_monthly REAL DEFAULT 25, currency TEXT DEFAULT 'GHS', is_active INTEGER DEFAULT 1,
       ai_grading_quota INTEGER NOT NULL,
       user_type TEXT NOT NULL DEFAULT 'student'
     );
@@ -67,7 +75,7 @@ function createPaymentDb() {
       user_id TEXT NOT NULL,
       reference TEXT NOT NULL UNIQUE,
       amount REAL NOT NULL,
-      currency TEXT NOT NULL,
+      currency TEXT NOT NULL DEFAULT 'GHS',
       plan_id TEXT,
       plan_type TEXT NOT NULL,
       billing_cycle TEXT,
@@ -76,6 +84,7 @@ function createPaymentDb() {
       metadata TEXT,
       created_at TEXT DEFAULT (datetime('now')),
       verified_at TEXT,
+      refunded_at TEXT,
       settlement_applied_at TEXT,
       settlement_source TEXT,
       reconciliation_checked_at TEXT,
@@ -83,6 +92,7 @@ function createPaymentDb() {
     );
     CREATE TABLE user_trials (
       user_id TEXT PRIMARY KEY,
+      started_at TEXT,
       status TEXT,
       converted_at TEXT
     );
@@ -95,6 +105,27 @@ function createPaymentDb() {
       outcome TEXT,
       processed_at TEXT DEFAULT (datetime('now'))
     );
+    CREATE TABLE affiliate_profiles (
+      id TEXT PRIMARY KEY, user_id TEXT, referral_code TEXT, tier_id TEXT, is_active INTEGER DEFAULT 1,
+      successful_conversions INTEGER DEFAULT 0, pending_earnings REAL DEFAULT 0,
+      available_earnings REAL DEFAULT 0, total_earnings REAL DEFAULT 0, last_referral_at TEXT
+    );
+    CREATE TABLE affiliate_tiers (id TEXT, commission_rate REAL, min_referrals INTEGER, max_referrals INTEGER);
+    CREATE TABLE affiliate_referrals (
+      id TEXT, affiliate_id TEXT, referred_user_id TEXT, status TEXT, signup_at TEXT,
+      converted_at TEXT, first_payment_id TEXT, churned_at TEXT
+    );
+    CREATE TABLE affiliate_commissions (
+      id TEXT PRIMARY KEY, affiliate_id TEXT, referral_id TEXT, transaction_id TEXT UNIQUE, amount REAL,
+      commission_rate REAL, status TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, approved_at TEXT,
+      effects_applied_at TEXT, payout_id TEXT
+    );
+    CREATE TABLE points_ledger (id TEXT PRIMARY KEY, user_id TEXT, points INTEGER, source TEXT,
+      source_ref TEXT, cycle_id TEXT, is_demo_data INTEGER, expires_at TEXT);
+    CREATE TABLE house_points (id TEXT PRIMARY KEY, house_id TEXT, user_id TEXT, points INTEGER,
+      source TEXT, source_id TEXT, period TEXT, is_demo_data INTEGER, expires_at TEXT);
+    CREATE TABLE race_cycles (id TEXT, scope TEXT, status TEXT, school_id TEXT, target_points INTEGER,
+      starts_at TEXT, ends_at TEXT);
     INSERT INTO users (id, ai_grading_credits) VALUES ('user_1', 2);
     INSERT INTO subscription_tiers (id, ai_grading_quota) VALUES ('tier_pro', 10);
     INSERT INTO user_trials (user_id, status) VALUES ('user_1', 'active');
@@ -118,9 +149,159 @@ const verifiedSuccess = {
   authorization: { last4: '4081' },
 };
 
-afterEach(() => vi.unstubAllGlobals());
+function seedScout(sqlite: Database.Database) {
+  sqlite.exec(`
+    UPDATE users SET referred_by='SCOUT' WHERE id='user_1';
+    INSERT INTO users(id,house) VALUES ('scout','green');
+    INSERT INTO affiliate_profiles(id,user_id,referral_code,tier_id) VALUES ('a','scout','SCOUT','scout');
+    INSERT INTO affiliate_tiers VALUES ('scout',0.25,0,5);
+    INSERT INTO affiliate_referrals(id,affiliate_id,referred_user_id,status,signup_at)
+      VALUES ('r','a','user_1','pending',datetime('now','-10 days'));
+  `);
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+async function checkoutRequest(db: D1Database) {
+  const JWT_SECRET = 'test-secret';
+  const jwt = await sign({ userId: 'user_1', role: 'student', exp: Math.floor(Date.now()/1000)+3600 }, JWT_SECRET);
+  return () => paymentsApp.request('/initialize', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ planId: 'tier_pro', billingCycle: 'monthly' }),
+  }, { DB: db, JWT_SECRET, PAYSTACK_SECRET_KEY: 'test', APP_URL: 'https://example.org' });
+}
 
 describe('subscription payment settlement', () => {
+  it('releases an abandoned checkout after verification without automatically charging again', async () => {
+    const { db, sqlite } = createPaymentDb();
+    try {
+      const checkout = await checkoutRequest(db);
+      const provider = vi.fn(async () => Response.json({
+        status: true, data: { ...verifiedSuccess, status: 'abandoned' },
+      }));
+      vi.stubGlobal('fetch', provider);
+      const response = await checkout();
+      expect(response.status).toBe(409);
+      expect(await response.text()).toContain('new checkout');
+      expect(provider).toHaveBeenCalledTimes(1);
+      expect(sqlite.prepare('SELECT status FROM payment_transactions').all()).toEqual([{ status: 'failed' }]);
+      expect(await isPremiumUser('user_1', db)).toBe(false);
+    } finally { sqlite.close(); }
+  });
+  const refund = { status: 'processed', amount: '2500', currency: 'GHS', transaction_reference: 'SUB_REF_1' };
+
+  it('reverses the exact grant, Scout earnings and points only once', async () => {
+    const { db, sqlite } = createPaymentDb();
+    try {
+      seedScout(sqlite);
+      await settleVerifiedSubscriptionPayment(db, verifiedSuccess, 'webhook');
+      await runPaymentReconciliation(db, 'test');
+      const apply = () => recordSubscriptionRefund(db, 'refund.processed', refund);
+      expect((await Promise.all([apply(), apply()])).sort()).toEqual(['applied', 'duplicate']);
+      expect((await settleVerifiedSubscriptionPayment(db, verifiedSuccess, 'callback')).outcome).toBe('refunded');
+      expect(await isPremiumUser('user_1', db)).toBe(false);
+      expect(sqlite.prepare("SELECT ai_grading_credits FROM users WHERE id='user_1'").get()).toEqual({ ai_grading_credits: 2 });
+      expect(sqlite.prepare('SELECT * FROM affiliate_profiles').get()).toMatchObject({
+        successful_conversions: 0, available_earnings: 0, total_earnings: 0, pending_earnings: 0,
+      });
+      expect(sqlite.prepare('SELECT status FROM affiliate_commissions').get()).toEqual({ status: 'cancelled' });
+      expect(sqlite.prepare('SELECT SUM(points) AS net FROM points_ledger').get()).toEqual({ net: 0 });
+      expect(sqlite.prepare('SELECT SUM(points) AS net FROM house_points').get()).toEqual({ net: 0 });
+    } finally { sqlite.close(); }
+  });
+
+  it('does not revoke a later grant or automatically claw back paid commissions', async () => {
+    const { db, sqlite } = createPaymentDb();
+    try {
+      seedScout(sqlite);
+      await settleVerifiedSubscriptionPayment(db, verifiedSuccess, 'webhook');
+      await runPaymentReconciliation(db, 'test');
+      sqlite.exec(`UPDATE users SET subscription_expires_at='2099-01-01' WHERE id='user_1';
+        UPDATE affiliate_commissions SET status='paid'`);
+      expect(await recordSubscriptionRefund(db, 'refund.processed', refund)).toBe('review');
+      expect(await isPremiumUser('user_1', db)).toBe(true);
+      expect(sqlite.prepare('SELECT status FROM affiliate_commissions').get()).toEqual({ status: 'paid' });
+    } finally { sqlite.close(); }
+  });
+
+  it('records partial and failed refunds without revoking access', async () => {
+    const { db, sqlite } = createPaymentDb();
+    try {
+      await settleVerifiedSubscriptionPayment(db, verifiedSuccess, 'webhook');
+      expect(await recordSubscriptionRefund(db, 'refund.processed', { ...refund, amount: '100' })).toBe('review');
+      expect(await recordSubscriptionRefund(db, 'refund.failed', { ...refund, status: 'failed' })).toBe('review');
+      expect(await isPremiumUser('user_1', db)).toBe(true);
+      expect(sqlite.prepare('SELECT status FROM payment_transactions').get()).toEqual({ status: 'success' });
+    } finally { sqlite.close(); }
+  });
+
+  it('prevents a late success from granting access after a full refund', async () => {
+    const { db, sqlite } = createPaymentDb();
+    try {
+      expect(await recordSubscriptionRefund(db, 'refund.processed', refund)).toBe('applied');
+      expect((await settleVerifiedSubscriptionPayment(db, verifiedSuccess, 'webhook')).outcome).toBe('refunded');
+      expect(await isPremiumUser('user_1', db)).toBe(false);
+    } finally { sqlite.close(); }
+  });
+  it('credits a Scout once across overlapping repairs, replay and a second paid period', async () => {
+    const { db, sqlite } = createPaymentDb();
+    try {
+      seedScout(sqlite);
+      await settleVerifiedSubscriptionPayment(db, verifiedSuccess, 'webhook');
+      await Promise.all([runPaymentReconciliation(db, 'test'), runPaymentReconciliation(db, 'test')]);
+      await settleVerifiedSubscriptionPayment(db, verifiedSuccess, 'callback');
+      sqlite.exec(`UPDATE users SET subscription_expires_at=datetime('now','-1 day') WHERE id='user_1';
+        INSERT INTO payment_transactions(id,user_id,reference,amount,plan_id,plan_type,billing_cycle)
+        VALUES ('tx_2','user_1','SUB_REF_2',25,'tier_pro','student','monthly')`);
+      await settleVerifiedSubscriptionPayment(db, { ...verifiedSuccess, reference: 'SUB_REF_2' }, 'webhook');
+      await runPaymentReconciliation(db, 'test');
+      expect(sqlite.prepare('SELECT transaction_id, amount, status FROM affiliate_commissions').all())
+        .toEqual([{ transaction_id: 'tx_1', amount: 6.25, status: 'approved' }]);
+      expect(sqlite.prepare('SELECT * FROM affiliate_profiles').get()).toMatchObject({
+        successful_conversions: 1, available_earnings: 6.25, total_earnings: 6.25, pending_earnings: 0,
+      });
+      expect(sqlite.prepare("SELECT xp_points FROM users WHERE id='scout'").get()).toEqual({ xp_points: 500 });
+      expect(sqlite.prepare('SELECT points FROM points_ledger').all()).toEqual([{ points: 500 }]);
+      expect(sqlite.prepare('SELECT points FROM house_points').all()).toEqual([{ points: 500 }]);
+    } finally { sqlite.close(); }
+  });
+  it('blocks active subscriptions, allows expired renewal once across concurrent requests and restores access', async () => {
+    const { db, sqlite } = createPaymentDb();
+    try {
+      sqlite.exec(`DELETE FROM payment_transactions; DELETE FROM user_trials;
+        UPDATE users SET subscription_tier_id='tier_pro', subscription_expires_at=datetime('now','+1 day')`);
+      const checkout = await checkoutRequest(db);
+      const provider = vi.fn(async (_url: string, init: RequestInit) => {
+        const { reference } = JSON.parse(String(init.body));
+        return Response.json({ status: true, data: { reference, authorization_url: 'https://checkout.paystack.com/test' } });
+      });
+      vi.stubGlobal('fetch', provider);
+      expect((await checkout()).status).toBe(409);
+      expect(provider).not.toHaveBeenCalled();
+      sqlite.exec("UPDATE users SET subscription_expires_at=datetime('now','-1 day')");
+      expect(await isPremiumUser('user_1', db)).toBe(false);
+      const attempts = await Promise.all([checkout(), checkout()]);
+      expect(attempts.map(r => r.status).sort()).toEqual([200, 409]);
+      expect(provider).toHaveBeenCalledTimes(1);
+      const { reference } = sqlite.prepare('SELECT reference FROM payment_transactions').get() as { reference: string };
+      await settleVerifiedSubscriptionPayment(db, { ...verifiedSuccess, reference }, 'webhook');
+      expect(await isPremiumUser('user_1', db)).toBe(true);
+      expect((await checkout()).status).toBe(409);
+    } finally { sqlite.close(); }
+  });
+
+  it('clamps January 31 renewals to February instead of spilling into March', async () => {
+    const { db, sqlite } = createPaymentDb();
+    try {
+      vi.useFakeTimers().setSystemTime(new Date('2027-01-31T12:00:00Z'));
+      const result = await settleVerifiedSubscriptionPayment(db, verifiedSuccess, 'callback');
+      expect(result.expiresAt).toBe('2027-02-28T12:00:00.000Z');
+    } finally { sqlite.close(); }
+  });
   it('persists only a sanitized provider summary', () => {
     const summary = sanitizeProviderTransaction(verifiedSuccess);
     expect(summary).toEqual({
@@ -143,7 +324,7 @@ describe('subscription payment settlement', () => {
 
       expect([callback.outcome, webhook.outcome].sort()).toEqual(['already_applied', 'applied']);
       expect(state.sqlite.prepare(`
-        SELECT status, ai_grading_credits, settlement_applied_at
+        SELECT pt.status, ai_grading_credits, settlement_applied_at
         FROM payment_transactions pt
         JOIN users u ON u.id = pt.user_id
         WHERE pt.id = 'tx_1'

@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle, XCircle, Loader2, ArrowRight, Home } from 'lucide-react';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 
-type PaymentStatus = 'verifying' | 'success' | 'failed';
+type PaymentStatus = 'verifying' | 'success' | 'failed' | 'pending' | 'refunded';
 
 export default function PaymentCallback() {
   const navigate = useNavigate();
@@ -36,13 +36,19 @@ export default function PaymentCallback() {
           setStatus('success');
           setPlanName(result.planId || 'Premium');
           setExpiresAt(result.expiresAt || '');
-        } else {
+        } else if (result.status === 'refunded') {
+          setStatus('refunded');
+          setErrorMessage('This payment has been refunded. Check your plan for current access.');
+        } else if (result.status === 'failed') {
           setStatus('failed');
-          setErrorMessage('Payment verification failed. Please contact support if you were charged.');
+          setErrorMessage('The payment was cancelled or unsuccessful. If you were charged, contact support before retrying.');
+        } else {
+          setStatus('pending');
+          setErrorMessage('Payment is not confirmed yet. Check again before making another payment.');
         }
       } catch {
-        setStatus('failed');
-        setErrorMessage('An error occurred while verifying your payment.');
+        setStatus('pending');
+        setErrorMessage('We could not check the payment. Please check again before paying.');
       }
     };
 
@@ -122,13 +128,13 @@ export default function PaymentCallback() {
           </div>
         )}
 
-        {status === 'failed' && (
+        {status !== 'verifying' && status !== 'success' && (
           <div className="bg-white rounded-2xl shadow-lg p-8 text-center">
             <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">
               <XCircle className="w-10 h-10 text-red-600" />
             </div>
             <h1 className="text-2xl font-bold text-neutral-900 mb-2">
-              Payment Failed
+              {status === 'pending' ? 'Payment not confirmed' : status === 'refunded' ? 'Payment refunded' : 'Payment failed'}
             </h1>
             <p className="text-neutral-600 mb-6">
               {errorMessage}
@@ -136,10 +142,10 @@ export default function PaymentCallback() {
 
             <div className="space-y-3">
               <button
-                onClick={() => navigate('/pricing')}
+                onClick={() => status === 'pending' ? window.location.reload() : navigate('/pricing')}
                 className="w-full py-3 px-4 bg-primary text-white rounded-xl font-medium hover:bg-primary-dark transition-colors"
               >
-                Try Again
+                {status === 'pending' ? 'Check payment again' : 'View plans'}
               </button>
               <button
                 onClick={() => navigate('/')}

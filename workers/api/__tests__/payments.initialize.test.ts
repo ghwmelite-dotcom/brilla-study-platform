@@ -4,7 +4,7 @@ import { paymentsApp } from '../payments';
 
 type Query = { sql: string; params: unknown[] };
 
-function createMockDb() {
+function createMockDb(reserved = true) {
   const queries: Query[] = [];
   const db = {
     prepare(sql: string) {
@@ -22,7 +22,7 @@ function createMockDb() {
           return {
             first: async () => row,
             all: async () => ({ results: row ? [row] : [] }),
-            run: async () => ({ meta: { changes: 1 } }),
+            run: async () => ({ meta: { changes: reserved ? 1 : 0 } }),
           };
         },
       };
@@ -46,6 +46,19 @@ async function authorization() {
 }
 
 describe('POST /payments/initialize', () => {
+  it('never calls Paystack when the database refuses the checkout reservation', async () => {
+    const { db } = createMockDb(false);
+    const provider = vi.fn();
+    vi.stubGlobal('fetch', provider);
+    const response = await paymentsApp.request('/initialize', {
+      method: 'POST',
+      headers: { Authorization: await authorization(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ planId: 'tier_pro', billingCycle: 'monthly' }),
+    }, { DB: db, JWT_SECRET });
+    expect(response.status).toBe(409);
+    expect(provider).not.toHaveBeenCalled();
+  });
+
   it('marks the local transaction failed when Paystack initialization fails', async () => {
     const { db, queries } = createMockDb();
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
