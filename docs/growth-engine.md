@@ -1,5 +1,21 @@
 # BrillaPrep growth pilot — local release gates
 
+## Seven-day production observation
+
+26 December 2026 13:20 UTC to 2 January 2027 13:20 UTC, end exclusive.
+The existing production five-minute trigger runs the independent growth and payment checks.
+Growth reads aggregate D1 data, snapshots hourly to PAYMENT_WATCH key growth:20261226:v1
+(30-day TTL after last write) and sends seven reports to the configured admin only.
+Day seven includes the preceding week's baseline. Readiness tracking began on launch day;
+earlier missing visits are not evidence of falling traffic. Conversions are observed within
+each period, not lifetime rates. Returning students practiced on multiple UTC dates.
+No D1 writes or Paystack calls. A failed report retries with its day key; one missed
+report can catch up per tick until 3 January 13:20 UTC, without extending measurement.
+Verify the KV through timestamp and delivered count (provider acceptance, not inbox proof).
+Do not invoke cleanup or reconciliation to test this schedule.
+
+## Original launch gates
+
 1. Admin Analytics: rolling 30-day first-touch cohort, nested stages and separate operating totals. Count one browser per random ID, not people. No raw URLs, emails or referrer codes in telemetry. Client events are directional, never financial evidence.
 2. Public 10-item sample, not a predicted exam grade. Give feedback before signup. Save only on explicit student action; never grant XP.
 3. Counselor Brie: rule-based weakest-first fortnight; self-reported daily progress persists per account. Retaking replaces the plan after confirmation.

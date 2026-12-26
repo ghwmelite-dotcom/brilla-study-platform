@@ -22,6 +22,7 @@ import { schoolSeatsApp, adminSchoolSeatsApp, expireLapsedSchoolSeats, releaseSc
 import { sendStudentRenewalReminders } from './student-renewals';
 import { paymentExceptions } from './payment-exceptions';
 import { runPaymentWatch } from './payment-watch';
+import { runGrowthWatch } from './growth-watch';
 import { schoolAdminApp } from './school-admin';
 import {
   affiliatesApp,
@@ -13304,9 +13305,15 @@ export default {
       if (!env.PAYMENT_WATCH || !env.RESEND_API_KEY || env.NOTIFICATION_EMAILS !== 'brillaprepgh@gmail.com') {
         throw new Error('Payment watch configuration unavailable');
       }
-      return runPaymentWatch(env.DB, env.PAYMENT_WATCH, event.scheduledTime,
-        (subject, body, key) => sendEmail(env.RESEND_API_KEY!, env.FROM_EMAIL || 'noreply@brillaprep.org',
-          env.NOTIFICATION_EMAILS!, subject, '<pre>' + escapeHtml(body) + '</pre>', key));
+      const notify = (subject: string, body: string, key: string) =>
+        sendEmail(env.RESEND_API_KEY!, env.FROM_EMAIL || 'noreply@brillaprep.org',
+          env.NOTIFICATION_EMAILS!, subject, '<pre>' + escapeHtml(body) + '</pre>', key);
+      const results = await Promise.allSettled([
+        runPaymentWatch(env.DB, env.PAYMENT_WATCH, event.scheduledTime, notify),
+        runGrowthWatch(env.DB, env.PAYMENT_WATCH, event.scheduledTime, notify),
+      ]);
+      for (const result of results) if (result.status === 'rejected') throw result.reason;
+      return;
     }
     console.log(`Scheduled cleanup triggered at ${new Date().toISOString()}`);
 
