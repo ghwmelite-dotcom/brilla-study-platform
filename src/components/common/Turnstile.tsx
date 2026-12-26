@@ -132,10 +132,22 @@ export function Turnstile({
       });
     };
 
+    const cleanup = () => {
+      mounted = false;
+      if (widgetIdRef.current && window.turnstile) {
+        try {
+          window.turnstile.remove(widgetIdRef.current);
+        } catch {
+          // Already removed by the provider.
+        }
+        widgetIdRef.current = null;
+      }
+    };
+
     // Check if script is already loaded and turnstile is available
     if (window.turnstile) {
       initTurnstile();
-      return;
+      return cleanup;
     }
 
     // Check if script tag already exists
@@ -160,7 +172,7 @@ export function Turnstile({
       }, 10000);
 
       return () => {
-        mounted = false;
+        cleanup();
         clearInterval(checkInterval);
         clearTimeout(timeout);
       };
@@ -188,16 +200,7 @@ export function Turnstile({
 
     document.head.appendChild(script);
 
-    return () => {
-      mounted = false;
-      if (widgetIdRef.current && window.turnstile) {
-        try {
-          window.turnstile.remove(widgetIdRef.current);
-        } catch {
-          // Ignore
-        }
-      }
-    };
+    return cleanup;
   }, [renderWidget]);
 
   return (

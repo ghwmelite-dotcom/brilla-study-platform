@@ -3,6 +3,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('API 401 session handling', () => {
+  it.each(['Invalid email or password.', 'Your account is pending approval.'])(
+    'shows the login rejection without discarding an existing session: %s', async error => {
+      localStorage.setItem('brilla_token', 'existing');
+      const fetchMock = vi.fn().mockResolvedValue(new Response(
+        JSON.stringify({ success: false, error }), { status: 401 },
+      ));
+      vi.stubGlobal('fetch', fetchMock);
+      const { api } = await import('../api');
+      expect(await api.login('user@example.org', 'wrong-password', 'challenge'))
+        .toEqual({ success: false, error });
+      expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty('Authorization');
+      expect(localStorage.getItem('brilla_token')).toBe('existing');
+    },
+  );
+
   beforeEach(() => {
     vi.resetModules();
     localStorage.clear();

@@ -60,7 +60,8 @@ class ApiClient {
       ...(options.headers as Record<string, string>),
     };
 
-    if (this.token) {
+    const isLogin = endpoint === '/auth/login';
+    if (this.token && !isLogin) {
       headers['Authorization'] = `Bearer ${this.token}`;
     }
 
@@ -69,6 +70,17 @@ class ApiClient {
         ...options,
         headers,
       });
+
+      // Login rejects credentials, not a previously restored browser session.
+      if (response.status === 401 && isLogin) {
+        const body = await response.json().catch(() => null);
+        return {
+          success: false,
+          error: typeof body?.error === 'string' && body.error.trim()
+            ? body.error
+            : 'Unable to sign in. Please try again.',
+        };
+      }
 
       // A public or startup request can legitimately receive 401 while auth is
       // still restoring. Only destroy the session when this request actually
