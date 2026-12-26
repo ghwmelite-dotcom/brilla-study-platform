@@ -1324,13 +1324,14 @@ export function LandingPage() {
 
           {/* CTA Buttons */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
-            <button onClick={() => handleOpenAuth('register')} className="group relative">
+            <a href={'/readiness'+(new URLSearchParams(window.location.search).get('ref') ? '?ref='+encodeURIComponent(new URLSearchParams(window.location.search).get('ref') || '') : '')} className="group relative">
               <div className="absolute inset-0 bg-gradient-to-r from-secondary via-yellow-400 to-orange-400 rounded-full blur-xl opacity-50 group-hover:opacity-75 transition-all" />
               <div className="relative flex items-center gap-3 px-8 py-4 bg-gradient-to-r from-secondary via-yellow-400 to-orange-400 rounded-full font-semibold text-slate-900 text-lg shadow-2xl shadow-secondary/25 hover:shadow-secondary/40 transition-all hover:scale-105">
-                <span>Start Learning Free</span>
+                <span>Check My Readiness Free</span>
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </div>
-            </button>
+            </a>
+            <button className="py-3 font-semibold text-white" onClick={() => handleOpenAuth('register')}>Register</button>
             <button onClick={() => handleOpenAuth('login')} className="group flex items-center gap-3 px-8 py-4 glass rounded-full font-medium text-white hover:bg-white/10 transition-all">
               <span>Sign In</span>
               <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />

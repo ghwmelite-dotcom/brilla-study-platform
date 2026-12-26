@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { draft } from '@/growth/Revision';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Brain, CheckCircle2, Info, Sparkles, X } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
@@ -27,6 +28,7 @@ function inputClassName(): string {
 export function CounselorBrieWizard() {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
+  const check = user?.role === 'student' ? draft(user.id) : null;
   const currentExamType = useExamStore((state) => state.currentExamType);
   const preferences = useExamPreferencesStore((state) => state.preferences);
   const {
@@ -199,6 +201,16 @@ export function CounselorBrieWizard() {
 
           {(formError || error) && <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{formError || error}</div>}
 
+          {screen === 'intake' && check && (
+            <button type="button" className="mb-5 w-full rounded-xl bg-primary p-4 text-left font-semibold text-white"
+              onClick={() => {
+                dismiss();
+                navigate('/dashboard#revision');
+                requestAnimationFrame(() => document.getElementById('revision')?.scrollIntoView());
+              }}>
+              Already took the {check.exam} {check.subject} check? Use it for your 14-day plan →
+            </button>
+          )}
           {screen === 'intake' && (
             <form onSubmit={submitGoal} className="space-y-5">
               <div>

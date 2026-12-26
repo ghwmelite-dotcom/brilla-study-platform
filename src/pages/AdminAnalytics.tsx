@@ -14,6 +14,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { AdminCard, AdminCardHeader, AdminButton } from '@/components/admin';
+import { GrowthReport } from '@/growth/GrowthReport';
 import { api } from '@/lib/api';
 import { cn } from '@/utils';
 
@@ -131,6 +132,7 @@ export default function AdminAnalytics() {
         </div>
       </div>
 
+      <GrowthReport refresh={isLoading} />
       {/* Key Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <AdminCard className="relative overflow-hidden">

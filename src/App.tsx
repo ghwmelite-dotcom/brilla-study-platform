@@ -1,3 +1,4 @@
+import { Visit } from './growth/Visit';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Suspense, useEffect, useState } from 'react';
 import { Layout } from '@/components/layout';
@@ -43,6 +44,8 @@ const AdminApprovals = lazyWithRetry(() => import('@/pages/AdminApprovals'));
 const UserManagement = lazyWithRetry(() => import('@/pages/UserManagement'));
 const AuditLog = lazyWithRetry(() => import('@/pages/AuditLog'));
 const AdminDashboard = lazyWithRetry(() => import('@/pages/AdminDashboard'));
+const Sponsor = lazyWithRetry(() => import('./growth/Sponsor'));
+const Readiness = lazyWithRetry(() => import('./growth/Readiness'));
 const AdminAnalytics = lazyWithRetry(() => import('@/pages/AdminAnalytics'));
 const AdminSubscriptions = lazyWithRetry(() => import('@/pages/AdminSubscriptions'));
 const AdminAffiliates = lazyWithRetry(() => import('@/pages/AdminAffiliates'));
@@ -313,6 +316,7 @@ function App() {
 
   return (
     <BrowserRouter>
+      <Visit />
       <ErrorBoundary>
       <Routes>
         {/* Landing page for guests, home for authenticated (no nested layout) */}
@@ -320,6 +324,8 @@ function App() {
 
         {/* Auth routes (no layout) */}
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/sponsor" element={<LazyPage><Sponsor /></LazyPage>} />
+        <Route path="/readiness" element={<LazyPage><Readiness /></LazyPage>} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/set-password" element={<LazyPage><SetPasswordPage /></LazyPage>} />
         <Route path="/reset-password" element={<LazyPage><ResetPasswordPage /></LazyPage>} />
