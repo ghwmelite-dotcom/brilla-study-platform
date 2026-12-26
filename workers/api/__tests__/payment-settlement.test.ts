@@ -176,6 +176,34 @@ async function checkoutRequest(db: D1Database) {
 }
 
 describe('subscription payment settlement', () => {
+  it('releases only explicitly archived attempts and quarantines late success after a replacement', async () => {
+    const { db, sqlite } = createPaymentDb();
+    try {
+      sqlite.exec(`UPDATE payment_transactions SET metadata='{"historicalResolution":"expired_unverified"}';
+        DELETE FROM user_trials;`);
+      const provider = vi.fn(async (_url: string, init: RequestInit) => {
+        const { reference } = JSON.parse(String(init.body));
+        return Response.json({ status: true, data: { reference, authorization_url: 'https://checkout.paystack.com/test' } });
+      });
+      vi.stubGlobal('fetch', provider);
+      expect((await reconcilePendingSubscriptionPayments(db, 'test')).checked).toBe(0);
+      const checkout = await checkoutRequest(db);
+      expect((await checkout()).status).toBe(200);
+      expect((await checkout()).status).toBe(409);
+      expect(provider).toHaveBeenCalledTimes(1);
+      const { reference } = sqlite.prepare("SELECT reference FROM payment_transactions WHERE id <> 'tx_1'").get() as { reference: string };
+      expect((await settleVerifiedSubscriptionPayment(db, { ...verifiedSuccess, reference }, 'callback')).outcome).toBe('applied');
+      const before = sqlite.prepare('SELECT * FROM users').all();
+      for (const source of ['callback','webhook','webhook'] as const) {
+        expect(await settleVerifiedSubscriptionPayment(db, verifiedSuccess, source)).toEqual({ outcome: 'late_review' });
+      }
+      expect(sqlite.prepare('SELECT * FROM users').all()).toEqual(before);
+      expect(sqlite.prepare("SELECT status, settlement_applied_at FROM payment_transactions WHERE id='tx_1'").get())
+        .toEqual({ status: 'pending', settlement_applied_at: null });
+      expect(sqlite.prepare("SELECT outcome FROM payment_webhook_receipts WHERE transaction_reference='SUB_REF_1'").all())
+        .toEqual([{ outcome: 'late_review' }]);
+    } finally { sqlite.close(); }
+  });
   it('releases an abandoned checkout after verification without automatically charging again', async () => {
     const { db, sqlite } = createPaymentDb();
     try {

@@ -36,6 +36,7 @@ export interface SettledPaymentContext {
 }
 
 export type SettlementOutcome =
+  | 'late_review'
   | 'applied'
   | 'already_applied'
   | 'mismatch'
@@ -159,6 +160,23 @@ function calculateExpiry(billingCycle: 'monthly' | 'yearly'): string {
   return expiry.toISOString();
 }
 
+// D1's legacy status CHECK has no unknown/expired state. Only the pinned
+// historical batch gets this marker; age alone never releases a checkout.
+export const historicalExpirySql = `COALESCE(json_extract(
+  CASE WHEN json_valid(metadata) THEN metadata ELSE '{}' END,
+  '$.historicalResolution'), '') = 'expired_unverified'`;
+
+export async function recordHistoricalReview(db: D1Database, reference: string, outcome: string) {
+  const result = await db.prepare(`
+    INSERT OR IGNORE INTO payment_webhook_receipts
+      (id, event_type, event_key, transaction_reference, outcome, processed_at)
+    SELECT ?, 'charge.success', ?, reference, ?, datetime('now')
+    FROM payment_transactions WHERE reference = ? AND status = 'pending'
+      AND settlement_applied_at IS NULL AND ${historicalExpirySql}
+  `).bind(`wh_${crypto.randomUUID()}`, `${outcome}:${reference}`, outcome, reference).run();
+  if (result.meta.changes) console.error('Historical payment confirmation requires manual review');
+}
+
 async function recordChargeReceipt(
   db: D1Database,
   reference: string,
@@ -212,6 +230,16 @@ export async function settleVerifiedSubscriptionPayment(
   const currencyMatches = provider.currency === row.currency.toUpperCase();
   const referenceMatches = provider.reference === row.reference;
 
+  if (row.status === 'pending' && row.metadata) {
+    let resolution: unknown;
+    try { resolution = JSON.parse(row.metadata)?.historicalResolution; } catch { /* legacy metadata */ }
+    if (resolution === 'expired_unverified') {
+      await recordHistoricalReview(db, row.reference, amountMatches && currencyMatches && referenceMatches
+        ? 'late_review' : 'late_mismatch_review');
+      return { outcome: 'late_review' };
+    }
+  }
+
   if (!amountMatches || !currencyMatches || !referenceMatches) {
     await db.prepare(`
       UPDATE payment_transactions
@@ -219,6 +247,7 @@ export async function settleVerifiedSubscriptionPayment(
       WHERE reference = ?
         AND settlement_applied_at IS NULL
         AND status NOT IN ('success', 'refunded')
+        AND NOT (${historicalExpirySql})
     `).bind(serializeProviderSummary(providerTransaction), row.reference).run();
     if (source === 'webhook') await recordChargeReceipt(db, row.reference, 'mismatch');
     return { outcome: 'mismatch', context };
@@ -243,6 +272,7 @@ export async function settleVerifiedSubscriptionPayment(
       WHERE guard_tx.reference = ?
         AND guard_tx.settlement_applied_at IS NULL
         AND guard_tx.status NOT IN ('success', 'refunded')
+        AND NOT (${historicalExpirySql})
     )
   `;
 
@@ -282,6 +312,7 @@ export async function settleVerifiedSubscriptionPayment(
       WHERE reference = ?
         AND settlement_applied_at IS NULL
         AND status NOT IN ('success', 'refunded')
+        AND NOT (${historicalExpirySql})
     `).bind(serializeProviderSummary(providerTransaction), source, expiresAt, row.ai_grading_quota, row.reference),
   ];
 
@@ -289,7 +320,8 @@ export async function settleVerifiedSubscriptionPayment(
     statements.push(db.prepare(`
       INSERT OR IGNORE INTO payment_webhook_receipts
         (id, event_type, event_key, transaction_reference, outcome, processed_at)
-      VALUES (?, 'charge.success', ?, ?, 'applied', datetime('now'))
+      SELECT ?, 'charge.success', ?, reference, 'applied', datetime('now')
+      FROM payment_transactions WHERE reference = ? AND status='success'
     `).bind(
       `wh_${crypto.randomUUID()}`,
       `charge.success:${row.reference}`,
@@ -300,6 +332,15 @@ export async function settleVerifiedSubscriptionPayment(
   const results = await db.batch(statements);
   const settlementWrite = results[2] as D1Result;
   if (!settlementWrite.meta?.changes) {
+    // The one-off archive may have landed between the initial read and batch.
+    const archived = await db.prepare(`
+      SELECT 1 AS expired FROM payment_transactions WHERE reference = ?
+        AND status='pending' AND ${historicalExpirySql}
+    `).bind(row.reference).first<{ expired: number }>();
+    if (archived?.expired === 1) {
+      await recordHistoricalReview(db, row.reference, 'late_review');
+      return { outcome: 'late_review' };
+    }
     if (source === 'webhook') await recordChargeReceipt(db, row.reference, 'already_applied');
     return { outcome: 'already_applied', context, planId: row.plan_id };
   }
@@ -322,6 +363,7 @@ async function markReconciliationChecked(
     SET reconciliation_checked_at = datetime('now'),
         paystack_response = COALESCE(?, paystack_response)
     WHERE reference = ? AND status = 'pending' AND settlement_applied_at IS NULL
+      AND NOT (${historicalExpirySql})
   `).bind(provider ? serializeProviderSummary(provider) : null, reference).run();
 }
 
@@ -340,6 +382,7 @@ async function markProviderFailure(
         paystack_response = ?,
         reconciliation_checked_at = datetime('now')
     WHERE reference = ? AND status = 'pending' AND settlement_applied_at IS NULL
+      AND NOT (${historicalExpirySql})
   `).bind(serializeProviderSummary(provider), reference).run();
   return (result.meta?.changes ?? 0) === 1;
 }
@@ -355,6 +398,7 @@ export async function reconcilePendingSubscriptionPayments(
     SELECT reference
     FROM payment_transactions
     WHERE status = 'pending'
+      AND NOT (${historicalExpirySql})
       AND settlement_applied_at IS NULL
       AND reference LIKE 'SUB_%'
       AND datetime(created_at) <= datetime('now', '-15 minutes')
@@ -374,7 +418,7 @@ export async function reconcilePendingSubscriptionPayments(
   for (const item of pending.results) {
     aggregate.checked += 1;
     const verification = await verifyPaystackTransaction(secretKey, item.reference);
-    if (!verification.ok || !verification.data) {
+    if (!verification.ok || !verification.data || verification.data.reference !== item.reference) {
       aggregate.providerErrors += 1;
       await markReconciliationChecked(db, item.reference);
       continue;
