@@ -526,16 +526,11 @@ subscriptionsApp.post('/cancel', async (c) => {
       return c.json({ success: false, error: 'No active subscription to cancel' }, 400);
     }
 
-    // For now, we don't delete the subscription - it will just expire naturally
-    // In production, you might want to handle Paystack subscription cancellation
-
     return c.json({
-      success: true,
-      data: {
-        message: 'Subscription will not renew after current period',
-        expiresAt: user.subscription_expires_at,
-      },
-    });
+      success: false,
+      error: 'Individual plans expire automatically. No cancellation is needed.',
+      data: { autoRenew: false, expiresAt: user.subscription_expires_at },
+    }, 409);
   } catch (error) {
     console.error('Cancel subscription error:', error);
     return c.json({ success: false, error: 'Failed to cancel subscription' }, 500);

@@ -109,6 +109,16 @@ describe('Pricing', () => {
     if (status === 'trial') expect(container.textContent).toContain('On Trial');
   });
 
+  it('offers manual renewal only after expiry and waits for an explicit plan selection', async () => {
+    mocks.subscription = { status: 'expired', currentPlan: { id: 'tier_free' } };
+    await renderPricing();
+    const buttons = Array.from(container.querySelectorAll('button')).filter(b => b.textContent?.includes('Renew Subscription'));
+    expect(buttons).toHaveLength(2);
+    expect(mocks.initializePayment).not.toHaveBeenCalled();
+    await act(async () => buttons[1].click());
+    expect(mocks.initializePayment).toHaveBeenCalledWith('tier_student_monthly', 'monthly');
+  });
+
   it('shows each premium product at its configured non-zero price and billing cycle', () => {
     expect(container.textContent?.match(/Current Plan/g)).toHaveLength(1);
     expect(container.textContent).toContain('480');

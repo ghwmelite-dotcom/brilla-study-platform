@@ -14,6 +14,7 @@ import {
 import { AdminCard, AdminButton, AdminBadge, AdminInput } from '@/components/admin';
 import { api } from '@/lib/api';
 import { cn } from '@/utils';
+import { PaymentReview } from './PaymentReview';
 
 interface SubscriptionStats {
   totalSubscriptions: number;
@@ -60,7 +61,7 @@ export default function AdminSubscriptions() {
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [trials, setTrials] = useState<Trial[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'subscriptions' | 'trials'>('subscriptions');
+  const [activeTab, setActiveTab] = useState<'subscriptions' | 'trials' | 'exceptions'>('subscriptions');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
 
@@ -228,7 +229,7 @@ export default function AdminSubscriptions() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b border-admin-border">
+      <div className="flex flex-wrap gap-2 border-b border-admin-border">
         <button
           onClick={() => setActiveTab('subscriptions')}
           className={cn(
@@ -253,8 +254,16 @@ export default function AdminSubscriptions() {
           <Clock className="w-4 h-4 inline mr-2" />
           Trials ({trials.length})
         </button>
+        <button type="button" onClick={() => setActiveTab('exceptions')}
+          aria-pressed={activeTab === 'exceptions'}
+          className={cn('min-h-12 border-b-2 px-4 text-sm font-medium focus-visible:ring-2',
+            activeTab === 'exceptions' ? 'border-admin-accent-cyan text-admin-accent-cyan' : 'border-transparent text-admin-text-secondary')}>
+          <AlertTriangle aria-hidden className="mr-2 inline h-4 w-4" />
+          Payment review
+        </button>
       </div>
 
+      {activeTab === 'exceptions' ? <PaymentReview refreshing={isLoading} /> : <>
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="flex-1">
@@ -305,6 +314,7 @@ export default function AdminSubscriptions() {
                     <td className="px-6 py-4">
                       <p className="text-sm text-admin-text">{sub.planName}</p>
                       <p className="text-xs text-admin-text-muted capitalize">{sub.billingCycle}</p>
+                      <p className="text-xs text-admin-text-secondary">{sub.autoRenew ? 'Recurring' : 'Manual renewal'}</p>
                     </td>
                     <td className="px-6 py-4">{getStatusBadge(sub.status)}</td>
                     <td className="px-6 py-4 text-sm text-admin-text">{formatCurrency(sub.amount)}</td>
@@ -377,6 +387,7 @@ export default function AdminSubscriptions() {
           </div>
         )}
       </AdminCard>
+      </>}
     </div>
   );
 }

@@ -361,10 +361,12 @@ async function markReconciliationChecked(
   await db.prepare(`
     UPDATE payment_transactions
     SET reconciliation_checked_at = datetime('now'),
+        metadata = json_set(CASE WHEN json_valid(metadata) THEN metadata ELSE '{}' END,
+          '$.verificationUnavailable', ?),
         paystack_response = COALESCE(?, paystack_response)
     WHERE reference = ? AND status = 'pending' AND settlement_applied_at IS NULL
       AND NOT (${historicalExpirySql})
-  `).bind(provider ? serializeProviderSummary(provider) : null, reference).run();
+  `).bind(provider ? 0 : 1, provider ? serializeProviderSummary(provider) : null, reference).run();
 }
 
 export function isTerminalProviderFailure(status: string | null): boolean {

@@ -76,7 +76,7 @@ export function SubscriptionStatus() {
               </p>
             </div>
             <div>
-              <p className="text-sm text-neutral-500">Renews On</p>
+              <p className="text-sm text-neutral-500">Expires on</p>
               <p className="font-semibold text-neutral-900">
                 {formatDate(subscriptionStatus.expiresAt)}
               </p>
@@ -87,7 +87,7 @@ export function SubscriptionStatus() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm text-neutral-500">
                 <CreditCard className="w-4 h-4" />
-                <span>Auto-renewal enabled</span>
+                <span>Manual renewal after expiry</span>
               </div>
               <button
                 onClick={() => navigate('/settings')}

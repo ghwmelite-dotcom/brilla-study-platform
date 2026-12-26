@@ -3,6 +3,8 @@ import { sign } from 'hono/jwt';
 import { paymentsApp, runPaymentReconciliation } from '../payments';
 import { isPremiumUser } from '../usage-limits';
 import { recordSubscriptionRefund } from '../subscription-refunds';
+import { paymentExceptions } from '../payment-exceptions';
+import { sendStudentRenewalReminders } from '../student-renewals';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   reconcilePendingSubscriptionPayments,
@@ -176,6 +178,57 @@ async function checkoutRequest(db: D1Database) {
 }
 
 describe('subscription payment settlement', () => {
+  it('sends only the current student grant at 7, 3, 1 and expiry; retries email without duplicating notices', async () => {
+    const { db, sqlite } = createPaymentDb();
+    try {
+      sqlite.exec(`
+        ALTER TABLE users ADD COLUMN is_demo INTEGER DEFAULT 0;
+        ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 1;
+        ALTER TABLE payment_transactions ADD COLUMN paystack_subscription_code TEXT;
+        CREATE TABLE notifications(id TEXT PRIMARY KEY,user_id,type,title,message,link);
+        CREATE TABLE reminder_history(id TEXT PRIMARY KEY,user_id,reminder_type,channel,title,message);
+      `);
+      const { expiresAt } = await settleVerifiedSubscriptionPayment(db,verifiedSuccess,'webhook');
+      const send = vi.fn(async (_to: string, _title: string, _html: string, _key: string) => true)
+        .mockResolvedValueOnce(false);
+      const run = (days: number) => sendStudentRenewalReminders(db, send, new Date(Date.parse(expiresAt!) - days*86400000));
+      expect((await run(8)).notifications).toBe(0);
+      expect(await run(7)).toEqual({ emails: 0, notifications: 1, failed: 1 });
+      expect(await run(6.75)).toEqual({ emails: 1, notifications: 0, failed: 0 });
+      expect(send.mock.calls[0][3]).toBe(send.mock.calls[1][3]);
+      for (const day of [3,1,0]) {
+        expect(await run(day)).toEqual({ emails: 1, notifications: 1, failed: 0 });
+        expect((await run(day)).emails).toBe(0);
+      }
+      expect(send.mock.calls[4][2]).toContain('https://brillaprep.org/pricing');
+      expect(sqlite.prepare("SELECT count(*) n FROM notifications WHERE link='/pricing'").get()).toEqual({ n: 4 });
+      sqlite.exec("DELETE FROM reminder_history; DELETE FROM notifications; UPDATE subscription_tiers SET user_type='school'");
+      expect((await run(1)).notifications).toBe(0);
+      sqlite.exec("UPDATE subscription_tiers SET user_type='student'; UPDATE users SET email_verified=0");
+      expect(await run(1)).toEqual({ emails: 0, notifications: 1, failed: 0 });
+      sqlite.exec("UPDATE users SET email_verified=1; UPDATE payment_transactions SET status='refunded'");
+      expect((await run(0)).notifications).toBe(0);
+    } finally { sqlite.close(); }
+  });
+
+  it('distinguishes all five review categories and excludes archived checkout noise', async () => {
+    const { db, sqlite } = createPaymentDb();
+    try {
+      const kinds = async () => (await paymentExceptions(db,0)).items.map(row => row.kind);
+      expect(await kinds()).toEqual(['pending']);
+      sqlite.exec("UPDATE payment_transactions SET reconciliation_checked_at=datetime('now')");
+      expect(await kinds()).toEqual(['verification']);
+      sqlite.exec(`UPDATE payment_transactions SET metadata='{"historicalResolution":"expired_unverified"}'`);
+      expect(await kinds()).toEqual([]);
+      await settleVerifiedSubscriptionPayment(db,verifiedSuccess,'webhook');
+      expect(await kinds()).toEqual(['late']);
+      sqlite.exec(`INSERT INTO payment_webhook_receipts(id,event_type,event_key,transaction_reference,outcome)
+        VALUES('refund','refund.failed','test','SUB_REF_1','review');
+        UPDATE payment_transactions SET status='success',settlement_applied_at=datetime('now')`);
+      expect((await kinds()).sort()).toEqual(['commission','late','refund']);
+      expect((await paymentExceptions(db,20)).items).toHaveLength(0);
+    } finally { sqlite.close(); }
+  });
   it('releases only explicitly archived attempts and quarantines late success after a replacement', async () => {
     const { db, sqlite } = createPaymentDb();
     try {

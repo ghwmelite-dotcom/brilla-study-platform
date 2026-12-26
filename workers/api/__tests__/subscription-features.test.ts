@@ -17,6 +17,35 @@ const authHandler: MockHandler = {
   first: () => ({ role: 'student', status: 'approved', is_active: 1 }),
 };
 
+describe('payment operations access', () => {
+  it.each([['student', '', 403], ['admin', '?offset=-1', 400], ['admin', '', 200]] as const)(
+    'restricts review for %s with %s', async (role, query, expected) => {
+      const db = createMockD1([
+        { ...authHandler, first: () => ({ role, status: 'approved', is_active: 1 }) },
+        { match: /WITH issues AS/, all: () => ({ results: [] }) },
+      ]);
+      const jwt = await token({ userId: 'u', role });
+      const res = await worker.fetch(new Request('http://x/api/admin/subscriptions/exceptions' + query, {
+        headers: { Authorization: 'Bearer ' + jwt },
+      }), { DB: db as unknown as D1Database, JWT_SECRET });
+      expect(res.status).toBe(expected);
+      expect(db.calls.some(call => call.sql.includes('WITH issues AS'))).toBe(expected === 200);
+    });
+
+  it('never reports a cancellation or mutates a manual subscription', async () => {
+    const db = createMockD1([authHandler, {
+      match: /SELECT subscription_tier_id, subscription_expires_at/,
+      first: () => ({ subscription_tier_id: 'tier_student_monthly', subscription_expires_at: '2099-01-01' }),
+    }]);
+    const jwt = await token({ userId: 'u', role: 'student' });
+    const res = await worker.fetch(new Request('http://x/api/subscriptions/cancel', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + jwt },
+    }), { DB: db as unknown as D1Database, JWT_SECRET });
+    expect(res.status).toBe(409);
+    expect(db.calls.every(call => /^SELECT/i.test(call.sql.trim()))).toBe(true);
+  });
+});
+
 function featuresReq(db: unknown) {
   return token({ userId: 'user_1', role: 'student' }).then((t) =>
     worker.fetch(

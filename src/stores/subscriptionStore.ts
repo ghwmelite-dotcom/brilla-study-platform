@@ -65,7 +65,6 @@ interface SubscriptionState {
     success: boolean; planId?: string; expiresAt?: string; status?: 'failed' | 'pending' | 'refunded';
   }>;
   fetchPaymentHistory: () => Promise<void>;
-  cancelSubscription: () => Promise<boolean>;
   getFeatureAccess: () => Promise<{
     isSubscribed: boolean;
     isTrial: boolean;
@@ -348,38 +347,6 @@ export const useSubscriptionStore = create<SubscriptionState>()(
         }
       },
 
-      cancelSubscription: async () => {
-        set({ isLoading: true, error: null });
-        try {
-          const token = localStorage.getItem('brilla_token');
-          if (!token) {
-            set({ error: 'Not authenticated', isLoading: false });
-            return false;
-          }
-
-          const response = await fetchWithAuth(`${API_BASE}/subscriptions/cancel`, {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-          });
-          const data = await response.json();
-
-          set({ isLoading: false });
-
-          if (data.success) {
-            await get().fetchStatus();
-            return true;
-          } else {
-            set({ error: data.error });
-            return false;
-          }
-        } catch {
-          set({ error: 'Failed to cancel subscription', isLoading: false });
-          return false;
-        }
-      },
 
       getFeatureAccess: async () => {
         try {

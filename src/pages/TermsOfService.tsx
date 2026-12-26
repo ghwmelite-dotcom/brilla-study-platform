@@ -347,16 +347,16 @@ export default function TermsOfService() {
                       title="Billing"
                       items={[
                         "Payments processed securely via Paystack",
-                        "Subscriptions billed monthly or annually",
+                        "Student plans cover one month or one year per payment",
                         "Prices displayed in Ghana Cedis (GHS)",
                         "All fees are non-refundable unless stated"
                       ]}
                     />
                     <PaymentCard
-                      title="Auto-Renewal"
+                      title="Student renewal"
                       items={[
-                        "Subscriptions auto-renew unless cancelled",
-                        "Cancel anytime before renewal date",
+                        "Student plans expire without automatic charges",
+                        "Renew manually on the pricing page after expiry",
                         "Access continues until period ends",
                         "No refunds for partial periods"
                       ]}
@@ -707,7 +707,7 @@ export default function TermsOfService() {
                       <ul className="space-y-2 text-sm text-white/70">
                         <li>• Delete your account at any time</li>
                         <li>• Request data export before deletion</li>
-                        <li>• Cancel subscriptions before renewal</li>
+                        <li>• Student plans need no cancellation</li>
                       </ul>
                     </div>
                     <div className="p-4 rounded-xl bg-white/5 border border-white/10">
