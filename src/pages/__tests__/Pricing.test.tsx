@@ -8,6 +8,8 @@ import Pricing from '../Pricing';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const mocks = vi.hoisted(() => ({
+  authenticated: true,
+  subscription: { status: 'free', currentPlan: { id: 'tier_free' } },
   fetchPlans: vi.fn(async () => undefined),
   fetchStatus: vi.fn(async () => undefined),
   startTrial: vi.fn(async () => true),
@@ -17,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/stores/authStore', () => ({
   useAuthStore: () => ({
     user: { id: 'student_1', role: 'student' },
-    isAuthenticated: true,
+    isAuthenticated: mocks.authenticated,
   }),
 }));
 
@@ -47,7 +49,7 @@ vi.mock('@/stores/subscriptionStore', () => ({
         isActive: true,
       },
     ],
-    subscriptionStatus: { status: 'free' },
+    subscriptionStatus: mocks.subscription,
     trialStatus: null,
     fetchPlans: mocks.fetchPlans,
     fetchStatus: mocks.fetchStatus,
@@ -60,11 +62,7 @@ describe('Pricing', () => {
   let container: HTMLDivElement;
   let root: Root;
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
+  async function renderPricing() {
     await act(async () => {
       root.render(
         <MemoryRouter>
@@ -72,6 +70,16 @@ describe('Pricing', () => {
         </MemoryRouter>,
       );
     });
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mocks.authenticated = true;
+    mocks.subscription = { status: 'free', currentPlan: { id: 'tier_free' } };
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await renderPricing();
   });
 
   afterEach(async () => {
@@ -79,7 +87,30 @@ describe('Pricing', () => {
     container.remove();
   });
 
+  it.each([
+    ['tier_student_monthly', 'Student Monthly'],
+    ['tier_student_yearly', 'Student Yearly'],
+  ])('marks only the purchased tier %s and prevents repeat checkout', async (id, name) => {
+    mocks.subscription = { status: 'active', currentPlan: { id } };
+    await renderPricing();
+    expect(container.textContent?.match(/Current Plan/g)).toHaveLength(1);
+    const heading = Array.from(container.querySelectorAll('h3')).find(h => h.textContent === name);
+    expect(heading?.closest('.rounded-2xl')?.textContent).toContain('Current Plan');
+    expect(container.textContent).not.toContain('Get Started');
+  });
+
+  it.each([
+    ['active', true], ['expired', true], ['trial', true], ['active', false],
+  ] as const)('does not guess a current plan for %s (authenticated: %s)', async (status, authenticated) => {
+    mocks.authenticated = authenticated;
+    mocks.subscription = { status, currentPlan: { id: authenticated ? 'unlisted' : 'tier_student_monthly' } };
+    await renderPricing();
+    expect(container.textContent).not.toContain('Current Plan');
+    if (status === 'trial') expect(container.textContent).toContain('On Trial');
+  });
+
   it('shows each premium product at its configured non-zero price and billing cycle', () => {
+    expect(container.textContent?.match(/Current Plan/g)).toHaveLength(1);
     expect(container.textContent).toContain('480');
     expect(container.textContent).toContain('/year');
     expect(container.textContent).toContain('50');
