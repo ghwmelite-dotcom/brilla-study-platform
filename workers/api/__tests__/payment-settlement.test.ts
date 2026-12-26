@@ -178,6 +178,57 @@ async function checkoutRequest(db: D1Database) {
 }
 
 describe('subscription payment settlement', () => {
+  it('matches a legacy manual grant only when its original billing date proves the current expiry', async () => {
+    const { db, sqlite } = createPaymentDb();
+    try {
+      sqlite.exec(`
+        ALTER TABLE users ADD COLUMN is_demo INTEGER DEFAULT 0;
+        ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 1;
+        ALTER TABLE payment_transactions ADD COLUMN paystack_subscription_code TEXT;
+        CREATE TABLE notifications(id TEXT PRIMARY KEY,user_id,type,title,message,link);
+        CREATE TABLE reminder_history(id TEXT PRIMARY KEY,user_id,reminder_type,channel,title,message);
+        UPDATE users SET subscription_tier_id='tier_pro',subscription_expires_at='2027-01-25T23:51:24.987Z';
+        UPDATE payment_transactions SET status='success',settlement_source='webhook',
+          settlement_applied_at='2026-12-25 23:51:25', metadata='{}';
+      `);
+      const send = vi.fn(async () => true);
+      const run = () => sendStudentRenewalReminders(db, send, new Date('2027-01-19T00:00:00Z'));
+      for (const change of [
+        "UPDATE payment_transactions SET metadata='invalid'",
+        "UPDATE payment_transactions SET metadata='{\"grantedExpiry\":null}'",
+        "UPDATE payment_transactions SET metadata='{\"grantedExpiry\":\"2026-12-01\"}'",
+        "UPDATE payment_transactions SET paystack_subscription_code='recurring'",
+        "UPDATE payment_transactions SET status='refunded'",
+        "UPDATE payment_transactions SET refunded_at=datetime('now')",
+        "UPDATE payment_transactions SET billing_cycle='yearly'",
+        "UPDATE payment_transactions SET settlement_applied_at='2026-12-24 23:51:25'",
+        "UPDATE payment_transactions SET settlement_applied_at=NULL",
+        "UPDATE users SET subscription_expires_at='2027-01-25T23:53:24.987Z'",
+        "INSERT INTO payment_webhook_receipts(id,event_type,event_key,transaction_reference) VALUES ('r','refund.pending','r','SUB_REF_1')",
+      ]) {
+        sqlite.exec('SAVEPOINT scenario');
+        sqlite.prepare(change).run();
+        expect((await run()).notifications).toBe(0);
+        sqlite.exec('ROLLBACK TO scenario; RELEASE scenario');
+      }
+      sqlite.exec(`INSERT INTO payment_transactions(id,user_id,reference,amount,plan_id,plan_type,status,settlement_applied_at)
+        VALUES ('later','user_1','later',25,'tier_pro','student','refunded','2026-12-26 00:00:00')`);
+      expect((await run()).notifications).toBe(0);
+      sqlite.exec("DELETE FROM payment_transactions WHERE id='later'");
+      expect(send).not.toHaveBeenCalled();
+      expect(await run()).toEqual({ notifications: 1, emails: 1, failed: 0 });
+      expect((await run()).emails).toBe(0);
+      expect(send).toHaveBeenCalledTimes(1);
+      for (const days of [3,1,0]) {
+        const now = new Date(Date.parse('2027-01-25T23:51:24.987Z') - days * 86400000);
+        expect((await sendStudentRenewalReminders(db,send,now)).emails).toBe(1);
+        expect((await sendStudentRenewalReminders(db,send,now)).emails).toBe(0);
+      }
+      expect(send).toHaveBeenCalledTimes(4);
+      expect(sqlite.prepare('SELECT metadata FROM payment_transactions').get()).toEqual({ metadata: '{}' });
+    } finally { sqlite.close(); }
+  });
+
   it('sends only the current student grant at 7, 3, 1 and expiry; retries email without duplicating notices', async () => {
     const { db, sqlite } = createPaymentDb();
     try {

@@ -12,8 +12,26 @@ const currentGrant = `
     AND EXISTS (SELECT 1 FROM payment_transactions p
       WHERE p.user_id=u.id AND p.plan_id=t.id AND p.status='success'
       AND p.settlement_applied_at IS NOT NULL AND p.paystack_subscription_code IS NULL
-      AND json_extract(CASE WHEN json_valid(p.metadata) THEN p.metadata END,
-        '$.grantedExpiry')=u.subscription_expires_at)
+      AND p.refunded_at IS NULL
+      AND CASE WHEN json_valid(p.metadata) THEN
+        CASE WHEN json_type(p.metadata,'$.grantedExpiry') IS NOT NULL
+          THEN json_extract(p.metadata,'$.grantedExpiry')=u.subscription_expires_at
+          ELSE
+            -- Pre-#66 grants used JS month/year rollover. D1 recorded settlement
+            -- at second precision just after the Worker computed the expiry.
+            json_type(p.metadata)='object' AND p.plan_type='student'
+            AND p.settlement_source IN ('callback','webhook','reconciliation')
+            AND p.settlement_applied_at < '2026-12-26 00:44:26'
+            AND abs(unixepoch(u.subscription_expires_at) - unixepoch(p.settlement_applied_at,
+              CASE p.billing_cycle WHEN 'monthly' THEN '+1 month' WHEN 'yearly' THEN '+1 year' END)) <= 1
+            AND NOT EXISTS (SELECT 1 FROM payment_transactions other
+              WHERE other.user_id=u.id AND other.id<>p.id
+                AND other.status IN ('success','refunded')
+                AND julianday(coalesce(other.settlement_applied_at,other.created_at))>=julianday(p.settlement_applied_at))
+            AND NOT EXISTS (SELECT 1 FROM payment_webhook_receipts r
+              WHERE r.transaction_reference=p.reference AND r.event_type LIKE 'refund.%')
+        END
+      END)
 `;
 
 export async function sendStudentRenewalReminders(db: D1Database, send?: Send, now = new Date()) {
