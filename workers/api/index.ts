@@ -8395,6 +8395,22 @@ adminApp.get('/system/health', async (c) => {
   }
 });
 
+// Both admin reports count current paid access from the same entitlement records.
+const paidAccessSql = `
+  WITH grants AS (
+    SELECT u.id, julianday(CASE WHEN t.user_type='school' THEN s.seat_expires_at
+      WHEN p.plan_id=u.subscription_tier_id THEN u.subscription_expires_at END) AS expiry
+    FROM users u
+    JOIN payment_transactions p ON p.user_id=u.id
+    JOIN subscription_tiers t ON t.id=p.plan_id
+    LEFT JOIN schools s ON s.id=json_extract(CASE WHEN json_valid(p.metadata) THEN p.metadata END,'$.school_id')
+    WHERE p.status='success'
+  )
+  SELECT COUNT(DISTINCT id) AS count,
+    COUNT(DISTINCT CASE WHEN expiry <= julianday('now','+7 days') THEN id END) AS expiring
+  FROM grants WHERE expiry > julianday('now')
+`;
+
 // Analytics endpoint
 adminApp.get('/analytics', async (c) => {
   try {
@@ -8435,7 +8451,7 @@ adminApp.get('/analytics', async (c) => {
     const [revenueThisMonth, revenueLastMonth, activeSubs] = await Promise.all([
       c.env.DB.prepare("SELECT COALESCE(SUM(amount), 0) as total FROM payment_transactions WHERE status = 'success' AND created_at >= datetime('now', 'start of month')").first(),
       c.env.DB.prepare("SELECT COALESCE(SUM(amount), 0) as total FROM payment_transactions WHERE status = 'success' AND created_at >= datetime('now', 'start of month', '-1 month') AND created_at < datetime('now', 'start of month')").first(),
-      c.env.DB.prepare("SELECT COUNT(*) as count FROM user_subscriptions WHERE status = 'active'").first(),
+      c.env.DB.prepare(paidAccessSql).first(),
     ]);
 
     const thisMonthRev = (revenueThisMonth as { total: number })?.total || 0;
@@ -8481,115 +8497,207 @@ adminApp.get('/analytics', async (c) => {
   }
 });
 
-// Subscription stats
-adminApp.get('/subscriptions/stats', async (c) => {
-  try {
-    const nowIso = new Date().toISOString();
-    const [active, trials, expiring, revenueThis, revenueLast] = await Promise.all([
-      c.env.DB.prepare("SELECT COUNT(*) as count FROM user_subscriptions WHERE status = 'active'").first(),
-      c.env.DB.prepare("SELECT COUNT(*) as count FROM user_trials WHERE status = 'active' AND expires_at > ?").bind(nowIso).first(),
-      c.env.DB.prepare("SELECT COUNT(*) as count FROM user_subscriptions WHERE status = 'active' AND expires_at <= datetime('now', '+7 days')").first(),
-      c.env.DB.prepare("SELECT COALESCE(SUM(amount), 0) as total FROM payment_transactions WHERE status = 'success' AND created_at >= datetime('now', 'start of month')").first(),
-      c.env.DB.prepare("SELECT COALESCE(SUM(amount), 0) as total FROM payment_transactions WHERE status = 'success' AND created_at >= datetime('now', 'start of month', '-1 month') AND created_at < datetime('now', 'start of month')").first(),
-    ]);
+// =============================================
+// ADMIN SUBSCRIPTION MANAGEMENT ENDPOINTS
+// =============================================
 
-    const thisMonth = (revenueThis as { total: number })?.total || 0;
-    const lastMonth = (revenueLast as { total: number })?.total || 1;
-    const growth = Math.round(((thisMonth - lastMonth) / lastMonth) * 100);
+adminApp.get('/subscriptions/exceptions', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const offset = Number(c.req.query('offset') ?? 0);
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1000000) {
+    return c.json({ success: false, error: 'Invalid offset' }, 400);
+  }
+  return c.json({ success: true, data: await paymentExceptions(c.env.DB, offset) });
+});
+
+// Admin: Get subscription statistics
+adminApp.get('/subscriptions/stats', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+
+  try {
+    // Get subscription stats from payment_transactions (successful payments)
+    const totalSubs = await c.env.DB.prepare(`
+      SELECT COUNT(DISTINCT user_id) as count FROM payment_transactions
+      WHERE status = 'success'
+    `).first();
+
+    const activeSubs = await c.env.DB.prepare(paidAccessSql).first<{ count: number; expiring: number }>();
+
+    const trialUsers = await c.env.DB.prepare(`
+      SELECT COUNT(*) as count FROM user_trials WHERE status = 'active' AND julianday(expires_at) > julianday('now')
+    `).first();
+
+
+    // Revenue stats from payment_transactions
+    const revenueThisMonth = await c.env.DB.prepare(`
+      SELECT COALESCE(SUM(amount), 0) as total FROM payment_transactions
+      WHERE status = 'success'
+      AND created_at >= date('now', 'start of month')
+    `).first();
+
+    const revenueLastMonth = await c.env.DB.prepare(`
+      SELECT COALESCE(SUM(amount), 0) as total FROM payment_transactions
+      WHERE status = 'success'
+      AND created_at >= date('now', 'start of month', '-1 month')
+      AND created_at < date('now', 'start of month')
+    `).first();
+
+    const thisMonth = (revenueThisMonth as { total: number })?.total || 0;
+    const lastMonth = (revenueLastMonth as { total: number })?.total || 0;
+    const growthPercent = lastMonth > 0 ? Math.round(((thisMonth - lastMonth) / lastMonth) * 100) : 0;
+
+    // Calculate trial conversion rate
+    const totalTrials = await c.env.DB.prepare(`
+      SELECT COUNT(*) as count FROM user_trials
+    `).first();
+    const convertedTrials = await c.env.DB.prepare(`
+      SELECT COUNT(*) as count FROM user_trials WHERE status = 'converted'
+    `).first();
+    const totalTrialCount = (totalTrials as { count: number })?.count || 0;
+    const convertedCount = (convertedTrials as { count: number })?.count || 0;
+    const conversionRate = totalTrialCount > 0 ? Math.round((convertedCount / totalTrialCount) * 100) : 0;
 
     return c.json({
       success: true,
       data: {
-        totalSubscriptions: (active as { count: number })?.count || 0,
-        activeSubscriptions: (active as { count: number })?.count || 0,
-        trialUsers: (trials as { count: number })?.count || 0,
-        expiringSoon: (expiring as { count: number })?.count || 0,
+        totalSubscriptions: (totalSubs as { count: number })?.count || 0,
+        activeSubscriptions: (activeSubs as { count: number })?.count || 0,
+        trialUsers: (trialUsers as { count: number })?.count || 0,
+        expiringSoon: activeSubs?.expiring ?? 0,
         revenueThisMonth: thisMonth,
         revenueLastMonth: lastMonth,
-        growthPercent: growth,
-        churnRate: 5,
-        averageLifetimeValue: 150,
-        conversionRate: 25,
+        growthPercent,
+        churnRate: 0,
+        averageLifetimeValue: 0,
+        conversionRate,
       },
     });
   } catch (error) {
-    console.error('Subscription stats error:', error);
+    console.error('Admin subscription stats error:', error);
     return c.json({ success: false, error: 'Failed to fetch subscription stats' }, 500);
   }
 });
 
-// Subscription list
+// Admin: Get subscriptions list
 adminApp.get('/subscriptions/list', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+
   try {
+    // Get subscriptions from payment_transactions
     const { results } = await c.env.DB.prepare(`
-      SELECT s.id, s.user_id, u.name as user_name, u.email as user_email,
-             s.tier_id as plan_id, t.name as plan_name, s.status,
-             s.billing_cycle, t.price_monthly as amount,
-             s.started_at as start_date, s.expires_at as end_date, s.auto_renew
-      FROM user_subscriptions s
-      JOIN users u ON s.user_id = u.id
-      LEFT JOIN subscription_tiers t ON s.tier_id = t.id
-      ORDER BY s.created_at DESC
+      SELECT
+        pt.id,
+        pt.user_id as userId,
+        u.name as userName,
+        u.email as userEmail,
+        pt.plan_id as planId,
+        st.name as planName,
+        COALESCE(pt.settlement_applied_at,pt.created_at) as startDate,
+        CASE WHEN json_valid(pt.metadata) THEN json_extract(pt.metadata,'$.grantedExpiry') END AS grantedExpiry,
+        st.user_type as planAudience,
+        CASE WHEN st.user_type='school' THEN school.seat_expires_at ELSE u.subscription_expires_at END currentExpiry,
+        pt.paystack_subscription_code IS NOT NULL as recurring,
+        pt.billing_cycle as billingCycle,
+        pt.amount,
+        pt.status as paymentStatus,
+        CASE
+          WHEN st.user_type='school' AND julianday(school.seat_expires_at)>julianday('now')
+            AND pt.id=(SELECT p.id FROM payment_transactions p WHERE p.status='success'
+              AND json_extract(CASE WHEN json_valid(p.metadata) THEN p.metadata END,'$.school_id')=school.id
+              ORDER BY COALESCE(p.settlement_applied_at,p.created_at) DESC,p.id DESC LIMIT 1)
+          THEN 'active'
+          WHEN st.user_type<>'school' AND u.subscription_tier_id=pt.plan_id AND julianday(u.subscription_expires_at)>julianday('now')
+            AND pt.id=(SELECT p.id FROM payment_transactions p WHERE p.user_id=u.id AND p.status='success'
+              AND p.plan_id=pt.plan_id ORDER BY COALESCE(p.settlement_applied_at,p.created_at) DESC,p.id DESC LIMIT 1)
+          THEN 'active'
+          ELSE 'expired'
+        END as status
+      FROM payment_transactions pt
+      JOIN users u ON pt.user_id = u.id
+      LEFT JOIN subscription_tiers st ON pt.plan_id = st.id
+      LEFT JOIN schools school ON school.id=json_extract(CASE WHEN json_valid(pt.metadata) THEN pt.metadata END,'$.school_id')
+      WHERE pt.status = 'success'
+      ORDER BY pt.created_at DESC
       LIMIT 100
     `).all();
 
-    const subscriptions = (results || []).map((s: Record<string, unknown>) => ({
-      id: s.id,
-      userId: s.user_id,
-      userName: s.user_name || 'Unknown',
-      userEmail: s.user_email || '',
-      planId: s.plan_id,
-      planName: s.plan_name || 'Premium',
-      status: s.status || 'active',
-      billingCycle: s.billing_cycle || 'monthly',
-      amount: s.amount || 0,
-      startDate: s.start_date,
-      endDate: s.end_date,
-      autoRenew: s.auto_renew === 1,
-    }));
+    const subscriptions = results.map((r: Record<string, unknown>) => {
+      // Calculate end date based on billing cycle
+      const startDate = new Date(r.startDate as string);
+      const endDate = new Date(startDate);
+      if (r.billingCycle === 'yearly') {
+        endDate.setFullYear(endDate.getFullYear() + 1);
+      } else {
+        endDate.setMonth(endDate.getMonth() + 1);
+      }
+
+      return {
+        id: r.id,
+        userId: r.userId,
+        userName: r.userName,
+        userEmail: r.userEmail,
+        planId: r.planId,
+        planName: r.planName || 'Premium',
+        status: r.status,
+        billingCycle: r.billingCycle || 'monthly',
+        amount: r.amount,
+        startDate: r.startDate,
+        endDate: r.status === 'active' ? r.currentExpiry : r.grantedExpiry || endDate.toISOString(),
+        autoRenew: r.planAudience === 'school' && Boolean(r.recurring),
+      };
+    });
 
     return c.json({ success: true, data: subscriptions });
   } catch (error) {
-    console.error('Subscription list error:', error);
-    return c.json({ success: true, data: [] });
+    console.error('Admin subscriptions list error:', error);
+    return c.json({ success: false, error: 'Failed to fetch subscriptions' }, 500);
   }
 });
 
-// Trials list
+// Admin: Get trials list
 adminApp.get('/subscriptions/trials', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+
   try {
     const { results } = await c.env.DB.prepare(`
-      SELECT t.id, t.user_id, u.name as user_name, u.email as user_email,
-             t.started_at, t.expires_at, t.status, t.tasks_completed
-      FROM user_trials t
-      JOIN users u ON t.user_id = u.id
-      ORDER BY t.started_at DESC
+      SELECT
+        ut.id,
+        ut.user_id as userId,
+        u.name as userName,
+        u.email as userEmail,
+        ut.started_at as startedAt,
+        ut.expires_at as expiresAt,
+        ut.status,
+        ut.tasks_completed as tasksCompleted
+      FROM user_trials ut
+      JOIN users u ON ut.user_id = u.id
+      ORDER BY ut.started_at DESC
       LIMIT 100
     `).all();
 
-    const trials = (results || []).map((t: Record<string, unknown>) => {
-      const expiresAt = new Date(t.expires_at as string);
+    const trials = results.map((r: Record<string, unknown>) => {
+      const expiresAt = new Date(r.expiresAt as string);
       const now = new Date();
       const daysRemaining = Math.max(0, Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
-      const tasksCompleted = t.tasks_completed ? JSON.parse(t.tasks_completed as string).length : 0;
+      const tasksCompleted = JSON.parse((r.tasksCompleted as string) || '[]');
 
       return {
-        id: t.id,
-        userId: t.user_id,
-        userName: t.user_name || 'Unknown',
-        userEmail: t.user_email || '',
-        startedAt: t.started_at,
-        expiresAt: t.expires_at,
+        id: r.id,
+        userId: r.userId,
+        userName: r.userName,
+        userEmail: r.userEmail,
+        startedAt: r.startedAt,
+        expiresAt: r.expiresAt,
         daysRemaining,
-        tasksCompleted,
-        status: t.status || 'active',
+        tasksCompleted: tasksCompleted.length,
+        status: r.status,
       };
     });
 
     return c.json({ success: true, data: trials });
   } catch (error) {
-    console.error('Trials list error:', error);
-    return c.json({ success: true, data: [] });
+    console.error('Admin trials list error:', error);
+    return c.json({ success: false, error: 'Failed to fetch trials' }, 500);
   }
 });
 
@@ -11052,241 +11160,6 @@ protectedApp.get('/admin/audit/user/:userId/activity', userAuth, async (c) => {
   } catch (error) {
     console.error('Error fetching user activity:', error);
     return c.json({ success: false, error: 'Failed to fetch user activity' }, 500);
-  }
-});
-
-// =============================================
-// ADMIN SUBSCRIPTION MANAGEMENT ENDPOINTS
-// =============================================
-
-protectedApp.get('/admin/subscriptions/exceptions', userAuth, async (c) => {
-  c.header('Cache-Control', 'private, no-store');
-  if ((c.get('user') as UserPayload).role !== 'admin') {
-    return c.json({ success: false, error: 'Admin access required' }, 403);
-  }
-  const offset = Number(c.req.query('offset') ?? 0);
-  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1000000) {
-    return c.json({ success: false, error: 'Invalid offset' }, 400);
-  }
-  return c.json({ success: true, data: await paymentExceptions(c.env.DB, offset) });
-});
-
-// Admin: Get subscription statistics
-protectedApp.get('/admin/subscriptions/stats', userAuth, async (c) => {
-  const user = c.get('user') as UserPayload;
-  if (user.role !== 'admin') {
-    return c.json({ success: false, error: 'Admin access required' }, 403);
-  }
-
-  try {
-    // Get subscription stats from payment_transactions (successful payments)
-    const totalSubs = await c.env.DB.prepare(`
-      SELECT COUNT(DISTINCT user_id) as count FROM payment_transactions
-      WHERE status = 'success'
-    `).first();
-
-    // Count current paid entitlements, not estimated periods.
-    const activeSubs = await c.env.DB.prepare(`
-      SELECT COUNT(DISTINCT u.id) as count FROM users u
-      JOIN payment_transactions p ON p.user_id=u.id
-      JOIN subscription_tiers t ON t.id=p.plan_id
-      LEFT JOIN schools s ON s.id=json_extract(CASE WHEN json_valid(p.metadata) THEN p.metadata END,'$.school_id')
-      WHERE p.status='success' AND (
-        (t.user_type='school' AND julianday(s.seat_expires_at)>julianday('now')) OR
-        (t.user_type<>'school' AND p.plan_id=u.subscription_tier_id AND julianday(u.subscription_expires_at)>julianday('now'))
-      )
-    `).first();
-
-    const trialUsers = await c.env.DB.prepare(`
-      SELECT COUNT(*) as count FROM user_trials WHERE status = 'active'
-    `).first();
-
-    // Users whose trial expires in next 7 days (ISO comparisons against bound JS ISO params)
-    const nowIso = new Date().toISOString();
-    const weekAheadIso = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    const expiringSoon = await c.env.DB.prepare(`
-      SELECT COUNT(*) as count FROM user_trials
-      WHERE status = 'active'
-      AND expires_at > ?
-      AND expires_at < ?
-    `).bind(nowIso, weekAheadIso).first();
-
-    // Revenue stats from payment_transactions
-    const revenueThisMonth = await c.env.DB.prepare(`
-      SELECT COALESCE(SUM(amount), 0) as total FROM payment_transactions
-      WHERE status = 'success'
-      AND created_at >= date('now', 'start of month')
-    `).first();
-
-    const revenueLastMonth = await c.env.DB.prepare(`
-      SELECT COALESCE(SUM(amount), 0) as total FROM payment_transactions
-      WHERE status = 'success'
-      AND created_at >= date('now', 'start of month', '-1 month')
-      AND created_at < date('now', 'start of month')
-    `).first();
-
-    const thisMonth = (revenueThisMonth as { total: number })?.total || 0;
-    const lastMonth = (revenueLastMonth as { total: number })?.total || 0;
-    const growthPercent = lastMonth > 0 ? Math.round(((thisMonth - lastMonth) / lastMonth) * 100) : 0;
-
-    // Calculate trial conversion rate
-    const totalTrials = await c.env.DB.prepare(`
-      SELECT COUNT(*) as count FROM user_trials
-    `).first();
-    const convertedTrials = await c.env.DB.prepare(`
-      SELECT COUNT(*) as count FROM user_trials WHERE status = 'converted'
-    `).first();
-    const totalTrialCount = (totalTrials as { count: number })?.count || 0;
-    const convertedCount = (convertedTrials as { count: number })?.count || 0;
-    const conversionRate = totalTrialCount > 0 ? Math.round((convertedCount / totalTrialCount) * 100) : 0;
-
-    return c.json({
-      success: true,
-      data: {
-        totalSubscriptions: (totalSubs as { count: number })?.count || 0,
-        activeSubscriptions: (activeSubs as { count: number })?.count || 0,
-        trialUsers: (trialUsers as { count: number })?.count || 0,
-        expiringSoon: (expiringSoon as { count: number })?.count || 0,
-        revenueThisMonth: thisMonth,
-        revenueLastMonth: lastMonth,
-        growthPercent,
-        churnRate: 0,
-        averageLifetimeValue: 0,
-        conversionRate,
-      },
-    });
-  } catch (error) {
-    console.error('Admin subscription stats error:', error);
-    return c.json({ success: false, error: 'Failed to fetch subscription stats' }, 500);
-  }
-});
-
-// Admin: Get subscriptions list
-protectedApp.get('/admin/subscriptions/list', userAuth, async (c) => {
-  const user = c.get('user') as UserPayload;
-  if (user.role !== 'admin') {
-    return c.json({ success: false, error: 'Admin access required' }, 403);
-  }
-
-  try {
-    // Get subscriptions from payment_transactions
-    const { results } = await c.env.DB.prepare(`
-      SELECT
-        pt.id,
-        pt.user_id as userId,
-        u.name as userName,
-        u.email as userEmail,
-        pt.plan_id as planId,
-        st.name as planName,
-        COALESCE(pt.settlement_applied_at,pt.created_at) as startDate,
-        CASE WHEN json_valid(pt.metadata) THEN json_extract(pt.metadata,'$.grantedExpiry') END AS grantedExpiry,
-        st.user_type as planAudience,
-        CASE WHEN st.user_type='school' THEN school.seat_expires_at ELSE u.subscription_expires_at END currentExpiry,
-        pt.paystack_subscription_code IS NOT NULL as recurring,
-        pt.billing_cycle as billingCycle,
-        pt.amount,
-        pt.status as paymentStatus,
-        CASE
-          WHEN st.user_type='school' AND julianday(school.seat_expires_at)>julianday('now')
-            AND pt.id=(SELECT p.id FROM payment_transactions p WHERE p.status='success'
-              AND json_extract(CASE WHEN json_valid(p.metadata) THEN p.metadata END,'$.school_id')=school.id
-              ORDER BY COALESCE(p.settlement_applied_at,p.created_at) DESC,p.id DESC LIMIT 1)
-          THEN 'active'
-          WHEN st.user_type<>'school' AND u.subscription_tier_id=pt.plan_id AND julianday(u.subscription_expires_at)>julianday('now')
-            AND pt.id=(SELECT p.id FROM payment_transactions p WHERE p.user_id=u.id AND p.status='success'
-              AND p.plan_id=pt.plan_id ORDER BY COALESCE(p.settlement_applied_at,p.created_at) DESC,p.id DESC LIMIT 1)
-          THEN 'active'
-          ELSE 'expired'
-        END as status
-      FROM payment_transactions pt
-      JOIN users u ON pt.user_id = u.id
-      LEFT JOIN subscription_tiers st ON pt.plan_id = st.id
-      LEFT JOIN schools school ON school.id=json_extract(CASE WHEN json_valid(pt.metadata) THEN pt.metadata END,'$.school_id')
-      WHERE pt.status = 'success'
-      ORDER BY pt.created_at DESC
-      LIMIT 100
-    `).all();
-
-    const subscriptions = results.map((r: Record<string, unknown>) => {
-      // Calculate end date based on billing cycle
-      const startDate = new Date(r.startDate as string);
-      const endDate = new Date(startDate);
-      if (r.billingCycle === 'yearly') {
-        endDate.setFullYear(endDate.getFullYear() + 1);
-      } else {
-        endDate.setMonth(endDate.getMonth() + 1);
-      }
-
-      return {
-        id: r.id,
-        userId: r.userId,
-        userName: r.userName,
-        userEmail: r.userEmail,
-        planId: r.planId,
-        planName: r.planName || 'Premium',
-        status: r.status,
-        billingCycle: r.billingCycle || 'monthly',
-        amount: r.amount,
-        startDate: r.startDate,
-        endDate: r.status === 'active' ? r.currentExpiry : r.grantedExpiry || endDate.toISOString(),
-        autoRenew: r.planAudience === 'school' && Boolean(r.recurring),
-      };
-    });
-
-    return c.json({ success: true, data: subscriptions });
-  } catch (error) {
-    console.error('Admin subscriptions list error:', error);
-    return c.json({ success: false, error: 'Failed to fetch subscriptions' }, 500);
-  }
-});
-
-// Admin: Get trials list
-protectedApp.get('/admin/subscriptions/trials', userAuth, async (c) => {
-  const user = c.get('user') as UserPayload;
-  if (user.role !== 'admin') {
-    return c.json({ success: false, error: 'Admin access required' }, 403);
-  }
-
-  try {
-    const { results } = await c.env.DB.prepare(`
-      SELECT
-        ut.id,
-        ut.user_id as userId,
-        u.name as userName,
-        u.email as userEmail,
-        ut.started_at as startedAt,
-        ut.expires_at as expiresAt,
-        ut.status,
-        ut.tasks_completed as tasksCompleted
-      FROM user_trials ut
-      JOIN users u ON ut.user_id = u.id
-      ORDER BY ut.started_at DESC
-      LIMIT 100
-    `).all();
-
-    const trials = results.map((r: Record<string, unknown>) => {
-      const expiresAt = new Date(r.expiresAt as string);
-      const now = new Date();
-      const daysRemaining = Math.max(0, Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
-      const tasksCompleted = JSON.parse((r.tasksCompleted as string) || '[]');
-
-      return {
-        id: r.id,
-        userId: r.userId,
-        userName: r.userName,
-        userEmail: r.userEmail,
-        startedAt: r.startedAt,
-        expiresAt: r.expiresAt,
-        daysRemaining,
-        tasksCompleted: tasksCompleted.length,
-        status: r.status,
-      };
-    });
-
-    return c.json({ success: true, data: trials });
-  } catch (error) {
-    console.error('Admin trials list error:', error);
-    return c.json({ success: false, error: 'Failed to fetch trials' }, 500);
   }
 });
 
