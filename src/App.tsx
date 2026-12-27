@@ -46,6 +46,8 @@ const AuditLog = lazyWithRetry(() => import('@/pages/AuditLog'));
 const AdminDashboard = lazyWithRetry(() => import('@/pages/AdminDashboard'));
 const Sponsor = lazyWithRetry(() => import('./growth/Sponsor'));
 const Readiness = lazyWithRetry(() => import('./growth/Readiness'));
+const ExamEditor = lazyWithRetry(() => import('./calendar/Editor'));
+const PublicCalendar = lazyWithRetry(() => import('./calendar/PublicCalendar'));
 const AdminAnalytics = lazyWithRetry(() => import('@/pages/AdminAnalytics'));
 const AdminSubscriptions = lazyWithRetry(() => import('@/pages/AdminSubscriptions'));
 const AdminAffiliates = lazyWithRetry(() => import('@/pages/AdminAffiliates'));
@@ -325,6 +327,8 @@ function App() {
         {/* Auth routes (no layout) */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/sponsor" element={<LazyPage><Sponsor /></LazyPage>} />
+        {['/bece-2027','/wassce-2027','/exam-countdown','/exam-timetable'].map(path=>
+          <Route key={path} path={path} element={<LazyPage><PublicCalendar /></LazyPage>} />)}
         <Route path="/readiness" element={<LazyPage><Readiness /></LazyPage>} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/set-password" element={<LazyPage><SetPasswordPage /></LazyPage>} />
@@ -934,6 +938,7 @@ function App() {
         >
           <Route index element={<LazyPage><AdminDashboard /></LazyPage>} />
           <Route path="analytics" element={<LazyPage><AdminAnalytics /></LazyPage>} />
+          <Route path="exam-calendar" element={<LazyPage><ExamEditor /></LazyPage>} />
           <Route path="approvals" element={<LazyPage><AdminApprovals /></LazyPage>} />
           <Route path="users" element={<LazyPage><UserManagement /></LazyPage>} />
           <Route path="content" element={<LazyPage><ContentManagementPage /></LazyPage>} />

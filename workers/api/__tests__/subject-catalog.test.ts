@@ -185,6 +185,18 @@ async function authenticatedRequest(url: string) {
   return new Request(url, { headers: { Authorization: `Bearer ${jwt}` } });
 }
 
+it("keeps the calendar public, evidence private and publication admin-only", async () => {
+  const { db, calls } = makeRouteDb();
+  const env = routeEnv(db);
+  const url = "http://test/api/exam-evidence?exam=bece";
+  expect((await worker.fetch(new Request("http://test/api/exam-calendar"), env)).status).toBe(200);
+  expect((await worker.fetch(new Request(url), env)).status).toBe(401);
+  expect((await worker.fetch(await authenticatedRequest(url), env)).status).toBe(200);
+  const request = await authenticatedRequest("http://test/api/admin/exam-calendar");
+  expect((await worker.fetch(new Request(request, { method: "PUT" }), env)).status).toBe(403);
+  expect(calls.some(c => c.sql.includes("INSERT OR IGNORE INTO exam_calendar_versions"))).toBe(false);
+});
+
 describe("public subject availability routes", () => {
   it("returns every active subject with the additive legacy and availability contract", async () => {
     const { db, calls } = makeRouteDb({

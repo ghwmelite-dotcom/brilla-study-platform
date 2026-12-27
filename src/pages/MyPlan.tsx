@@ -83,12 +83,7 @@ function formatExamDate(goal: UserGoal): string | null {
   }).format(new Date(Date.UTC(goal.examYear, monthIndex, 1)));
 }
 
-function daysUntilExam(goal: UserGoal): number | null {
-  if (goal.examYear === null) return null;
-  const monthIndex = Math.max(0, (goal.examMonth ?? 12) - 1);
-  const examDate = Date.UTC(goal.examYear, monthIndex + 1, 0, 23, 59, 59);
-  return Math.max(0, Math.ceil((examDate - Date.now()) / 86_400_000));
-}
+import {DateLine} from '@/calendar/DateLine';
 
 function formatFreshness(value: string | null | undefined): string {
   if (!value) return 'No recent evidence yet';
@@ -348,13 +343,9 @@ export function MyPlan() {
                   <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-2">
                     <CalendarDays className="h-4 w-4" aria-hidden="true" /> {formatExamDate(selectedGoal)}
                   </span>
-                  {daysUntilExam(selectedGoal) !== null && (
-                    <span className="inline-flex items-center rounded-full bg-amber-300 px-3 py-2 font-bold text-amber-950">
-                      {daysUntilExam(selectedGoal)} days remaining
-                    </span>
-                  )}
                 </div>
               )}
+              <DateLine exam={selectedGoal.examType} subject={selectedGoal.subjectId} year={selectedGoal.examYear} month={selectedGoal.examMonth}/>
             </article>
 
             <article className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm">

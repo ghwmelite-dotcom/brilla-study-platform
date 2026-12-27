@@ -1058,7 +1058,7 @@ export function LandingPage() {
 
           <h1 className="mx-auto mb-5 max-w-4xl font-display text-4xl font-bold leading-tight text-white md:text-6xl">What should you revise for your next exam?</h1>
           <p className="mx-auto mb-6 max-w-xl text-lg text-white">Try five questions. See your score, worked answers and what to practise first. No signup needed.</p>
-          <QuickStart />
+          <QuickStart campaign />
           <div className="mb-8 mt-4 flex flex-wrap items-center justify-center gap-5">
             <button className="py-3 font-semibold text-white" onClick={() => handleOpenAuth('register')}>Register</button>
             <button onClick={() => handleOpenAuth('login')} className="group flex items-center gap-3 px-8 py-4 glass rounded-full font-medium text-white hover:bg-white/10 transition-all">

@@ -1,3 +1,4 @@
+import {DateLine} from '@/calendar/DateLine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { draft } from '@/growth/Revision';
 import { useNavigate } from 'react-router-dom';
@@ -241,6 +242,8 @@ export function CounselorBrieWizard() {
               )}
               <fieldset>
                 <legend className="text-sm font-medium text-neutral-700 dark:text-slate-200">Exam date (optional)</legend>
+                <DateLine exam={toGuidanceExamType(selectedExam)} subject={subjectId} year={Number(examYear)} month={Number(examMonth)}
+                  choose={date=>{setExamYear(date.slice(0,4));setExamMonth(String(Number(date.slice(5,7))))}}/>
                 <div className="mt-1 grid grid-cols-2 gap-3">
                   <select aria-label="Exam month" value={examMonth} onChange={(event) => setExamMonth(event.target.value)} className={inputClassName()}>
                     <option value="">Month</option>
