@@ -15,24 +15,9 @@ import {
 import { Card, Button, Badge } from '@/components/common';
 import { EssayEditor, EssayQuestion, EssayFeedback, ModelAnswer } from '@/components/essay';
 import { useEssayStore } from '@/stores/essayStore';
-import { essayQuestions as dataEssayQuestions } from '@/data';
 import { api } from '@/lib/api';
 import type { EssayQuestion as EssayQuestionType } from '@/types';
 
-// Transform data essay questions to match the component format
-const sampleQuestions: EssayQuestionType[] = dataEssayQuestions.map((eq) => ({
-  id: eq.id,
-  questionId: eq.questionId || eq.id,
-  questionText: eq.questionText || '',
-  subject: eq.subjectId?.replace('subj_wassce_', '').replace('subj_bece_', '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
-  topic: (eq.questionText || '').split('.')[0].slice(0, 50),
-  wordLimitMin: eq.wordLimitMin,
-  wordLimitMax: eq.wordLimitMax,
-  marks: eq.marks,
-  aiGradingEnabled: eq.aiGradingEnabled,
-  markingScheme: eq.markingScheme,
-  modelAnswer: eq.modelAnswer,
-}));
 
 type ViewMode = 'browse' | 'write' | 'results' | 'history';
 
@@ -44,11 +29,23 @@ interface EssayAttempt {
   submittedAt: string;
   score: number | null;
   maxScore: number;
-  status: 'pending' | 'graded';
+  status: 'pending' | 'graded' | 'saved' | 'failed';
 }
 
 export function EssayPracticePage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [questions, setQuestions] = useState<EssayQuestionType[]>([]);
+  const [catalogueStatus,setCatalogueStatus] = useState('Loading essay questions…');
+  useEffect(() => {
+    let active = true;
+    api.get<EssayQuestionType[]>('/essays/catalogue').then(({success,data}) => {
+      if (!active) return;
+      if (!success || !Array.isArray(data)) throw new Error();
+      setQuestions(data);
+      setCatalogueStatus('');
+    }).catch(() => { if (active) setCatalogueStatus('Unable to load essays. Please reload.'); });
+    return () => { active = false; };
+  }, []);
   const [viewMode, setViewMode] = useState<ViewMode>('browse');
   const [selectedQuestion, setSelectedQuestion] = useState<EssayQuestionType | null>(null);
   const [subjectFilter, setSubjectFilter] = useState<string>('all');
@@ -83,6 +80,7 @@ export function EssayPracticePage() {
         marks: number | null;
         ai_score: number | null;
         grading_status: string;
+        grading_type: string;
         created_at: string;
       }>>('/essays/history?limit=20');
       const response = res.success ? res.data : null;
@@ -98,7 +96,8 @@ export function EssayPracticePage() {
           maxScore: attempt.marks || 20,
           // essay_attempts.grading_status stores 'completed' for finished AI
           // grading (prod CHECK); accept 'graded' too for forward compatibility.
-          status: attempt.grading_status === 'graded' || attempt.grading_status === 'completed' ? 'graded' : 'pending',
+          status: attempt.grading_type === 'self' ? 'saved' : attempt.grading_status === 'failed' ? 'failed' :
+            ['graded','completed'].includes(attempt.grading_status) ? 'graded' : 'pending',
         }));
         setEssayHistory(history);
       }
@@ -113,13 +112,13 @@ export function EssayPracticePage() {
   useEffect(() => {
     const questionId = searchParams.get('question');
     if (questionId) {
-      const question = sampleQuestions.find((q) => q.id === questionId);
+      const question = questions.find((q) => q.id === questionId);
       if (question) {
         setSelectedQuestion(question);
         setViewMode('write');
       }
     }
-  }, [searchParams]);
+  }, [searchParams,questions]);
 
   const handleSelectQuestion = (question: EssayQuestionType) => {
     setSelectedQuestion(question);
@@ -135,7 +134,7 @@ export function EssayPracticePage() {
     clearCurrentSession();
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (grading: 'self' | 'ai') => {
     if (!selectedQuestion || !currentDraft.trim()) return;
 
     // Strip HTML tags for word count validation
@@ -147,16 +146,15 @@ export function EssayPracticePage() {
       return;
     }
 
-    const attempt = await submitEssay(selectedQuestion.id, currentDraft);
+    const attempt = await submitEssay(selectedQuestion.questionId, currentDraft, grading);
     if (attempt) {
-      // Automatically request AI grading
-      await requestAIGrading(attempt.id);
       setViewMode('results');
+      if (attempt.gradingType === 'ai') await requestAIGrading(attempt.id);
     }
   };
 
   // Filter questions
-  const filteredQuestions = sampleQuestions.filter((q) => {
+  const filteredQuestions = questions.filter((q) => {
     const matchesSubject = subjectFilter === 'all' || q.subject === subjectFilter;
     const matchesSearch =
       searchQuery === '' ||
@@ -165,7 +163,8 @@ export function EssayPracticePage() {
     return matchesSubject && matchesSearch;
   });
 
-  const subjects = [...new Set(sampleQuestions.map((q) => q.subject))];
+  const subjects = [...new Set(questions.map((q) => q.subject))];
+  if (catalogueStatus) return <p role="status">{catalogueStatus}</p>;
 
   // Browse View
   if (viewMode === 'browse') {
@@ -310,10 +309,13 @@ export function EssayPracticePage() {
             <div className="text-sm text-slate-500">
               {error && <span className="text-red-600">{error}</span>}
             </div>
-            <Button
+            <Button onClick={() => handleSubmit('self')} disabled={isSubmitting || !currentDraft.trim()}>
+              Save for self-review
+            </Button>
+            {selectedQuestion.aiGradingEnabled && <Button
               variant="primary"
               size="lg"
-              onClick={handleSubmit}
+              onClick={() => handleSubmit('ai')}
               disabled={isSubmitting || !currentDraft.trim()}
             >
               {isSubmitting ? (
@@ -327,7 +329,7 @@ export function EssayPracticePage() {
                   Submit for AI Grading
                 </>
               )}
-            </Button>
+            </Button>}
           </div>
         </Card>
       </div>
@@ -362,13 +364,8 @@ export function EssayPracticePage() {
         {!isGrading && !gradingResult && (
           <Card className="p-12 text-center">
             <Clock className="w-12 h-12 text-amber-500 mx-auto mb-4" />
-            <h3 className="text-lg font-semibold text-slate-900 mb-2">Grading In Progress</h3>
-            <p className="text-slate-500 mb-4">
-              Your essay has been submitted and is being graded. This may take a moment.
-            </p>
-            <p className="text-sm text-slate-400">
-              You can view the model answer below while waiting.
-            </p>
+            <h3 className="text-lg font-semibold text-slate-900 mb-2">Essay saved</h3>
+            {error && <p role="alert">{error}</p>}
           </Card>
         )}
 
@@ -466,7 +463,7 @@ export function EssayPracticePage() {
                           ) : (
                             <>
                               <Clock className="w-3 h-3 mr-1" />
-                              Pending
+                              {attempt.status === 'saved' ? 'Self-review' : attempt.status === 'failed' ? 'Grading failed' : 'Pending'}
                             </>
                           )}
                         </Badge>

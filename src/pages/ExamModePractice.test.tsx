@@ -296,6 +296,7 @@ describe("ExamModePractice question transition", () => {
 
     await act(async () => findButton(container, "Next").click());
     await act(async () => findButton(container, "Previous").click());
+    expect(findButton(container, "Next").disabled).toBe(false);
     await act(async () => {
       findButton(container, "Topsoil").click();
       await Promise.resolve();

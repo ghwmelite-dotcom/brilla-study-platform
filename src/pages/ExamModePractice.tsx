@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import type { ComponentProps } from "react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { AlertCircle, Loader2, Sparkles } from "lucide-react";
 import { ExamLayout, ExamQuestionCard } from "@/components/exam";
@@ -592,11 +591,13 @@ export default function ExamModePractice() {
       onExit={handleExit}
       onSubmit={handleSubmit}
       onPrevious={handlePrevious}
-      onNext={showFeedback || mode === "speed" ? handleNext : undefined}
+      onNext={currentResult || mode === "speed" ? handleNext : undefined}
       onMarkForReview={handleMarkForReview}
       onQuestionSelect={handleQuestionSelect}
       isSubmitting={isSubmitting}
-      isNextDisabled={isAnswerSubmitting || (mode !== "speed" && !showFeedback)}
+      isNextDisabled={isAnswerSubmitting || (mode !== "speed" && (
+        !currentResult || currentResult.answer !== answers[currentQuestion.id] || !!attemptError
+      ))}
       examType={mode === "speed" ? "speed" : "practice"}
     >
       {focusAreas.length > 0 && (
@@ -622,11 +623,11 @@ export default function ExamModePractice() {
       <ExamQuestionCard
         questionNumber={currentIndex + 1}
         questionText={currentQuestion.questionText}
-        questionType={
-          currentQuestion.questionType as ComponentProps<
-            typeof ExamQuestionCard
-          >["questionType"]
-        }
+        questionType={currentQuestion.questionType}
+        onDraftChange={(value) => {
+          setAttemptError(null);
+          setAnswers((prev) => ({ ...prev, [currentQuestion.id]: value }));
+        }}
         options={currentQuestion.options?.map((opt, i) => ({
           id: typeof opt === "string" ? String.fromCharCode(65 + i) : opt.id,
           text: typeof opt === "string" ? opt : opt.text,

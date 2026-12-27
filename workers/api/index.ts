@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { matchesWrittenAnswer } from './written-answer';
 import type { Context, MiddlewareHandler } from 'hono';
 import { cors } from 'hono/cors';
 import { sign } from 'hono/jwt';
@@ -60,6 +61,7 @@ import { awardPoints } from './points';
 import { battleWinStreakBonus, computeBattleWinStreak } from './battle-streak';
 import { rankedApp, applyRankedDelta } from './ranked';
 import { adaptiveApp } from './adaptive';
+import { practiceDraw } from './practice-draw';
 import { ttsApp } from './tts';
 import {
   getSelfRegistrationStatus,
@@ -278,11 +280,13 @@ function isSubmittedAnswerCorrect(
   questionOptions: unknown,
   userAnswer: string,
   correctAnswer: string,
+  prompt = '',
+  id = '',
 ): boolean {
-  const fallback = normalizeAnswerForComparison(userAnswer, correctAnswer);
   if (questionType !== 'multiple_choice') {
-    return fallback.userNormalized === fallback.correctNormalized;
+    return matchesWrittenAnswer(questionType, userAnswer, correctAnswer, prompt, id);
   }
+  const fallback = normalizeAnswerForComparison(userAnswer, correctAnswer);
 
   const options = transformQuestionOptions(questionOptions, null);
   // The paper UI submits the option TEXT as the answer while practice clients
@@ -295,7 +299,10 @@ function isSubmittedAnswerCorrect(
   if (!selected) return fallback.userNormalized === fallback.correctNormalized;
 
   const correct = correctAnswer.trim();
-  if (selected.id.toLowerCase() === correct.toLowerCase()) return true;
+  // A key is authoritative: a distractor's text can itself be a letter (e.g. D. a).
+  if (options?.some(option => option.id.toLowerCase() === correct.toLowerCase())) {
+    return selected.id.toLowerCase() === correct.toLowerCase();
+  }
 
   const labelledCorrect = correct.match(/^([A-F])(?:$|\s*[.):-]\s*)/i);
   if (labelledCorrect?.[1].toLowerCase() === selected.id.toLowerCase()) return true;
@@ -2513,7 +2520,7 @@ publicApp.get('/questions', async (c) => {
       params.push(...INTERNATIONAL_FREE_EXAMS);
     }
 
-    query += ' ORDER BY RANDOM() LIMIT ? OFFSET ?';
+    query = practiceDraw(query) + ' OFFSET ?';
     params.push(Math.min(requestedLimit, access.limit), offset);
 
     const { results } = await c.env.DB.prepare(query).bind(...params).all();
@@ -4233,6 +4240,22 @@ app.get('/api/papers/attempts', requireAuth, async (c) => {
 // BEFORE the publicApp mount: publicApp's `/essays/:questionId` param route
 // is registered earlier than protectedApp's routes and would otherwise shadow
 // `/essays/history` (Hono: first-registered matching route wins).
+app.get('/api/essays/catalogue', requireAuth, async (c) => {
+  const { results } = await c.env.DB.prepare(`
+    SELECT q.id, q.id AS questionId, q.question_text AS questionText,
+           s.name AS subject, q.marks, eq.word_limit_min AS wordLimitMin,
+           eq.word_limit_max AS wordLimitMax, eq.model_answer AS modelAnswer,
+           eq.ai_grading_enabled AS enabled
+    FROM essay_questions eq
+    JOIN questions q ON q.id=eq.question_id
+    JOIN subjects s ON s.id=q.subject_id AND s.is_active=1
+    JOIN topics t ON t.id=q.topic_id AND t.subject_id=q.subject_id
+    ORDER BY s.name, q.id
+  `).all();
+  return c.json({ success: true, data: results.map(({enabled,...q}) =>
+    ({ ...q, aiGradingEnabled: Number(enabled) === 1 })) });
+});
+
 app.get('/api/essays/history', requireAuth, async (c) => {
   // Self only: identity comes only from the verified JWT.
   const userId = getUserId(c)!;
@@ -4423,12 +4446,11 @@ protectedApp.post('/questions/:id/attempt', async (c) => {
 
     const findReplay = async () => c.env.DB.prepare(`
       SELECT qa.id, qa.question_id, qa.request_fingerprint, qa.is_correct,
-             qa.points_earned, q.correct_answer, q.explanation
+             qa.points_earned, v.correct_answer, v.explanation
       FROM question_attempts qa
       JOIN questions q ON q.id = qa.question_id
-      JOIN subjects s ON s.id = q.subject_id AND s.is_active = 1
-      JOIN topics question_topic
-        ON question_topic.id = q.topic_id AND question_topic.subject_id = q.subject_id
+      JOIN practice_question_versions v ON v.attempt_id=qa.id AND v.question_id=q.id
+      JOIN subjects s ON s.id = v.subject_id AND s.is_active = 1
       WHERE qa.user_id = ? AND qa.client_request_id = ?
     `).bind(userId, clientRequestId).first<{
       id: string;
@@ -4527,6 +4549,8 @@ protectedApp.post('/questions/:id/attempt', async (c) => {
       question.options,
       answer,
       String(question.correct_answer),
+      String(question.question_text ?? ''),
+      questionId,
     );
     const pointsEarned = isCorrect ? (question.points as number) : 0;
     const progress = await prepareAttemptProgress(c.env.DB, {
@@ -4658,10 +4682,10 @@ protectedApp.get('/practice/sessions', async (c) => {
   try {
     const { results } = await c.env.DB.prepare(`
       SELECT id, mode, subject_id, topic_id, questions_count, correct_count,
-             total_time, score, created_at, completed_at
+             total_time, score, started_at AS created_at, completed_at
       FROM practice_sessions
       WHERE user_id = ?
-      ORDER BY created_at DESC
+      ORDER BY started_at DESC, id DESC
       LIMIT ? OFFSET ?
     `).bind(userId, limit, offset).all();
 
@@ -4800,9 +4824,10 @@ protectedApp.post('/practice/sessions', async (c) => {
     const placeholders = normalizedAttemptIds.map(() => '?').join(', ');
     const { results: attemptRows } = await c.env.DB.prepare(`
       SELECT qa.id, qa.is_correct, qa.points_earned, qa.time_taken,
-             q.subject_id, q.topic_id, psa.session_id
+             v.subject_id, v.topic_id, psa.session_id
       FROM question_attempts qa
       JOIN questions q ON q.id = qa.question_id
+      JOIN practice_question_versions v ON v.attempt_id=qa.id AND v.question_id=q.id
       LEFT JOIN practice_session_attempts psa ON psa.attempt_id = qa.id
       WHERE qa.user_id = ? AND qa.id IN (${placeholders})
     `).bind(userId, ...normalizedAttemptIds).all<{
@@ -4920,14 +4945,14 @@ protectedApp.get('/analytics/user', async (c) => {
     // Get subject performance
     const { results: subjectData } = await c.env.DB.prepare(`
       SELECT
-        q.subject_id,
+        v.subject_id,
         COUNT(*) as total_attempted,
         SUM(CASE WHEN qa.is_correct = 1 THEN 1 ELSE 0 END) as correct,
         AVG(qa.time_taken) as avg_time
       FROM question_attempts qa
-      JOIN questions q ON qa.question_id = q.id
+      JOIN practice_question_versions v ON qa.id=v.attempt_id AND qa.question_id=v.question_id
       WHERE qa.user_id = ?
-      GROUP BY q.subject_id
+      GROUP BY v.subject_id
     `).bind(userId).all();
 
     // Get topic mastery
@@ -4941,10 +4966,10 @@ protectedApp.get('/analytics/user', async (c) => {
 
     // Get recent practice sessions
     const { results: recentSessions } = await c.env.DB.prepare(`
-      SELECT mode, questions_count, correct_count, score, created_at
+      SELECT mode, questions_count, correct_count, score, started_at AS created_at
       FROM practice_sessions
       WHERE user_id = ?
-      ORDER BY created_at DESC
+      ORDER BY started_at DESC, id DESC
       LIMIT 5
     `).bind(userId).all();
 
