@@ -13,6 +13,16 @@ JOIN exam_types et ON et.id=s.exam_type_id
 JOIN topics t ON t.id=q.topic_id AND t.subject_id=q.subject_id
 WHERE r.position=1 AND r.is_correct=0`;
 
+export async function lastStudy(db:D1Database,user:string){
+ return db.prepare(`WITH latest AS (
+ SELECT max(datetime(created_at)) stamp,NULL paper FROM question_attempts WHERE user_id=?1 AND coalesce(is_demo_data,0)=0
+ UNION ALL SELECT max(datetime(completed_at)),NULL FROM practice_sessions WHERE user_id=?1 AND questions_count>0 AND coalesce(is_demo_data,0)=0
+ UNION ALL SELECT datetime(submitted_at),id FROM paper_attempts WHERE user_id=?1 AND status IN ('submitted','graded') AND coalesce(is_demo_data,0)=0)
+ SELECT cast(julianday('now')-julianday(stamp) AS integer) idle,
+ CASE WHEN stamp>=datetime('now','-3 days') THEN paper END paper
+ FROM latest ORDER BY stamp DESC,paper DESC LIMIT 1`).bind(user).first();
+}
+
 export async function revisionSummary(db:D1Database,user:string){
  const week=await db.prepare(`SELECT count(*) answers,
    coalesce(sum(is_correct),0) correct,count(distinct date(created_at)) days,

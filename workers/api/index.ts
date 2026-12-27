@@ -10,7 +10,7 @@ import {leagueSQL,weekSQL} from './studyWeek';
 import {isSchoolExam} from '../../shared/calendar';
 import { growthReport, recordVisit } from './growth';
 import { activationReport, recordStep } from './activation';
-import { recentErrors, revisionSummary } from './revision';
+import { recentErrors, revisionSummary, lastStudy } from './revision';
 import { requireAuth, requireAdmin, constantTimeEqual } from './auth-middleware';
 import { parseBoundedJsonBody, parseLimit, parseJsonBody } from './http';
 import type { JWTPayload } from 'hono/utils/jwt/types';
@@ -103,7 +103,12 @@ import { announcementsApp } from './announcements';
 
 // Types for Cloudflare bindings
 import {manageProgress,openProgress} from './progressLinks';
+import {classAction,exercises} from './classPractice';
+import {insights} from './insights';
 export interface Env {
+  P104_CLASSES?:string;
+  P105_RETURN?:string;
+  P106_INSIGHTS?:string;
   P103_REPORTS?: string;
   PAYMENT_WATCH?: KVNamespace;
   DB: D1Database;
@@ -983,6 +988,30 @@ protectedApp.use('/growth/plan', async (c,next)=>{
   if(c.get('userRole')!=='student') return c.json({success:false,error:'Students only'},403);
   await next();
 });
+protectedApp.get('/growth/sets',async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.env.P104_CLASSES!=='true')return c.json({success:false},404);
+  if(c.get('userRole')!=='teacher')return c.json({success:false},403);
+  return c.json({success:true,data:await exercises(c.env.DB,c.get('userId'))});
+});
+protectedApp.post('/growth/sets',async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.env.P104_CLASSES!=='true')return c.json({success:false},404);
+  const parsed=await parseBoundedJsonBody(c,2048);
+  if(!parsed.ok)return c.json({success:false},400);
+  const action=(parsed.body as {action?:unknown}|null)?.action;
+  const role=action==='submit'?'student':action==='close'||action==='create'?'teacher':null;
+  if(!role||c.get('userRole')!==role)return c.json({success:false},403);
+  const data=await classAction(c.env.DB,c.get('userId'),parsed.body);
+  return data?c.json({success:true,data}):c.json({success:false},400);
+});
+publicApp.post('/growth/exercise',publicReadRateLimit,async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.env.P104_CLASSES!=='true')return c.json({success:false},404);
+  const parsed=await parseBoundedJsonBody(c,2048);
+  const data=parsed.ok&&await classAction(c.env.DB,null,parsed.body);
+  return data?c.json({success:true,data}):c.json({success:false},404);
+});
 protectedApp.post('/growth/progress-link',async c=>{
   c.header('Cache-Control','private, no-store');
   if(c.env.P103_REPORTS!=='true')return c.json({success:false},404);
@@ -1021,7 +1050,9 @@ protectedApp.get('/exam-evidence',async c=>{
 protectedApp.get('/growth/revision',async c=>{
   c.header('Cache-Control','private, no-store');
   if(c.get('userRole')!=='student')return c.json({success:false,error:'Students only'},403);
-  return c.json({success:true,data:await revisionSummary(c.env.DB,c.get('userId'))});
+  const data=await revisionSummary(c.env.DB,c.get('userId'));
+  if(c.env.P105_RETURN==='true')return c.json({success:true,data:{...data,activity:await lastStudy(c.env.DB,c.get('userId'))}});
+  return c.json({success:true,data});
 });
 protectedApp.get('/growth/plan',async c=>{
   const row=await c.env.DB.prepare('SELECT exam,subject,answers,completed,version FROM growth_plans WHERE student=?')
@@ -8224,6 +8255,11 @@ adminApp.put('/exam-calendar',async c=>{
   if(data==='invalid')return c.json({success:false,error:'Check source, subjects and dates.'},400);
   if(data==='conflict')return c.json({success:false,error:'Schedule changed. Reload before editing.'},409);
   return c.json({success:true,data});
+});
+adminApp.get('/growth/insights',async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.env.P106_INSIGHTS!=='true')return c.json({success:false},404);
+  return c.json({success:true,data:await insights(c.env.DB)});
 });
 adminApp.get('/growth/activation', async c=>{
   c.header('Cache-Control','private, no-store');

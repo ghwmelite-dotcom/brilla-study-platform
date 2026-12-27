@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   GraduationCap,
   Briefcase,
@@ -25,6 +25,8 @@ const counselorIcons: Record<CounselorType, React.ElementType> = {
 
 export function CounselorPage() {
   const { conversationId } = useParams();
+  const {state}=useLocation();
+  const topic=import.meta.env.VITE_P105_RETURN==='true'&&typeof state?.revisionTopic==='string'?state.revisionTopic.slice(0,120):'';
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const {
@@ -102,6 +104,10 @@ export function CounselorPage() {
         </div>
       )}
 
+      {topic&&<button className="min-h-12 rounded-lg bg-emerald-800 px-4 py-3 text-white" onClick={()=>{
+        startConversation('academic','Explain '+topic+' with a worked example, then give me one practice question.');
+        openCounselor('academic');
+      }}>Ask Brie for a worked example: {topic}</button>}
       {/* Counselor Types */}
       <section>
         <h2 className="text-lg font-semibold text-neutral-900 mb-4">Start a Conversation</h2>
