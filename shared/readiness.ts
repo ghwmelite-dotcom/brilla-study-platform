@@ -7,7 +7,7 @@ export function subjectsFor(exam:string){
   if(exam==='IGCSE')return [...sciences,'English Language'];
   return sciences;
 }
-export interface Attempt { exam:string; subject:string; answers:number[] }
+export interface Attempt { exam:string; subject:string; answers:number[]; dayKey?:string }
 export type Item=[string,string,string,string,string,string];
 // Public practice samples. Each tuple contains topic, prompt, key and three distractors.
 const basic:Item[]=[
@@ -69,12 +69,23 @@ export function questions(exam:string,subject:string){
 export function sample(exam:string,subject:string,size:number){
   return questions(exam,subject).filter((_,i)=>size!==5||i%2===0);
 }
+// One of each topic pair, cycling all 32 masks. Preserve the set on saved plans.
+export function challengeDay(day:unknown):day is string {
+  return typeof day==='string' && /^20\d\d-\d\d-\d\d$/.test(day)
+    && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().startsWith(day);
+}
+export function dailySet(exam:string,subject:string,day:string){
+  const mask=(Math.floor(Date.parse(day)/86400000)*13)%32;
+  return questions(exam,subject).filter((_,i)=>i%2===((mask>>(i>>1))&1));
+}
 export function grade(input:Attempt){
   if(!input || !exams.some(e=>e===input.exam)||!subjectsFor(input.exam).includes(input.subject)
     || !Array.isArray(input.answers)||![5,10].includes(input.answers.length)
     || Array.from(input.answers).some(a=>!Number.isInteger(a)||a<0||a>3)) return null;
   const scores=new Map<string,number>();
-  sample(input.exam,input.subject,input.answers.length).forEach(({topic,key},i)=>scores.set(topic,(scores.get(topic)??0)+Number(input.answers[i]===key)));
+  if(input.dayKey!==undefined && (!challengeDay(input.dayKey)||input.answers.length!==5||!['BECE','WASSCE'].includes(input.exam)))return null;
+  const items=input.dayKey?dailySet(input.exam,input.subject,input.dayKey):sample(input.exam,input.subject,input.answers.length);
+  items.forEach(({topic,key},i)=>scores.set(topic,(scores.get(topic)??0)+Number(input.answers[i]===key)));
   const topics=Array.from(scores,([name,score])=>({name,score})).sort((a,b)=>a.score-b.score);
   return {topics,total:topics.reduce((n,t)=>n+t.score,0)};
 }

@@ -1,0 +1,8 @@
+# P9.5–7 · isolated pilot, based on 97e5e07
+Audit: growth_visits counts first browsers, not students. Activation shipped later; no historical interaction backfill. Exam landing pages previously fell into other. Keep 30-day first touch, referral precedence, UTC windows and automated traffic flag. Use engaged arrivals separately from gross visits. Preserve all monitor SQL, keys and schedules. No billing, entitlement, outbound or registration changes.
+Reuse QuickStart, Readiness, Revision, MistakeBank and local calendar, Scout summary, pricing and sponsor controls. No schema migration. Default off: VITE_P95_CHALLENGES, VITE_P96_MISSIONS, VITE_P97_PREVIEWS = true independently in isolated builds only. Deploy compatible API readers before enabling challenge writes. Disable flags first on rollback; retain mixed answer decoder.
+Design review: chalk #ffffff, ink #0f172a, forest #065f46, sun #facc15, slate #475569. Poppins headings, existing sans body. Instead of extra dashboard cards use a single left-aligned study register.
+[Subject | day] → [five answer boxes] → [private review | voluntary share]
+[Exam desk] → [Mon .. Sun] → [correction or drill] → [optional next step]
+Mobile stacks; text labels accompany colour. No names, school, responses or identifiers in share cards. School league: at least five students per active school, one recorded study day per learner per day; no public quiz self-reports. No prizes or financial credit.
+Pilot metrics: separate entry pages, starts, first answers, results, sharing intent, missions, preview interactions, first settled buyers. Unique browsers per action, not clicks or causality. No background marketing. Review after monitoring closes.

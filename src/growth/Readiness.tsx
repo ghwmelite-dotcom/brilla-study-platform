@@ -1,6 +1,9 @@
 import { worked } from './worked';
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import {Scorecard} from './Challenge';
+import {ghToday} from '../../shared/calendar';
+import {challengeDay,dailySet} from '../../shared/readiness';
 import { exams, subjectsFor, sample, grade } from '../../shared/readiness';
 import { useAuthStore } from '@/stores/authStore';
 import { track } from './Visit';
@@ -10,22 +13,28 @@ const action='inline-block rounded-xl bg-primary px-6 py-3 font-semibold text-wh
 
 export default function Readiness(){
   const params=new URLSearchParams(location.search);
-  const initial=exams.find(e=>e===params.get('exam'));
-  const selected=initial && subjectsFor(initial).find(s=>s===params.get('subject'));
-  const quick=!!selected && params.get('quick')==='1';
+  const route=useParams();
+  const daily=!!route.exam;
+  const [today]=useState(ghToday);
+  const dayKey=daily?(params.get('day')??today):undefined;
+  const initial=exams.find(e=>e===(daily?route.exam?.toUpperCase():params.get('exam')));
+  const selected=initial && subjectsFor(initial).find(s=>daily?s.toLowerCase().replace(/ /g,'-')===route.subject:s===params.get('subject'));
+  const valid=!daily||!!(initial&&['BECE','WASSCE'].includes(initial)&&selected&&challengeDay(dayKey)&&dayKey<=today);
+  const quick=valid&&!!selected && (daily||params.get('quick')==='1');
   const size=quick?5:10;
   const [exam,setExam]=useState<string>(initial||'WASSCE');
   const [subject,setSubject]=useState<string>(selected||'Mathematics');
   const [answers,setAnswers]=useState<number[]>([]);
   const [choice,select]=useState<number>();
   const [started,start]=useState(quick);
-  useEffect(()=>{if(started)void track('start')},[started]);
+  useEffect(()=>{if(started){void track('start');if(daily)void track('daily_start',false,subject)}},[started,daily,subject]);
   const [stored,save]=useState(false);
   const user=useAuthStore(s=>s.user);
   const subjects=subjectsFor(exam);
-  const items=sample(exam,subject,size);
+  if(!valid)return <main className="p-8">Challenge unavailable. <Link to="/exam-countdown" className="underline">Choose a challenge</Link></main>;
+  const items=dayKey?dailySet(exam,subject,dayKey):sample(exam,subject,size);
   const item=items[answers.length];
-  const result=answers.length===size?grade({exam,subject,answers}):null;
+  const result=answers.length===size?grade({exam,subject,answers,dayKey}):null;
   const ref=new URLSearchParams(location.search).get('ref');
   function next(){
     if(choice===undefined)return;
@@ -35,9 +44,10 @@ export default function Readiness(){
     if(list.length===1)void track('first_answer',false,subject);
     if(list.length===size){
       void track('finish');
+      if(daily)void track('daily_finish',false,subject);
       void track('quiz_result',false,subject);
       try{
-        localStorage.setItem(draftKey,JSON.stringify({exam,subject,answers:list,expires:Date.now()+86400000,owner:user?.id}));
+        localStorage.setItem(draftKey,JSON.stringify({exam,subject,answers:list,dayKey,expires:Date.now()+86400000,owner:user?.id}));
         save(true);
       }catch{save(false)}
     }
@@ -46,6 +56,7 @@ export default function Readiness(){
     <div className="mx-auto max-w-2xl space-y-6">
       <Link to="/" className="font-display font-bold text-primary">BrillaPrep / Home</Link>
       <section className="space-y-6 rounded-2xl bg-white p-6 shadow-sm sm:p-10">
+        {daily&&!result&&<p className="border-l-4 border-amber-400 pl-3 font-bold">Daily challenge · {dayKey}</p>}
         {!started ? <>
           <h1 className="font-display text-3xl font-bold">What should you revise first?</h1>
           <p>Try 10 free foundation questions. See your score and topics to practise without signing up. This sample is not a predicted exam grade.</p>
@@ -57,13 +68,14 @@ export default function Readiness(){
           <p aria-live="polite" className="border-l-4 border-primary pl-4 text-sm leading-6"><strong>Two questions each:</strong> {[...new Set(items.map(q=>q.topic))].join(', ')}.</p>
           <button className={action} onClick={()=>{start(true)}}>Start free check</button>
         </> : result ? <>
-          <h1 aria-live="polite" className="text-3xl font-bold">{exam} · {subject} — {result.total}/{size}</h1>
+          {dayKey?<Scorecard key={user?.id} exam={exam} subject={subject} total={result.total} day={dayKey} student={user?.role==='student'?user.id:undefined} referral={ref}/>:<h1 aria-live="polite" className="text-3xl font-bold">{exam} · {subject} — {result.total}/{size}</h1>}
           <p>{result.total===size?'Full marks. Keep these skills sharp.':'Revise first: '+result.topics.filter(t=>t.score===result.topics[0].score).map(t=>t.name).join(', ')}</p>
           {result.topics[4].score>result.topics[0].score && <p>Strongest: {result.topics.filter(t=>t.score===result.topics[4].score).map(t=>t.name).join(', ')}</p>}
+          {dayKey&&stored&&<Link className={action} to={user?'/dashboard#revision':'/register'+(ref?'?ref='+encodeURIComponent(ref):'')}>{user?'Start my revision plan':'Register to save my plan'}</Link>}
           {result.topics.map(t=><div key={t.name} className="flex justify-between border-b pb-2"><span>{t.name}</span><strong>{t.score}/{size/5}</strong></div>)}
-          <details open={quick}><summary className="cursor-pointer py-3">Review answers</summary>{sample(exam,subject,size).map((q,i)=><p key={q.prompt} className="py-3">{q.prompt}<br/>Your choice: {q.options[answers[i]]} · Answer: {q.options[q.key]}{quick && <span className="block text-sm text-slate-700">{worked(exam,subject,i)}</span>}</p>)}</details>
+          <details open={quick}><summary className="cursor-pointer py-3">Review answers</summary>{items.map((q,i)=><p key={q.prompt} className="py-3">{q.prompt}<br/>Your choice: {q.options[answers[i]]} · Answer: {q.options[q.key]}{quick && !daily && <span className="block text-sm text-slate-700">{worked(exam,subject,i)}</span>}</p>)}</details>
           {stored ? <><p>Open your student dashboard on this browser within 24 hours to save your result and start Counselor Brie’s 14-day plan.</p>
-          <Link className={action} to={user?'/dashboard':'/register'+(ref?'?ref='+encodeURIComponent(ref):'')}>{user?'Go to my dashboard':'Register to save my plan'}</Link>
+          {!dayKey&&<Link className={action} to={user?'/dashboard':'/register'+(ref?'?ref='+encodeURIComponent(ref):'')}>{user?'Go to my dashboard':'Register to save my plan'}</Link>}
           {!user && <Link className="block text-primary underline" to="/login">Already registered? Sign in</Link>}</>:<p>Browser storage unavailable. Keep this page open to review your results.</p>}
         </> : <>
           <p className="font-semibold text-primary">{exam} / {subject} · {answers.length+1} of {size}</p>

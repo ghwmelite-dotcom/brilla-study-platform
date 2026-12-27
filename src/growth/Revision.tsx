@@ -8,7 +8,7 @@ type Plan=Attempt & {version:string;completed:number};
 export function draft(id:string):Attempt|null{
   try{
     const d=JSON.parse(localStorage.getItem(draftKey)||'null');
-    return d?.expires>Date.now() && (!d.owner||d.owner===id) && grade(d) ? {exam:d.exam,subject:d.subject,answers:d.answers}:null;
+    return d?.expires>Date.now() && (!d.owner||d.owner===id) && grade(d) ? {exam:d.exam,subject:d.subject,answers:d.answers,...(d.dayKey?{dayKey:d.dayKey}:{})}:null;
   }catch{return null}
 }
 

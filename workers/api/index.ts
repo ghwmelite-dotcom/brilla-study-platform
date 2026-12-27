@@ -6,6 +6,7 @@ import { sign } from 'hono/jwt';
 import { grade } from '../../shared/readiness';
 import {readCalendar,publish} from './calendar';
 import {examEvidence} from './examEvidence';
+import {leagueSQL,weekSQL} from './studyWeek';
 import {isSchoolExam} from '../../shared/calendar';
 import { growthReport, recordVisit } from './growth';
 import { activationReport, recordStep } from './activation';
@@ -980,6 +981,20 @@ protectedApp.use('/growth/plan', async (c,next)=>{
   if(c.get('userRole')!=='student') return c.json({success:false,error:'Students only'},403);
   await next();
 });
+protectedApp.get('/growth/study-week',async c=>{
+  if(c.get('userRole')!=='student')return c.json({success:false,error:'Students only'},403);
+  c.header('Cache-Control','private, no-store');
+  const {exam,subject}=c.req.query();
+  if(!isSchoolExam(exam)||!subject||subject.length>128)return c.json({success:false,error:'Invalid subject'},400);
+  const data=await c.env.DB.prepare(weekSQL).bind(c.get('userId'),subject,'exam_'+exam).all();
+  return c.json({success:true,data:data.results});
+});
+protectedApp.get('/growth/school-week',async c=>{
+  if(c.get('userRole')!=='student')return c.json({success:false,error:'Students only'},403);
+  c.header('Cache-Control','private, no-store');
+  const data=await c.env.DB.prepare(leagueSQL).all();
+  return c.json({success:true,data:data.results});
+});
 protectedApp.get('/exam-evidence',async c=>{
   c.header('Cache-Control','private, no-store');
   if(c.get('userRole')!=='student')return c.json({success:false,error:'Students only'},403);
@@ -995,7 +1010,9 @@ protectedApp.get('/growth/revision',async c=>{
 protectedApp.get('/growth/plan',async c=>{
   const row=await c.env.DB.prepare('SELECT exam,subject,answers,completed,version FROM growth_plans WHERE student=?')
     .bind(c.get('userId')).first<{exam:string;subject:string;answers:string;completed:number;version:string}>();
-  return c.json({success:true,data:row?{...row,answers:JSON.parse(row.answers)}:null});
+  if(!row)return c.json({success:true,data:null});
+  const saved=JSON.parse(row.answers);
+  return c.json({success:true,data:{...row,answers:Array.isArray(saved)?saved:saved.answers,dayKey:saved.dayKey}});
 });
 protectedApp.post('/growth/plan',async c=>{
   const body=await c.req.json().catch(()=>null);
@@ -1014,7 +1031,7 @@ protectedApp.post('/growth/plan',async c=>{
   const result=await c.env.DB.prepare(`INSERT INTO growth_plans(student,version,exam,subject,answers)
     VALUES(?,?,?,?,?) ON CONFLICT(student) DO UPDATE SET version=excluded.version,exam=excluded.exam,
     subject=excluded.subject,answers=excluded.answers,completed=0 WHERE version=?`)
-    .bind(student,version,body.exam,body.subject,JSON.stringify(body.answers),typeof body.version==='string'?body.version:null).run();
+    .bind(student,version,body.exam,body.subject,JSON.stringify(body.dayKey?{dayKey:body.dayKey,answers:body.answers}:body.answers),typeof body.version==='string'?body.version:null).run();
   if(!result.meta.changes)return c.json({success:false,error:'Refresh to load your current plan'},409);
   return c.json({success:true,data:{version,completed:0}});
 });
