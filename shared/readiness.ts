@@ -3,7 +3,7 @@ import {extraItems} from './readiness-extra';
 const sciences=['Mathematics','Physics','Biology','Chemistry'];
 export function subjectsFor(exam:string){
   if(exam==='BECE')return ['Mathematics','Integrated Science','English Language'];
-  if(exam==='WASSCE')return [...sciences,'Integrated Science','English Language'];
+  if(exam==='WASSCE')return [...sciences,'Integrated Science','English Language','Agricultural Science'];
   if(exam==='IGCSE')return [...sciences,'English Language'];
   return sciences;
 }

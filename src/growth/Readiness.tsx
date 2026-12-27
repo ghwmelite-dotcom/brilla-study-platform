@@ -1,10 +1,12 @@
 import { worked } from './worked';
 import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import {Scorecard} from './Challenge';
+import {Scorecard,challengePath} from './Challenge';
+import {Invite} from './Invite';
 import {ghToday} from '../../shared/calendar';
 import {challengeDay,dailySet} from '../../shared/readiness';
-import { exams, subjectsFor, sample, grade } from '../../shared/readiness';
+import { exams, sample, grade } from '../../shared/readiness';
+import {publicSubjects as subjectsFor} from './publicSubjects';
 import { useAuthStore } from '@/stores/authStore';
 import { track } from './Visit';
 
@@ -80,6 +82,7 @@ export default function Readiness(){
         </> : <>
           <p className="font-semibold text-primary">{exam} / {subject} · {answers.length+1} of {size}</p>
           <progress className="w-full accent-primary" value={answers.length} max={size} aria-label="Answered"/>
+          {dayKey&&!answers.length&&import.meta.env.VITE_P102_INVITES==='true'&&<Invite exam={exam} subject={subject} day={dayKey} url={location.origin+challengePath(exam,subject,dayKey,user?null:ref)+'&utm_source=whatsapp'}/>}
           <fieldset key={item.prompt}><legend aria-live="polite" className="mb-4 text-xl font-semibold">{item.prompt}</legend>
             {item.options.map((o,i)=><label key={o} className={'mb-3 flex cursor-pointer items-center gap-3 rounded-xl border p-4 '+(choice===i?'border-primary bg-primary-50':'')}>
               <input type="radio" name="answer" checked={choice===i} onChange={()=>select(i)}/>{o}</label>)}

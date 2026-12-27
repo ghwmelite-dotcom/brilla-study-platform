@@ -1,9 +1,10 @@
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
-import {subjectsFor} from '../../shared/readiness';
+import {publicSubjects as subjectsFor} from './publicSubjects';
 import {ghToday} from '../../shared/calendar';
 import {api} from '@/lib/api';
 import {track} from './Visit';
+import {Invite} from './Invite';
 
 export function challengePath(exam:string,subject:string,day:string,ref?:string|null){
   const query=new URLSearchParams({day});
@@ -60,6 +61,7 @@ export function Scorecard({exam,subject,total,day,student,referral}:{
       <a className="py-3 font-bold underline" target="_blank" rel="noreferrer" onClick={()=>void track('share_intent')} href={'https://wa.me/?text='+encodeURIComponent(message)}>Share on WhatsApp</a>
       <button className="py-3 underline" onClick={card}>Download scorecard</button>
     </div>
+    {import.meta.env.VITE_P102_INVITES==='true'&&<Invite exam={exam} subject={subject} day={day} url={url}/>}
     {error&&<p role="alert">Card unavailable on this device.</p>}
   </aside>;
 }

@@ -3,7 +3,7 @@ import {api} from '@/lib/api';
 import {steps,type Step} from '../../shared/activation';
 
 const labels:Record<Step,string>={arrived:'First visit',engaged:'Interacted',first_answer:'Answered',quiz_result:'Viewed score',
- signup_open:'Opened signup',signup_submit:'Submitted form',limit:'Practice limit',elective:'Locked subject',plan:'Plan upgrade',paper:'Premium paper',essay:'AI essay grading',pricing:'Clicked pricing link',daily_start:'Daily challenge started',daily_finish:'Daily challenge finished',share_intent:'Share opened',mission:'Opened mission',preview:'Opened premium preview',sponsor_interest:'Sponsor options'};
+ signup_open:'Opened signup',signup_submit:'Submitted form',limit:'Practice limit',elective:'Locked subject',plan:'Plan upgrade',paper:'Premium paper',essay:'AI essay grading',pricing:'Clicked pricing link',daily_start:'Daily challenge started',daily_finish:'Daily challenge finished',share_intent:'Share opened',mission:'Opened mission',preview:'Opened premium preview',sponsor_interest:'Sponsor options',guide_start:'Started guide quiz',question_share:'Opened question invitation',report_created:'Created parent link'};
 type Row={step:Step;entry:string;device:string;automated:number;subject:string|null;browsers:number;registered:number;practiced:number;buyers:number};
 type Data={stages:Row[];retention:{d:number;eligible:number;returned:number}[]};
 export function ActivationReport({refresh}:{refresh:boolean}){

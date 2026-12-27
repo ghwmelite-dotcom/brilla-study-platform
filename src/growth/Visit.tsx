@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/authStore';
 export function channel(params: URLSearchParams) {
   const source = params.get('utm_source')?.toLowerCase();
   if(params.get('ref')) return 'referral';
+  if(!source&&import.meta.env.VITE_P101_GUIDES==='true'&&/^https:\/\/(www\.)?google\.com(\.gh)?\//i.test(document.referrer))return 'google';
   return !source ? 'direct' : ['whatsapp','google','facebook','instagram','tiktok','school'].includes(source) ? source : 'other';
 }
 
@@ -18,7 +19,8 @@ export async function track(stage: 'visit'|'start'|'finish'|Step, link=false, su
     };
     const route=location.pathname.slice(1).replace(/\/$/,'').toLowerCase();
     const match=/^challenge\/(bece|wassce)\//.exec(route);
-    const path=match?match[1]+'-challenge':route||'home';
+    const guide=/^revision\/(bece|wassce)-/.exec(route);
+    const path=guide?guide[1]+'-guide':match?match[1]+'-challenge':route||'home';
     visit.entry??=entries.find(x=>x===path)??'other';
     localStorage.setItem(key,JSON.stringify(visit));
     const step=!['visit','start','finish'].includes(stage);
@@ -34,15 +36,16 @@ export async function track(stage: 'visit'|'start'|'finish'|Step, link=false, su
 
 export function Visit() {
   const id=useAuthStore(s=>s.isAuthenticated && s.user?.role==='student' && s.user.id);
-  useEffect(()=>{ if(!location.pathname.startsWith('/sponsor')) void track('visit',!!id); },[id]);
+  const privatePage=/^\/(sponsor|family-progress)(\/|$)/.test(location.pathname);
+  useEffect(()=>{ if(!privatePage) void track('visit',!!id); },[id,privatePage]);
   useEffect(()=>{
-    if(location.pathname.startsWith('/sponsor'))return;
+    if(privatePage)return;
     void track('arrived');
     const stop=()=>{window.removeEventListener('pointerdown',engage);window.removeEventListener('keydown',engage)};
     function engage(event:Event){if(event.isTrusted){stop();void track('engaged')}}
     window.addEventListener('pointerdown',engage);
     window.addEventListener('keydown',engage);
     return stop;
-  },[]);
+  },[privatePage]);
   return null;
 }
