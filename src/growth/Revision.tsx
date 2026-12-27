@@ -49,12 +49,12 @@ export function Revision({id}:{id:string}){
   if(!plan&&!pending&&!error)return <Link className="block py-3 font-semibold text-primary dark:text-primary-light" to="/readiness">Take a free readiness check for a 14-day revision plan →</Link>;
   return <section id="revision" className="scroll-mt-24 rounded-2xl bg-primary-50 p-6 text-neutral-900 space-y-4">
     <h2 className="font-display text-xl font-bold">Counselor Brie · 14-day revision</h2>
-    {pending && <div><p>Is this your {pending.exam} {pending.subject} check ({grade(pending)?.total}/10)?</p>
+    {pending && <div><p>Is this your {pending.exam} {pending.subject} check ({grade(pending)?.total}/{pending.answers.length})?</p>
       <button disabled={busy||plan===undefined} className="mt-2 rounded-xl bg-primary px-5 py-3 text-white" onClick={()=>update()}>{plan?'Replace plan and reset progress':'Save to my account and start'}</button>
       <button className="p-3 underline" disabled={busy} onClick={()=>{offer(null);localStorage.removeItem(draftKey)}}>Discard</button></div>}
     {error && <p role="alert">{error}</p>}
     {plan && result && <>
-      <p>{plan.exam} · {plan.subject} · {result.total}/10. {result.total===10?'Keep building speed.':'Start with '+result.topics[0].name+' ('+result.topics[0].score+'/2).'} Tick each task after completing it.</p>
+      <p>{plan.exam} · {plan.subject} · {result.total}/{plan.answers.length}. {result.total===plan.answers.length?'Keep building speed.':'Start with '+result.topics[0].name+' ('+result.topics[0].score+'/'+(plan.answers.length/5)+').'} Tick each task after completing it.</p>
       <progress className="accent-primary w-full" aria-label="Tasks completed" max={14} value={plan.completed.toString(2).split('1').length-1}/>
       <details open><summary className="cursor-pointer py-3 font-semibold">{14-(plan.completed.toString(2).split('1').length-1)} days left</summary>
         {Array.from({length:14},(_,i)=>{

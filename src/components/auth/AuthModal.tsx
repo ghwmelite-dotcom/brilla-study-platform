@@ -35,6 +35,7 @@ import { useTurnstile } from '@/hooks/useTurnstile';
 import { ExamTypeSelector } from './ExamTypeSelector';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
+import {track} from '@/growth/Visit';
 type AuthMode = 'login' | 'register';
 type UserRole = 'student' | 'teacher' | 'parent';
 type SchoolLevel = 'jss' | 'shs' | 'international';
@@ -56,6 +57,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
   const turnstile = useTurnstile();
 
   const [mode, setMode] = useState<AuthMode | 'forgot'>(initialMode);
+  useEffect(()=>{if(isOpen && mode==='register')void track('signup_open')},[mode,isOpen]);
   const resetChallenge = turnstile.reset;
 
   // Sync mode with initialMode when modal opens and reset form when closed
@@ -376,6 +378,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
         onClose();
       } else {
         // Students are signed in immediately; teacher and parent roles remain pending.
+        void track('signup_submit');
         const result = await register({
           email,
           password,

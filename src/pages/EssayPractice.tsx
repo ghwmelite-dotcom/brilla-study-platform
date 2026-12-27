@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import {UpgradeChoice} from '@/growth/UpgradeChoice';
 import {
   FileText,
   Send,
@@ -64,6 +65,7 @@ export function EssayPracticePage() {
     updateDraft,
     submitEssay,
     requestAIGrading,
+    gradingLocked,
     clearCurrentSession,
     error,
   } = useEssayStore();
@@ -304,14 +306,14 @@ export function EssayPracticePage() {
             placeholder="Start writing your essay here. Use the toolbar above for formatting."
           />
 
-          {/* Submit Button */}
-          <div className="mt-6 flex items-center justify-between">
+          {gradingLocked && !isSubmitting && <UpgradeChoice reason="essay" onFree={()=>void handleSubmit('self')}/>}
+          <div className="mt-6 flex flex-wrap gap-3 items-center justify-between">
             <div className="text-sm text-slate-500">
               {error && <span className="text-red-600">{error}</span>}
             </div>
-            <Button onClick={() => handleSubmit('self')} disabled={isSubmitting || !currentDraft.trim()}>
+            {!gradingLocked && <Button onClick={() => handleSubmit('self')} disabled={isSubmitting || !currentDraft.trim()}>
               Save for self-review
-            </Button>
+            </Button>}
             {selectedQuestion.aiGradingEnabled && <Button
               variant="primary"
               size="lg"

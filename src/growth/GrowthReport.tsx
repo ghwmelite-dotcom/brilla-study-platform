@@ -1,5 +1,6 @@
 import { useEffect,useState } from 'react';
 import { api } from '@/lib/api';
+import { ActivationReport } from './ActivationReport';
 
 const stages={visits:'First visits',starts:'Started check',finishes:'Finished check',saved:'Registered after check',practiced:'Completed practice',trials:'Started trial',paid:'Paid',renewed:'Paid again'};
 type Row={channel:string}&Record<keyof typeof stages|'eligible'|'retained'|'registrations'|'activated'|'buyers',number>;
@@ -34,5 +35,6 @@ export function GrowthReport({refresh}:{refresh:boolean}) {
       <tbody>{channels.map(r=><tr key={r.channel}><td>{r.channel}</td><td>{r.visits}</td><td>{r.registrations}</td><td>{r.activated}</td><td>{r.buyers}</td><td>{rate(r.retained,r.eligible)}</td></tr>)}</tbody>
     </table></div>
     <p className="text-sm text-admin-text-secondary">First visits count browsers, not people. The path requires each step in order; channel totals include skipped steps. Return rate excludes accounts under seven days old.</p>
+    <ActivationReport refresh={refresh}/>
   </section>;
 }

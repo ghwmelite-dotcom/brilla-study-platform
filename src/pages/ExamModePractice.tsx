@@ -4,9 +4,10 @@ import { AlertCircle, Loader2, Sparkles } from "lucide-react";
 import { ExamLayout, ExamQuestionCard } from "@/components/exam";
 import {
   DailyUsageIndicator,
-  LimitReachedModal,
+
 } from "@/components/subscription";
 import { api } from "@/lib/api";
+import { UpgradeChoice, type Reason } from "@/growth/UpgradeChoice";
 import { getQuestionBankError } from "@/lib/subjectAvailability";
 import { useExamStore } from "@/stores/examStore";
 import { useThemeStore } from "@/stores/themeStore";
@@ -90,13 +91,15 @@ export default function ExamModePractice() {
     dailyUsage,
     fetchDailyUsage,
     setUsageFromResponse,
-    checkLimitReached,
+
   } = useUsageStore();
-  const [showLimitModal, setShowLimitModal] = useState(false);
+  const [blocked,setBlocked]=useState<Reason|null>(null);
+  const [exhausted,setExhausted]=useState(false);
 
   // Get params from URL or state
   const mode = searchParams.get("mode") || "drill"; // drill, speed
-  const adaptive = searchParams.get("adaptive") === "1";
+  const review = searchParams.get("review") === "1";
+  const adaptive = !review && searchParams.get("adaptive") === "1";
   const retryQuery = searchParams.toString();
   const topic = searchParams.get("topic") || "";
   const subject = searchParams.get("subject") || "all";
@@ -133,12 +136,7 @@ export default function ExamModePractice() {
     fetchDailyUsage();
   }, [fetchDailyUsage]);
 
-  // Check if limit is already reached before starting
-  useEffect(() => {
-    if (dailyUsage && checkLimitReached()) {
-      setShowLimitModal(true);
-    }
-  }, [dailyUsage, checkLimitReached]);
+
 
   // Fetch questions if not passed
   useEffect(() => {
@@ -147,6 +145,7 @@ export default function ExamModePractice() {
     const fetchQuestions = async () => {
       setIsLoading(true);
       setError(null);
+      setBlocked(null);
       try {
         // Adaptive mode: ask the backend to weight questions toward weak/due
         // topics. Any failure falls back to the normal random draw silently.
@@ -181,27 +180,32 @@ export default function ExamModePractice() {
         }
 
         let url = `/questions?limit=${count}`;
+        if (review) url += "&review=1";
         if (mode === "speed") {
           url += "&round=speed_race";
         }
         if (topic) {
-          url += `&topic=${topic}`;
+          url += `&topic=${encodeURIComponent(topic)}`;
         }
         if (subject !== "all") {
-          url += `&subject=${subject}`;
+          url += `&subject=${encodeURIComponent(subject)}`;
         }
         if (difficulty !== "all") {
           url += `&difficulty=${difficulty}`;
         }
 
         const res = await api.get<ApiQuestion[]>(url);
+        if(res.code==='LIMIT_REACHED'||res.code==='SUBJECT_PREMIUM_REQUIRED'){
+          setBlocked(res.code==='LIMIT_REACHED'?'limit':'elective');
+          return;
+        }
         const data = res.success ? res.data : null;
 
         if (data && Array.isArray(data) && data.length > 0) {
           setQuestions(data.map(transformQuestion));
         } else {
           setError(
-            getQuestionBankError(res, "No questions found for this topic."),
+            getQuestionBankError(res, review ? "No more mistakes to revisit here." : "No questions found for this topic."),
           );
         }
       } catch (err) {
@@ -215,7 +219,7 @@ export default function ExamModePractice() {
     };
 
     fetchQuestions();
-  }, [passedQuestions, mode, adaptive, topic, subject, difficulty, count, navigate]);
+  }, [passedQuestions, mode, adaptive, review, topic, subject, difficulty, count, navigate]);
 
   const currentQuestion = questions[currentIndex];
   const totalQuestions = questions.length;
@@ -268,7 +272,8 @@ export default function ExamModePractice() {
 
         if (!response.success || !response.data) {
           if (response.code === "LIMIT_REACHED") {
-            setShowLimitModal(true);
+            if(results.length) setExhausted(true);
+            else setBlocked('limit');
             return;
           }
 
@@ -296,15 +301,7 @@ export default function ExamModePractice() {
           if (usage) {
             setUsageFromResponse(usage);
 
-            // Show warning toast when approaching limit
-            if (usage.showUpgradePrompt && !usage.isUnlimited) {
-              // Could show a toast here
-            }
-
-            // Show modal if limit reached
-            if (usage.remaining <= 0 && !usage.isUnlimited) {
-              setShowLimitModal(true);
-            }
+            if (!usage.isUnlimited && usage.remaining === 0) setExhausted(true);
           }
 
           setResults((prev) => [
@@ -339,6 +336,7 @@ export default function ExamModePractice() {
       isAnswerSubmitting,
       mode,
       setUsageFromResponse,
+      results.length,
     ],
   );
 
@@ -423,6 +421,8 @@ export default function ExamModePractice() {
         state: {
           mode,
           retryQuery,
+          exhausted,
+          review,
           totalQuestions,
           correctCount,
           totalTime,
@@ -440,6 +440,8 @@ export default function ExamModePractice() {
   }, [
     isSubmitting,
     retryQuery,
+    exhausted,
+    review,
     startTime,
     results,
     questions,
@@ -483,6 +485,7 @@ export default function ExamModePractice() {
     );
   }
 
+  if(blocked) return <main className="mx-auto max-w-lg p-5"><UpgradeChoice reason={blocked}/></main>;
   if (error) {
     return (
       <div
@@ -674,6 +677,7 @@ export default function ExamModePractice() {
         </div>
       )}
 
+      {exhausted && <p role="status" className="mx-6 mb-6">Daily limit reached. Submit to save your answered questions and see your results.</p>}
       {attemptError && !isAnswerSubmitting && (
         <div
           role="alert"
@@ -733,17 +737,7 @@ export default function ExamModePractice() {
         </div>
       )}
 
-      {/* Limit reached modal */}
-      <LimitReachedModal
-        isOpen={showLimitModal}
-        onClose={() => {
-          setShowLimitModal(false);
-          // If limit reached, navigate back to practice selection
-          if (checkLimitReached()) {
-            navigate("/practice");
-          }
-        }}
-      />
+
     </ExamLayout>
   );
 }

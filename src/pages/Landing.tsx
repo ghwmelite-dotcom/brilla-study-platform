@@ -296,89 +296,7 @@ function Card3D({ children, className }: { children: React.ReactNode; className?
   );
 }
 
-// Typewriter effect component using refs to avoid closure issues
-function TypewriterText({ texts }: { texts: string[] }) {
-  const [displayText, setDisplayText] = useState('');
-
-  // Use refs to track mutable state without triggering re-renders
-  const stateRef = useRef({
-    wordIndex: 0,
-    charIndex: 0,
-    isDeleting: false,
-    isPaused: false
-  });
-
-  useEffect(() => {
-    // Respect reduced-motion: show the first word statically, no cycling.
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setDisplayText(texts[0]);
-      return;
-    }
-
-    const tick = () => {
-      const state = stateRef.current;
-      const currentWord = texts[state.wordIndex];
-
-      const { typewriter } = ANIMATION_CONFIG;
-
-      if (state.isPaused) {
-        // After pause, start deleting
-        state.isPaused = false;
-        state.isDeleting = true;
-        return 200;
-      }
-
-      if (!state.isDeleting) {
-        // Typing forward
-        state.charIndex++;
-        setDisplayText(currentWord.slice(0, state.charIndex));
-
-        if (state.charIndex >= currentWord.length) {
-          // Finished typing, pause to let user read
-          state.isPaused = true;
-          return typewriter.pauseAfterWord;
-        }
-        // Human-like typing speed with slight variation
-        const { min, max } = typewriter.typingSpeed;
-        return min + Math.random() * (max - min);
-      } else {
-        // Deleting backward
-        state.charIndex--;
-        setDisplayText(currentWord.slice(0, state.charIndex));
-
-        if (state.charIndex <= 0) {
-          // Finished deleting, move to next word
-          state.isDeleting = false;
-          state.wordIndex = (state.wordIndex + 1) % texts.length;
-          return typewriter.pauseBeforeNextWord;
-        }
-        return typewriter.deletingSpeed;
-      }
-    };
-
-    let timeoutId: ReturnType<typeof setTimeout>;
-
-    const scheduleNext = () => {
-      const delay = tick();
-      timeoutId = setTimeout(scheduleNext, delay);
-    };
-
-    // Start the animation
-    timeoutId = setTimeout(scheduleNext, 100);
-
-    return () => clearTimeout(timeoutId);
-  }, [texts]);
-
-  return (
-    <>
-      {displayText}
-      <span
-        aria-hidden="true"
-        className="animate-blink inline-block w-[0.08em] h-[0.85em] ml-1.5 rounded-full align-[-0.06em] bg-gradient-to-b from-yellow-300 via-amber-400 to-orange-400 shadow-[0_0_12px_rgba(255,215,0,0.6)]"
-      />
-    </>
-  );
-}
+import { QuickStart } from '@/growth/QuickStart';
 
 // Stat item component
 function StatItem({ stat, index, inView }: { stat: typeof stats[0]; index: number; inView: boolean }) {
@@ -526,164 +444,7 @@ function LandingHeader({ onOpenAuth, isScrolled }: LandingHeaderProps) {
   );
 }
 
-// Promotional Popup Component
-function PromoPopup({ onOpenAuth }: { onOpenAuth: (mode: 'login' | 'register') => void }) {
-  const [isVisible, setIsVisible] = useState(false);
-  const [isDismissed, setIsDismissed] = useState(false);
 
-  useEffect(() => {
-    // Check if user has dismissed before
-    const dismissed = sessionStorage.getItem('brilla_promo_dismissed');
-    if (dismissed) {
-      setIsDismissed(true);
-      return;
-    }
-
-    // Show popup after 8 seconds
-    const timer = setTimeout(() => {
-      setIsVisible(true);
-    }, 8000);
-
-    return () => clearTimeout(timer);
-  }, []);
-
-  const handleDismiss = () => {
-    setIsVisible(false);
-    setIsDismissed(true);
-    sessionStorage.setItem('brilla_promo_dismissed', 'true');
-  };
-
-  if (!isVisible || isDismissed) return null;
-
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
-        onClick={handleDismiss}
-      />
-
-      {/* Popup */}
-      <div className="relative w-full max-w-md sm:max-w-lg animate-scale-in">
-        {/* Glow effect */}
-        <div className="absolute inset-0 bg-gradient-to-r from-emerald-500 via-cyan-500 to-purple-500 rounded-3xl blur-2xl opacity-30 animate-pulse-glow" />
-
-        <div className="relative bg-slate-900 rounded-3xl overflow-hidden border border-white/10">
-          {/* Close button */}
-          <button
-            onClick={handleDismiss}
-            className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 p-1.5 sm:p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
-            aria-label="Close promotional popup"
-          >
-            <X className="w-4 h-4 sm:w-5 sm:h-5 text-white/70" aria-hidden="true" />
-          </button>
-
-          {/* Header with split gradient */}
-          <div className="relative h-24 sm:h-28 bg-gradient-to-r from-emerald-500 via-cyan-500 to-purple-500 flex items-center justify-center overflow-hidden">
-            {/* Animated particles */}
-            {[...Array(8)].map((_, i) => (
-              <div
-                key={i}
-                className="absolute w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-white/30 animate-float"
-                style={{
-                  left: `${10 + i * 12}%`,
-                  top: `${20 + (i % 3) * 25}%`,
-                  animationDelay: `${i * 0.3}s`,
-                }}
-              />
-            ))}
-            <div className="relative text-center">
-              <p className="text-white/90 text-xs sm:text-sm font-medium mb-0.5 sm:mb-1">Start Learning Today</p>
-              <p className="text-white text-xl sm:text-2xl font-bold">Free Forever + Premium Trial</p>
-            </div>
-          </div>
-
-          {/* Content */}
-          <div className="p-4 sm:p-6">
-            {/* Two-column comparison */}
-            <div className="grid grid-cols-2 gap-2 sm:gap-3 mb-4 sm:mb-5">
-              {/* Free Column */}
-              <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-2.5 sm:p-3">
-                <div className="flex items-center gap-1.5 sm:gap-2 mb-2 sm:mb-3">
-                  <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-emerald-500/20 flex items-center justify-center">
-                    <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-400" />
-                  </div>
-                  <span className="text-emerald-400 font-bold text-xs sm:text-sm">FREE</span>
-                </div>
-                <ul className="space-y-1 sm:space-y-1.5">
-                  {['10 questions/day', '4 core subjects', 'Full E-Library', 'Community'].map((item) => (
-                    <li key={item} className="flex items-center gap-1 sm:gap-1.5 text-white/70 text-[10px] sm:text-xs">
-                      <CheckCircle2 className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400 flex-shrink-0" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Premium Column */}
-              <div className="bg-gradient-to-br from-purple-500/10 to-cyan-500/10 border border-purple-500/20 rounded-xl p-2.5 sm:p-3 relative">
-                <div className="absolute -top-2 left-1/2 -translate-x-1/2">
-                  <span className="px-1.5 sm:px-2 py-0.5 bg-gradient-to-r from-purple-500 to-cyan-500 rounded-full text-white text-[8px] sm:text-[10px] font-bold">
-                    14 DAYS FREE
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 sm:gap-2 mb-2 sm:mb-3 mt-1">
-                  <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-purple-500/20 flex items-center justify-center">
-                    <Crown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400" />
-                  </div>
-                  <span className="text-purple-400 font-bold text-xs sm:text-sm">PREMIUM</span>
-                </div>
-                <ul className="space-y-1 sm:space-y-1.5">
-                  {['Unlimited questions', 'All 9+ subjects', 'AI Essay Grading', 'Priority AI'].map((item) => (
-                    <li key={item} className="flex items-center gap-1 sm:gap-1.5 text-white/70 text-[10px] sm:text-xs">
-                      <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-purple-400 flex-shrink-0" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            {/* CTA Buttons */}
-            <div className="space-y-2 sm:space-y-2.5">
-              <button
-                onClick={() => { handleDismiss(); onOpenAuth('register'); }}
-                className="w-full py-3 sm:py-3.5 bg-gradient-to-r from-purple-500 to-cyan-500 rounded-xl font-semibold text-white text-sm sm:text-base hover:shadow-lg hover:shadow-purple-500/30 transition-all flex items-center justify-center gap-2 group"
-              >
-                <Rocket className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-0.5 transition-transform" />
-                Start 14-Day Premium Trial
-                <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1 transition-transform" />
-              </button>
-              <button
-                onClick={() => { handleDismiss(); onOpenAuth('register'); }}
-                className="w-full py-2.5 sm:py-3 border border-emerald-500/30 text-emerald-400 rounded-xl font-medium text-xs sm:text-sm hover:bg-emerald-500/10 transition-all flex items-center justify-center gap-1.5 sm:gap-2"
-              >
-                <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                Or Start Free Forever
-              </button>
-              <button
-                onClick={handleDismiss}
-                className="w-full py-2 text-white/40 hover:text-white/60 transition-colors text-xs sm:text-sm"
-              >
-                Maybe later
-              </button>
-            </div>
-
-            {/* Affiliate teaser */}
-            <div className="mt-4 sm:mt-5 pt-3 sm:pt-4 border-t border-white/10">
-              <div className="flex items-center justify-center gap-1.5 sm:gap-2 text-[10px] sm:text-xs">
-                <Coins className="w-3 h-3 sm:w-4 sm:h-4 text-amber-400" />
-                <span className="text-white/50">
-                  Earn up to <span className="text-amber-400 font-semibold">{AFFILIATE_CONFIG.maxCommission}%</span> as an affiliate!
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // Floating CTA Button (appears after scrolling)
 interface FloatingCTAProps {
@@ -1295,42 +1056,10 @@ export function LandingPage() {
             <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
           </div>
 
-          {/* Main Heading */}
-          <h1 className="text-5xl md:text-7xl lg:text-8xl font-display font-bold text-white mb-8 leading-[1.1]">
-            Master Your
-            <br />
-            {/* Fixed-width box sized by the longest word: the typed text
-                overlays it absolutely, so the heading never reflows or
-                collides with the line below while typing/deleting. */}
-            <span className="relative inline-block glow-text">
-              <span className="invisible text-gradient" aria-hidden="true">WASSCE</span>
-              <span className="absolute inset-0 text-gradient">
-                <TypewriterText texts={['NSMQ', 'WASSCE', 'BECE', 'IGCSE', 'A-Level']} />
-              </span>
-            </span>
-            <br />
-            <span className="text-white">with </span>
-            <span className="relative">
-              <span className="text-gradient">Brilla Prep</span>
-              <Sparkles className="absolute -top-2 -right-8 w-6 h-6 text-secondary animate-pulse hidden sm:block" />
-            </span>
-          </h1>
-
-          {/* Subtitle */}
-          <p className="text-xl md:text-2xl text-white/70 max-w-3xl mx-auto mb-12 leading-relaxed">
-            Master your exams with AI-powered practice, comprehensive past papers,
-            and realistic competition simulations.
-          </p>
-
-          {/* CTA Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
-            <a href={'/readiness'+(new URLSearchParams(window.location.search).get('ref') ? '?ref='+encodeURIComponent(new URLSearchParams(window.location.search).get('ref') || '') : '')} className="group relative">
-              <div className="absolute inset-0 bg-gradient-to-r from-secondary via-yellow-400 to-orange-400 rounded-full blur-xl opacity-50 group-hover:opacity-75 transition-all" />
-              <div className="relative flex items-center gap-3 px-8 py-4 bg-gradient-to-r from-secondary via-yellow-400 to-orange-400 rounded-full font-semibold text-slate-900 text-lg shadow-2xl shadow-secondary/25 hover:shadow-secondary/40 transition-all hover:scale-105">
-                <span>Check My Readiness Free</span>
-                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-              </div>
-            </a>
+          <h1 className="mx-auto mb-5 max-w-4xl font-display text-4xl font-bold leading-tight text-white md:text-6xl">What should you revise for your next exam?</h1>
+          <p className="mx-auto mb-6 max-w-xl text-lg text-white">Try five questions. See your score, worked answers and what to practise first. No signup needed.</p>
+          <QuickStart />
+          <div className="mb-8 mt-4 flex flex-wrap items-center justify-center gap-5">
             <button className="py-3 font-semibold text-white" onClick={() => handleOpenAuth('register')}>Register</button>
             <button onClick={() => handleOpenAuth('login')} className="group flex items-center gap-3 px-8 py-4 glass rounded-full font-medium text-white hover:bg-white/10 transition-all">
               <span>Sign In</span>
@@ -4423,8 +4152,8 @@ export function LandingPage() {
       {/* PWA Install Banner */}
       <PWAInstallBanner />
 
-      {/* Promotional Popup */}
-      {!showAuthModal && <PromoPopup onOpenAuth={handleOpenAuth} />}
+
+
 
       {/* Floating CTA */}
       <FloatingCTA onOpenAuth={handleOpenAuth} isVisible={scrollState.showFloatingCTA} />
