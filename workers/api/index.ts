@@ -4,6 +4,9 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { cors } from 'hono/cors';
 import { sign } from 'hono/jwt';
 import { grade } from '../../shared/readiness';
+import {readCalendar,publish} from './calendar';
+import {examEvidence} from './examEvidence';
+import {isSchoolExam} from '../../shared/calendar';
 import { growthReport, recordVisit } from './growth';
 import { activationReport, recordStep } from './activation';
 import { recentErrors, revisionSummary } from './revision';
@@ -977,6 +980,13 @@ protectedApp.use('/growth/plan', async (c,next)=>{
   if(c.get('userRole')!=='student') return c.json({success:false,error:'Students only'},403);
   await next();
 });
+protectedApp.get('/exam-evidence',async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.get('userRole')!=='student')return c.json({success:false,error:'Students only'},403);
+  const exam=c.req.query('exam')??'';
+  if(!isSchoolExam(exam))return c.json({success:false,error:'Unknown exam'},400);
+  return c.json({success:true,data:await examEvidence(c.env.DB,c.get('userId'),exam)});
+});
 protectedApp.get('/growth/revision',async c=>{
   c.header('Cache-Control','private, no-store');
   if(c.get('userRole')!=='student')return c.json({success:false,error:'Students only'},403);
@@ -1007,6 +1017,10 @@ protectedApp.post('/growth/plan',async c=>{
     .bind(student,version,body.exam,body.subject,JSON.stringify(body.answers),typeof body.version==='string'?body.version:null).run();
   if(!result.meta.changes)return c.json({success:false,error:'Refresh to load your current plan'},409);
   return c.json({success:true,data:{version,completed:0}});
+});
+publicApp.get('/exam-calendar',publicReadRateLimit,async c=>{
+  c.header('Cache-Control','no-store');
+  return c.json({success:true,data:await readCalendar(c.env.DB)});
 });
 publicApp.post('/growth/step', publicReadRateLimit, async c => {
   const ok=await recordStep(c.env.DB,await c.req.json().catch(()=>null),c.req.header('User-Agent')??'');
@@ -8170,6 +8184,14 @@ protectedApp.put('/parents/preferences', userAuth, async (c) => {
 // sets user/userId/userRole like the old adminAuth did).
 const adminApp = new Hono<AppEnv>();
 adminApp.use('*', requireAdmin);
+adminApp.put('/exam-calendar',async c=>{
+  const parsed=await parseBoundedJsonBody(c,65536);
+  if(!parsed.ok)return c.json({success:false,error:'Invalid schedule payload'},400);
+  const data=await publish(c.env.DB,parsed.body,c.get('userId'));
+  if(data==='invalid')return c.json({success:false,error:'Check source, subjects and dates.'},400);
+  if(data==='conflict')return c.json({success:false,error:'Schedule changed. Reload before editing.'},409);
+  return c.json({success:true,data});
+});
 adminApp.get('/growth/activation', async c=>{
   c.header('Cache-Control','private, no-store');
   return c.json({success:true,data:await activationReport(c.env.DB)});

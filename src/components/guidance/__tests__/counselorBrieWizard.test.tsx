@@ -10,6 +10,7 @@ import { useExamStore } from '@/stores/examStore';
 import { getGuidanceGradeScale, toGuidanceExamType } from '@/lib/guidanceExamCatalog';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+vi.mock('@/calendar/useCalendar', () => ({ useCalendar: () => ({ schedules: [], status: 'loading' }) }));
 window.requestAnimationFrame = (callback: FrameRequestCallback) => {
   callback(0);
   return 1;

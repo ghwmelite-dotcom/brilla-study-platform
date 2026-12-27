@@ -1,6 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
+  CalendarDays,
   Users,
   UserCheck,
   ScrollText,
@@ -95,7 +96,7 @@ export function AdminSidebar() {
   const isDashboardSection = location.pathname === '/admin' || location.pathname.startsWith('/admin/analytics');
   const isUsersSection = location.pathname.startsWith('/admin/users') || location.pathname.startsWith('/admin/approvals') || location.pathname.startsWith('/admin/schools');
   const isContentSection = location.pathname.startsWith('/admin/content') || location.pathname.startsWith('/admin/moderation') || location.pathname.startsWith('/admin/announcements');
-  const isSystemSection = location.pathname.startsWith('/admin/audit') || location.pathname.startsWith('/admin/settings');
+  const isSystemSection = ['/admin/audit', '/admin/settings', '/admin/exam-calendar'].some(path => location.pathname.startsWith(path));
   const isRevenueSection = location.pathname.startsWith('/admin/subscriptions') || location.pathname.startsWith('/admin/affiliates') || location.pathname.startsWith('/admin/campaigns');
   const isTutoringSection = location.pathname.startsWith('/admin/tutoring') || location.pathname.startsWith('/admin/teacher-bonuses');
 
@@ -140,6 +141,7 @@ export function AdminSidebar() {
         {/* System */}
         <NavGroup label="System" icon={<Shield className="w-4 h-4" />} defaultOpen={isSystemSection}>
           <NavItem to="/admin/audit" icon={<ScrollText className="w-4 h-4" />} label="Audit Log" />
+          <NavItem to="/admin/exam-calendar" icon={<CalendarDays className="w-4 h-4" />} label="Exam calendar" />
           <NavItem to="/admin/settings" icon={<Settings className="w-4 h-4" />} label="Settings" />
         </NavGroup>
 
