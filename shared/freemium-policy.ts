@@ -14,6 +14,12 @@ export const INTERNATIONAL_FREE_EXAMS = [
 ] as const;
 
 const INTERNATIONAL_EXAMS = new Set<string>(INTERNATIONAL_FREE_EXAMS);
+const WASSCE_CATALOGUE = new Map([
+  ['core-mathematics-wassce', 'core-mathematics'],
+  ['english-wassce', 'english-language'],
+  ['integrated-science-wassce', 'integrated-science'],
+  ['social-studies-wassce', 'social-studies'],
+]);
 
 export function isFreeSubject(examType: string, subjectSlug: string): boolean {
   if (typeof examType !== 'string' || typeof subjectSlug !== 'string') return false;
@@ -27,5 +33,6 @@ export function isFreeSubject(examType: string, subjectSlug: string): boolean {
   const canonicalSlug = normalizedSlug.startsWith(examPrefix)
     ? normalizedSlug.slice(examPrefix.length)
     : normalizedSlug;
-  return coreSubjects.includes(canonicalSlug);
+  const alias = normalizedExam === 'wassce' ? WASSCE_CATALOGUE.get(normalizedSlug) : undefined;
+  return coreSubjects.includes(alias ?? canonicalSlug);
 }
