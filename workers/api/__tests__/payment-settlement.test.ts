@@ -173,6 +173,45 @@ function growthFixture(){
 }
 
 describe('growth pilot',()=>{
+  it('binds optional sponsorship to a current, consenting student report and reserves only once',async()=>{
+    const {sqlite,db}=growthFixture();
+    sqlite.exec(readFileSync('database/migrations/640_progress_links.sql','utf8'));
+    const original=sqlite.prepare("SELECT * FROM payment_transactions WHERE id='tx_1'").get();
+    const token='a'.repeat(64);
+    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
+    const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+    const report=()=>sqlite.prepare("INSERT INTO progress_links VALUES('learner',?,'{}',datetime('now','+1 day'))").run(hash);
+    report();
+    const initialize=vi.fn(async (_key:string,_email:string,_amount:number,reference:string)=>({
+      status:true,data:{reference,authorization_url:'https://checkout.paystack.com/mock',access_code:'mock'}
+    }));
+    const app=sponsorRoutes(initialize);
+    const env={DB:db,JWT_SECRET:'local-only',PAYSTACK_SECRET_KEY:'sk_test_mock',APP_URL:'https://example.invalid',SPONSOR_CHECKOUT_ENABLED:'true',P103_REPORTS:'true',P113_FAMILY:'false'};
+    const auth=await sign({userId:'learner'},env.JWT_SECRET,'HS256');
+    const other=await sign({userId:'user_1'},env.JWT_SECRET,'HS256');
+    const call=(path:string,extra:object={},identity='')=>app.request('/'+path,{method:'POST',
+      headers:identity?{Authorization:'Bearer '+identity}:{},
+      body:JSON.stringify({token,family:true,plan:'tier_student_monthly',email:'parent@example.invalid',pesewas:2500,...extra})},env);
+    expect((await call('attach',{},auth)).status).toBe(404);
+    env.P113_FAMILY='true';
+    expect((await call('attach')).status).toBe(401);
+    expect((await call('attach',{},other)).status).toBe(409);
+    expect((await call('pay')).status).toBe(409);
+    expect((await call('attach',{},auth)).status).toBe(200);
+    expect((await call('preview',{family:false})).status).toBe(409);
+    expect((await call('preview')).status).toBe(200);
+    expect((await call('pay',{pesewas:1})).status).toBe(409);
+    sqlite.exec("UPDATE progress_links SET expires=datetime('now','-1 day')");
+    expect((await call('preview')).status).toBe(409);
+    sqlite.exec("DELETE FROM progress_links");
+    expect((await call('pay')).status).toBe(409);
+    expect(initialize).not.toHaveBeenCalled();
+    report();
+    expect((await Promise.all([call('pay'),call('pay')])).map(r=>r.status).sort()).toEqual([200,409]);
+    expect(initialize).toHaveBeenCalledTimes(1);
+    expect(sqlite.prepare("SELECT * FROM payment_transactions WHERE id='tx_1'").get()).toEqual(original);
+    expect(sqlite.prepare("SELECT user_id,status FROM payment_transactions WHERE id!='tx_1'").all()).toEqual([{user_id:'learner',status:'pending'}]);
+  });
   it('guards admin reports and scopes plan saves, stale edits and progress to the signed-in student',async()=>{
     const {sqlite,db}=growthFixture();
     const JWT_SECRET='test-only';

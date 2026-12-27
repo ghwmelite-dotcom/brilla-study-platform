@@ -38,19 +38,25 @@ async function request<T>(path:string,body:object):Promise<T>{
 }
 
 export default function Sponsor(){
-  const [token]=useState(()=>location.hash.slice(1));
-  const returned=new URLSearchParams(location.search).has('return');
+  return <SponsorCheckout/>;
+}
+
+export function SponsorCheckout({reportToken}:{reportToken?:string}){
+  const [token]=useState(()=>reportToken??location.hash.slice(1));
+  const family=!!reportToken;
+  const returned=!family&&new URLSearchParams(location.search).has('return');
   const [offer,set]=useState<Offer>();
   const [error,warn]=useState('');
   const [busy,lock]=useState(false);
   useEffect(()=>{
     if(!enabled||returned)return;
-    if(token)history.replaceState(history.state,'','/sponsor');
-    void request<Offer>('preview',{token}).then(set).catch(e=>warn(e.message));
-  },[token,returned]);
-  return <main className="min-h-screen bg-primary-50 px-4 py-16 text-neutral-900">
+    if(token&&!family)history.replaceState(history.state,'','/sponsor');
+    void request<Offer>('preview',{token,family}).then(set).catch(e=>warn(e.message));
+  },[token,returned,family]);
+  const Wrapper=family?'div':'main';
+  return <Wrapper className={family?'text-neutral-900':'min-h-screen bg-primary-50 px-4 py-16 text-neutral-900'}>
     <section className="max-w-md mx-auto bg-white p-7 rounded-2xl shadow-sm space-y-5">
-      <h1 className="text-2xl font-bold font-display">BrillaPrep · Student sponsorship</h1>
+      {family?<h2 className="text-xl font-bold font-display">Sponsor this student</h2>:<h1 className="text-2xl font-bold font-display">BrillaPrep · Student sponsorship</h1>}
       {!enabled?<p>Sponsorship is currently unavailable.</p>:returned?<p>Back from Paystack. This page does not confirm payment. The student can check their plan after verification. If charged, do not pay again.</p>:offer?
         <form className="space-y-5" onSubmit={async e=>{
           e.preventDefault();
@@ -58,7 +64,7 @@ export default function Sponsor(){
           const email=new FormData(e.currentTarget).get('email');
           lock(true);warn('');
           try{
-            const {url}=await request<{url:string}>('pay',{token,email,pesewas:offer.pesewas});
+            const {url}=await request<{url:string}>('pay',{token,email,pesewas:offer.pesewas,family});
             location.assign(url);
           }catch(err){warn(err instanceof Error?err.message:'Unable to continue');lock(false)}
         }}>
@@ -70,5 +76,5 @@ export default function Sponsor(){
         </form>:!error&&<p>Checking link…</p>}
       {error&&<p role="alert">{error}</p>}
     </section>
-  </main>;
+  </Wrapper>;
 }
