@@ -79,6 +79,7 @@ import { runWeeklyParentDigests } from './weekly-digests';
 import { prepareAttemptProgress } from './attempt-progress';
 import { getParentGuidance } from './parent-guidance';
 import { parseEssaySubmission } from './essay-content';
+import { WASSCE_CATALOGUE } from '../../shared/freemium-policy';
 import {
   getDailyUsage,
   checkCanAnswer,
@@ -2514,6 +2515,7 @@ publicApp.get('/questions', async (c) => {
           [examSlug, subjectSlug] as const,
           [examSlug, `${examSlug}-${subjectSlug}`] as const,
         ]));
+      for (const slug of WASSCE_CATALOGUE.keys()) corePairs.push(['wassce', slug]);
       const internationalPlaceholders = INTERNATIONAL_FREE_EXAMS.map(() => '?').join(', ');
       query += ` AND (${corePairs.map(() => '(et.slug = ? AND s.slug = ?)').join(' OR ')} OR et.slug IN (${internationalPlaceholders}))`;
       corePairs.forEach(([examSlug, subjectSlug]) => params.push(examSlug, subjectSlug));

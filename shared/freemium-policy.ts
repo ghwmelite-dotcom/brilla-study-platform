@@ -14,7 +14,7 @@ export const INTERNATIONAL_FREE_EXAMS = [
 ] as const;
 
 const INTERNATIONAL_EXAMS = new Set<string>(INTERNATIONAL_FREE_EXAMS);
-const WASSCE_CATALOGUE = new Map([
+export const WASSCE_CATALOGUE: ReadonlyMap<string, string> = new Map([
   ['core-mathematics-wassce', 'core-mathematics'],
   ['english-wassce', 'english-language'],
   ['integrated-science-wassce', 'integrated-science'],
