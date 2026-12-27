@@ -1,0 +1,765 @@
+{
+  "version": "p619.1",
+  "digest": "8382e964c99b3d50ae94ec2ea314aa397d8c77f50d906736f3ff51842873fdb7",
+  "accepted": [
+    "nsmq_bio_rid_010",
+    "nsmq_bio_sr_046",
+    "nsmq_bio_sr_059",
+    "nsmq_bio_sr_060",
+    "nsmq_bio_sr_062",
+    "nsmq_bio_sr_071",
+    "nsmq_bio_sr_075",
+    "nsmq_chem_sr_013",
+    "nsmq_chem_sr_054",
+    "nsmq_chem_sr_069",
+    "nsmq_math_rid_009",
+    "nsmq_phy_rid_012",
+    "nsmq_phy_rid_014",
+    "nsmq_phy_sr_022",
+    "nsmq_phys_sr_056",
+    "nsmq_phys_sr_062",
+    "q_acc_001",
+    "q_acc_004",
+    "q_acc_dep_001",
+    "q_acc_intro_003",
+    "q_albio_biodiversity_s1_008",
+    "q_albio_biotech_s1_006",
+    "q_albio_cells_s1_006",
+    "q_albio_metabolism_s1_006",
+    "q_alevel_bio_003",
+    "q_alevel_bio_006",
+    "q_alevel_bio_008",
+    "q_alevel_bio_010",
+    "q_alevel_bio_011",
+    "q_alevel_bio_017",
+    "q_alevel_bio_018",
+    "q_alevel_bio_038",
+    "q_alevel_bio_039",
+    "q_alevel_bio_040",
+    "q_alevel_chem_003",
+    "q_alevel_chem_006",
+    "q_alevel_chem_007",
+    "q_alevel_chem_011",
+    "q_alevel_chem_012",
+    "q_alevel_chem_015",
+    "q_alevel_chem_019",
+    "q_alevel_chem_022",
+    "q_alevel_chem_024",
+    "q_alevel_chem_025",
+    "q_alevel_chem_031",
+    "q_alevel_chem_035",
+    "q_alevel_chem_036",
+    "q_alevel_fm_008",
+    "q_alevel_math_007",
+    "q_alevel_math_035",
+    "q_alevel_math_044",
+    "q_alevel_phy_003",
+    "q_alevel_phy_021",
+    "q_alevel_phy_031",
+    "q_alevel_phy_035",
+    "q_alevel_phy_040",
+    "q_bece_env_003",
+    "q_bece_geog_005",
+    "q_bece_intsci_s3_010",
+    "q_bece_intsci_s3_027",
+    "q_bece_intsci_s3_038",
+    "q_bece_intsci_s3_043",
+    "q_bece_tech_002",
+    "q_bghl_culture_s2_002",
+    "q_bghl_grammar_s2_007",
+    "q_bghl_greetings_s2_008",
+    "q_bghl_numbers_s2_008",
+    "q_eco_cost_001",
+    "q_eco_mkt_002",
+    "q_eco_nat_003",
+    "q_econ_ds_005",
+    "q_econ_money_003",
+    "q_eng_s3_032",
+    "q_gov_005",
+    "q_gov_elect_001",
+    "q_igcse_addmath_009",
+    "q_igcse_addmath_027",
+    "q_igcse_addmath_038",
+    "q_igcse_addmath_055",
+    "q_igcse_bio_002",
+    "q_igcse_bio_010",
+    "q_igcse_bio_013",
+    "q_igcse_bio_019",
+    "q_igcse_bio_022",
+    "q_igcse_bio_032",
+    "q_igcse_bio_033",
+    "q_igcse_bio_037",
+    "q_igcse_chem_009",
+    "q_igcse_chem_017",
+    "q_igcse_chem_s3_005",
+    "q_igcse_chem_s3_015",
+    "q_igcse_chem_s3_030",
+    "q_igcse_chem_s3_045",
+    "q_igcse_chem_s3_050",
+    "q_igcse_phy_014",
+    "q_igcse_phy_033",
+    "q_igcse_phy_042",
+    "q_igphy_electricity_s3_009",
+    "q_twi_comp_001",
+    "q_twi_comp_005",
+    "q_twi_compos_001",
+    "q_twi_compos_002",
+    "q_twi_compos_003",
+    "q_twi_compos_005",
+    "q_twi_cul_004",
+    "q_twi_gram_003",
+    "q_twi_gram_004",
+    "q_twi_gram_005",
+    "q_was_ga_b005_003",
+    "q_was_music_b005_003",
+    "q_wcms3_049",
+    "q_wisc_cells_b003_006"
+  ],
+  "retired": {
+    "nsmq_bio_pod_007": "p63_nsmq_bio_pod_007",
+    "nsmq_phy_rid_001": "p61_nsmq_phy_rid_001",
+    "nsmq_phy_rid_003": "p61_nsmq_phy_rid_003",
+    "q_alevel_bio_036": "p63_q_alevel_bio_036",
+    "q_was_fante_b005_006": "bank_p42_fante_1",
+    "q_was_fante_b005_007": "bank_p42_fante_2",
+    "q_was_fante_b005_008": "bank_p42_fante_3",
+    "q_was_fante_b005_009": "bank_p42_fante_4",
+    "q_was_fante_b005_010": "bank_p42_fante_5",
+    "q_was_fante_b005_011": "bank_p42_fante_6",
+    "q_was_fante_b005_012": "bank_p42_fante_7",
+    "q_was_fante_b005_013": "bank_p42_fante_8",
+    "q_was_fante_b005_014": "bank_p42_fante_9",
+    "q_was_fante_b005_015": "bank_p42_fante_10",
+    "q_was_fante_b005_016": "bank_p42_fante_11",
+    "q_was_fante_b005_017": "bank_p42_fante_12",
+    "q_was_fante_b005_018": "bank_p42_fante_13",
+    "q_was_fante_b005_019": "bank_p42_fante_14",
+    "q_was_fante_b005_020": "bank_p42_fante_15",
+    "q_was_fante_b005_021": "bank_p42_fante_16",
+    "q_was_fante_b005_022": "bank_p42_fante_17",
+    "q_was_fante_b005_023": "bank_p42_fante_18",
+    "q_was_fante_b005_024": "bank_p42_fante_19",
+    "q_was_fante_b005_025": "bank_p42_fante_20",
+    "q_was_fante_b005_026": "bank_p42_fante_21",
+    "q_was_fante_b005_027": "bank_p42_fante_22",
+    "q_was_fante_b005_028": "bank_p42_fante_23",
+    "q_was_fante_b005_029": "bank_p42_fante_24",
+    "q_was_fante_b005_030": "bank_p42_fante_25",
+    "q_was_fante_b005_031": "bank_p42_fante_26",
+    "q_was_fante_b005_032": "bank_p42_fante_27",
+    "q_was_fante_b005_033": "bank_p42_fante_28",
+    "q_was_fante_b005_034": "bank_p42_fante_29",
+    "q_was_fante_b005_035": "bank_p42_fante_30",
+    "q_was_fante_b005_036": "bank_p42_fante_31",
+    "q_was_fante_b005_037": "bank_p42_fante_32",
+    "q_was_fante_b005_038": "bank_p42_fante_33",
+    "q_was_fante_b005_039": "bank_p42_fante_34",
+    "q_was_fante_b005_040": "bank_p42_fante_35",
+    "q_was_ga_b005_006": "bank_p42_ga_1",
+    "q_was_ga_b005_007": "bank_p42_ga_2",
+    "q_was_ga_b005_008": "bank_p42_ga_3",
+    "q_was_ga_b005_009": "bank_p42_ga_4",
+    "q_was_ga_b005_010": "bank_p42_ga_5",
+    "q_was_ga_b005_011": "bank_p42_ga_6",
+    "q_was_ga_b005_012": "bank_p42_ga_7",
+    "q_was_ga_b005_013": "bank_p42_ga_8",
+    "q_was_ga_b005_014": "bank_p42_ga_9",
+    "q_was_ga_b005_015": "bank_p42_ga_10",
+    "q_was_ga_b005_016": "bank_p42_ga_11",
+    "q_was_ga_b005_017": "bank_p42_ga_12",
+    "q_was_ga_b005_018": "bank_p42_ga_13",
+    "q_was_ga_b005_019": "bank_p42_ga_14",
+    "q_was_ga_b005_020": "bank_p42_ga_15",
+    "q_was_ga_b005_021": "bank_p42_ga_16",
+    "q_was_ga_b005_022": "bank_p42_ga_17",
+    "q_was_ga_b005_023": "bank_p42_ga_18",
+    "q_was_ga_b005_024": "bank_p42_ga_19",
+    "q_was_ga_b005_025": "bank_p42_ga_20",
+    "q_was_ga_b005_026": "bank_p42_ga_21",
+    "q_was_ga_b005_027": "bank_p42_ga_22",
+    "q_was_ga_b005_028": "bank_p42_ga_23",
+    "q_was_ga_b005_029": "bank_p42_ga_24",
+    "q_was_ga_b005_030": "bank_p42_ga_25",
+    "q_was_ga_b005_031": "bank_p42_ga_26",
+    "q_was_ga_b005_032": "bank_p42_ga_27",
+    "q_was_ga_b005_033": "bank_p42_ga_28",
+    "q_was_ga_b005_034": "bank_p42_ga_29",
+    "q_was_ga_b005_035": "bank_p42_ga_30",
+    "q_was_ga_b005_036": "bank_p42_ga_31",
+    "q_was_ga_b005_037": "bank_p42_ga_32",
+    "q_was_ga_b005_038": "bank_p42_ga_33",
+    "q_was_ga_b005_039": "bank_p42_ga_34",
+    "q_was_ga_b005_040": "bank_p42_ga_35"
+  },
+  "onePerDraw": [
+    [
+      "nsmq_bio_r1_001",
+      "nsmq_bio_sr_026"
+    ],
+    [
+      "nsmq_bio_r1_006",
+      "nsmq_bio_sr_037"
+    ],
+    [
+      "nsmq_chem_r1_001",
+      "nsmq_chem_sr_027"
+    ],
+    [
+      "nsmq_chem_r1_008",
+      "nsmq_chem_sr_038"
+    ],
+    [
+      "nsmq_chem_r1_011",
+      "q_speed_008"
+    ],
+    [
+      "nsmq_chem_sr_002",
+      "q_speed_004"
+    ],
+    [
+      "nsmq_chem_sr_006",
+      "nsmq_chem_sr_049"
+    ],
+    [
+      "nsmq_math_sr_004",
+      "nsmq_math_sr_056"
+    ],
+    [
+      "nsmq_math_sr_010",
+      "nsmq_math_sr_072"
+    ],
+    [
+      "nsmq_math_sr_021",
+      "nsmq_math_sr_070"
+    ],
+    [
+      "nsmq_math_sr_066",
+      "q_speed_006"
+    ],
+    [
+      "nsmq_phy_r1_001",
+      "nsmq_phys_sr_046"
+    ],
+    [
+      "nsmq_phy_r1_005",
+      "nsmq_phys_sr_030"
+    ],
+    [
+      "nsmq_phy_r1_007",
+      "nsmq_phys_sr_036",
+      "q_speed_007"
+    ],
+    [
+      "nsmq_phy_r1_008",
+      "nsmq_phys_sr_047"
+    ],
+    [
+      "nsmq_phy_r1_009",
+      "nsmq_phys_sr_039"
+    ],
+    [
+      "nsmq_phy_r1_015",
+      "nsmq_phys_sr_033"
+    ],
+    [
+      "nsmq_phy_sr_001",
+      "nsmq_phys_sr_026",
+      "q_speed_003"
+    ],
+    [
+      "nsmq_phy_sr_003",
+      "nsmq_phys_sr_035"
+    ],
+    [
+      "nsmq_phy_sr_019",
+      "nsmq_phys_sr_052"
+    ],
+    [
+      "q_acc_2023_026",
+      "q_acc_err_002"
+    ],
+    [
+      "q_acc_2023_049",
+      "q_acc_npo_003"
+    ],
+    [
+      "q_acc_2024_001",
+      "q_acc_intro_002"
+    ],
+    [
+      "q_acc_2024_007",
+      "q_acc_final_003"
+    ],
+    [
+      "q_acc_2024_021",
+      "q_acc_final_001"
+    ],
+    [
+      "q_acc_2024_023",
+      "q_acc_final_005"
+    ],
+    [
+      "q_bece_econ_003",
+      "q_bece_soc_2023_022"
+    ],
+    [
+      "q_bece_eng_2023_002",
+      "q_bece_eng_2024_20"
+    ],
+    [
+      "q_bece_eng_2023_009",
+      "q_bece_eng_2023_035",
+      "q_bece_eng_2023_04",
+      "q_bece_eng_2024_024",
+      "q_bece_eng_2024_039"
+    ],
+    [
+      "q_bece_eng_2023_016",
+      "q_bece_eng_2024_013"
+    ],
+    [
+      "q_bece_eng_2023_019",
+      "q_bece_eng_2024_06"
+    ],
+    [
+      "q_bece_eng_2023_029",
+      "q_bece_eng_2024_007"
+    ],
+    [
+      "q_bece_eng_2023_03",
+      "q_bece_eng_2024_003"
+    ],
+    [
+      "q_bece_eng_2023_09",
+      "q_bece_eng_2024_026"
+    ],
+    [
+      "q_bece_eng_2024_002",
+      "q_bece_eng_2024_03",
+      "q_bece_gram_004"
+    ],
+    [
+      "q_bece_eng_2024_019",
+      "q_bece_eng_2024_05"
+    ],
+    [
+      "q_bece_env_002",
+      "q_bece_sci_2023_019",
+      "q_bece_sci_2023_30"
+    ],
+    [
+      "q_bece_env_004",
+      "q_bece_sci_2024_30"
+    ],
+    [
+      "q_bece_geog_001",
+      "q_bece_soc_2023_001"
+    ],
+    [
+      "q_bece_gha_001",
+      "q_bece_soc_2024_03"
+    ],
+    [
+      "q_bece_gha_003",
+      "q_bece_soc_2023_004"
+    ],
+    [
+      "q_bece_math_2023_017",
+      "q_bece_math_2023_27"
+    ],
+    [
+      "q_bece_math_2023_12",
+      "q_bece_math_2024_036"
+    ],
+    [
+      "q_bece_math_2024_037",
+      "q_bece_math_2024_09"
+    ],
+    [
+      "q_bece_math_2024_31",
+      "q_bece_stat_001"
+    ],
+    [
+      "q_bece_sci_2023_012",
+      "q_bece_tech_005"
+    ],
+    [
+      "q_bece_sci_2023_20",
+      "q_bece_sci_2024_014"
+    ],
+    [
+      "q_bece_sci_2024_001",
+      "q_bece_sci_2024_04"
+    ],
+    [
+      "q_bece_sci_2024_007",
+      "q_bece_sci_2024_15"
+    ],
+    [
+      "q_bece_sci_2024_019",
+      "q_bece_sci_2024_17"
+    ],
+    [
+      "q_bece_sci_2024_34",
+      "q_bece_tech_002"
+    ],
+    [
+      "q_bece_soc_2023_008",
+      "q_bece_soc_2023_06"
+    ],
+    [
+      "q_bece_soc_2023_021",
+      "q_bece_soc_2024_17"
+    ],
+    [
+      "q_bece_soc_2023_034",
+      "q_bece_soc_2024_10"
+    ],
+    [
+      "q_bece_soc_2023_11",
+      "q_bece_soc_2024_007"
+    ],
+    [
+      "q_bece_soc_2023_12",
+      "q_bece_soc_2024_009"
+    ],
+    [
+      "q_bece_soc_2024_002",
+      "q_bece_soc_2024_01"
+    ],
+    [
+      "q_bece_soc_2024_023",
+      "q_bece_soc_2024_20"
+    ],
+    [
+      "q_bio_2023_001",
+      "q_wassce_bio_2023_03"
+    ],
+    [
+      "q_bio_2023_005",
+      "q_wassce_bio_2023_04"
+    ],
+    [
+      "q_bio_2023_008",
+      "q_wassce_bio_2023_07"
+    ],
+    [
+      "q_bio_2023_010",
+      "q_bio_2024_010"
+    ],
+    [
+      "q_bio_2023_016",
+      "q_wassce_bio_2023_18"
+    ],
+    [
+      "q_bio_2023_020",
+      "q_bio_2024_020"
+    ],
+    [
+      "q_bio_2023_025",
+      "q_wassce_bio_2023_26"
+    ],
+    [
+      "q_bio_2023_026",
+      "q_bio_2024_022"
+    ],
+    [
+      "q_bio_2023_028",
+      "q_bio_2024_030"
+    ],
+    [
+      "q_bio_2023_032",
+      "q_bio_2024_034",
+      "q_wassce_bio_2023_36"
+    ],
+    [
+      "q_bio_2023_034",
+      "q_wassce_bio_2023_32"
+    ],
+    [
+      "q_bio_2023_047",
+      "q_wassce_bio_2023_42"
+    ],
+    [
+      "q_bio_2024_015",
+      "q_wassce_bio_2023_14"
+    ],
+    [
+      "q_bio_2024_016",
+      "q_wassce_bio_2023_16"
+    ],
+    [
+      "q_bio_2024_029",
+      "q_wassce_bio_2023_25"
+    ],
+    [
+      "q_bio_2024_032",
+      "q_wassce_bio_2023_39"
+    ],
+    [
+      "q_bio_2024_046",
+      "q_wassce_bio_2023_44"
+    ],
+    [
+      "q_chem_2023_002",
+      "q_wassce_chem_2023_02"
+    ],
+    [
+      "q_chem_2023_006",
+      "q_wassce_chem_2023_06"
+    ],
+    [
+      "q_chem_2023_010",
+      "q_wassce_chem_2023_09"
+    ],
+    [
+      "q_chem_2023_014",
+      "q_chem_2024_012",
+      "q_wassce_chem_2023_16"
+    ],
+    [
+      "q_chem_2023_016",
+      "q_chem_2024_008",
+      "q_wassce_chem_2023_18"
+    ],
+    [
+      "q_chem_2023_021",
+      "q_wassce_chem_2023_21"
+    ],
+    [
+      "q_chem_2023_024",
+      "q_wassce_chem_2023_24"
+    ],
+    [
+      "q_chem_2023_027",
+      "q_chem_2024_023",
+      "q_wassce_chem_2023_27"
+    ],
+    [
+      "q_chem_2023_031",
+      "q_wassce_chem_2023_45"
+    ],
+    [
+      "q_chem_2023_032",
+      "q_chem_2024_030"
+    ],
+    [
+      "q_chem_2023_033",
+      "q_wassce_chem_2023_46"
+    ],
+    [
+      "q_chem_2023_035",
+      "q_chem_2024_032"
+    ],
+    [
+      "q_chem_2023_041",
+      "q_chem_2024_038",
+      "q_wassce_chem_2023_31"
+    ],
+    [
+      "q_chem_2023_044",
+      "q_chem_2024_040",
+      "q_wassce_chem_2023_36"
+    ],
+    [
+      "q_chem_2024_004",
+      "q_wassce_chem_2023_05"
+    ],
+    [
+      "q_chem_2024_035",
+      "q_chem_elec_003"
+    ],
+    [
+      "q_chem_2024_036",
+      "q_wassce_chem_2023_32"
+    ],
+    [
+      "q_crs_004",
+      "q_crs_2024_036",
+      "q_crs_nt_001"
+    ],
+    [
+      "q_crs_005",
+      "q_crs_parab_002"
+    ],
+    [
+      "q_crs_2023_050",
+      "q_crs_church_002"
+    ],
+    [
+      "q_crs_2024_028",
+      "q_crs_kings_003"
+    ],
+    [
+      "q_eco_001",
+      "q_eco_2023_002"
+    ],
+    [
+      "q_eco_005",
+      "q_eco_2024_036"
+    ],
+    [
+      "q_eco_2023_003",
+      "q_econ_basic_002"
+    ],
+    [
+      "q_eco_2023_007",
+      "q_eco_2024_007"
+    ],
+    [
+      "q_eco_2023_009",
+      "q_eco_2024_004"
+    ],
+    [
+      "q_eco_2023_011",
+      "q_eco_2024_011"
+    ],
+    [
+      "q_eco_2023_021",
+      "q_eco_2024_029"
+    ],
+    [
+      "q_eco_2023_022",
+      "q_eco_2024_030"
+    ],
+    [
+      "q_eco_2023_024",
+      "q_eco_2024_031"
+    ],
+    [
+      "q_eco_2023_031",
+      "q_eco_2024_038",
+      "q_econ_money_003"
+    ],
+    [
+      "q_eco_2023_033",
+      "q_eco_2024_039"
+    ],
+    [
+      "q_eco_2023_044",
+      "q_eco_2024_044",
+      "q_eco_trade_001"
+    ],
+    [
+      "q_eco_2023_046",
+      "q_eco_2024_047"
+    ],
+    [
+      "q_eco_2024_015",
+      "q_econ_ds_005"
+    ],
+    [
+      "q_eco_2024_023",
+      "q_eco_cost_003"
+    ],
+    [
+      "q_eco_2024_040",
+      "q_eco_nat_001"
+    ],
+    [
+      "q_em_2023_023",
+      "q_wassce_emath_2024_40"
+    ],
+    [
+      "q_eng_2023_023",
+      "q_eng_2024_022"
+    ],
+    [
+      "q_food_diet_004",
+      "q_foods_diet_004"
+    ],
+    [
+      "q_geo_002",
+      "q_geo_2024_011"
+    ],
+    [
+      "q_geo_003",
+      "q_geo_2024_031"
+    ],
+    [
+      "q_geo_2023_040",
+      "q_geo_res_005"
+    ],
+    [
+      "q_geo_2023_044",
+      "q_geo_afr_003"
+    ],
+    [
+      "q_gov_2023_024",
+      "q_gov_gha_005"
+    ],
+    [
+      "q_gov_2024_021",
+      "q_gov_elect_001"
+    ],
+    [
+      "q_gov_2024_022",
+      "q_gov_elect_004"
+    ],
+    [
+      "q_gov_2024_031",
+      "q_gov_const_005"
+    ],
+    [
+      "q_gov_const_002",
+      "q_gov_rights_005"
+    ],
+    [
+      "q_his_au_001",
+      "q_hist_au_001"
+    ],
+    [
+      "q_his_nig_001",
+      "q_hist_nig_001"
+    ],
+    [
+      "q_his_ww_002",
+      "q_hist_ww_003"
+    ],
+    [
+      "q_ict_word_004",
+      "q_ict_wp_004"
+    ],
+    [
+      "q_phy_2023_003",
+      "q_phy_2024_002"
+    ],
+    [
+      "q_phy_2023_004",
+      "q_wassce_phy_2023_04"
+    ],
+    [
+      "q_phy_2023_012",
+      "q_phy_2024_012"
+    ],
+    [
+      "q_phy_2023_016",
+      "q_phy_2024_026"
+    ],
+    [
+      "q_phy_2023_017",
+      "q_phy_2024_027"
+    ],
+    [
+      "q_phy_2023_025",
+      "q_phy_2024_032"
+    ],
+    [
+      "q_phy_2023_026",
+      "q_phy_2024_036"
+    ],
+    [
+      "q_phy_2023_033",
+      "q_phy_2024_041"
+    ],
+    [
+      "q_phy_2023_042",
+      "q_wassce_phy_2023_41"
+    ],
+    [
+      "q_phy_2023_048",
+      "q_phy_2024_047"
+    ]
+  ],
+  "preservedDistractor": "q_em_2023_036"
+}

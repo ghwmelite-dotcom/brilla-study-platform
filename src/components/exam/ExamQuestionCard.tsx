@@ -3,6 +3,8 @@ import { CheckCircle, HelpCircle, Loader2 } from 'lucide-react';
 import { cn } from '@/utils';
 import { useThemeStore } from '@/stores/themeStore';
 
+import type { QuestionType } from '@/types';
+
 export interface QuestionOption {
   id: string;
   text: string;
@@ -12,7 +14,8 @@ export interface QuestionOption {
 export interface ExamQuestionCardProps {
   questionNumber: number;
   questionText: string;
-  questionType: 'multiple_choice' | 'true_false' | 'short_answer' | 'direct_answer' | 'essay';
+  questionType: QuestionType;
+  onDraftChange?: (answer: string) => void;
   options?: QuestionOption[];
   selectedAnswer?: string;
   onAnswerSelect: (answer: string) => void;
@@ -35,6 +38,7 @@ export function ExamQuestionCard({
   options = [],
   selectedAnswer,
   onAnswerSelect,
+  onDraftChange,
   imageUrl,
   marks = 1,
   showFeedback = false,
@@ -135,13 +139,13 @@ export function ExamQuestionCard({
 
       {/* Question Text */}
       <div className="mb-8">
-        <p className={cn("text-lg lg:text-xl leading-relaxed", isDark ? "text-white" : "text-slate-900")}>
+        <p className={cn("whitespace-pre-wrap break-words text-lg lg:text-xl leading-relaxed", isDark ? "text-white" : "text-slate-900")}>
           {questionText}
         </p>
       </div>
 
       {/* Answer Options */}
-      {questionType === 'multiple_choice' && options.length > 0 && (
+      {(questionType === 'multiple_choice' || questionType === 'objective') && options.length > 0 && (
         <div className="space-y-3">
           {options.map((option, index) => {
             const isSelected = selectedAnswer === option.id;
@@ -240,58 +244,32 @@ export function ExamQuestionCard({
         </div>
       )}
 
-      {/* Short Answer / Direct Answer */}
-      {(questionType === 'short_answer' || questionType === 'direct_answer') && (
-        <div className="relative">
-          <input
-            type="text"
-            value={selectedAnswer || ''}
-            onChange={(e) => onAnswerSelect(e.target.value)}
+      {!['multiple_choice', 'objective', 'true_false'].includes(questionType) && (
+        <div className="space-y-3">
+          <textarea
+            aria-label="Your answer"
+            value={selectedAnswer ?? ''}
+            onChange={(event) => onDraftChange?.(event.target.value)}
             disabled={showFeedback || isSubmitting}
-            placeholder="Type your answer here..."
+            placeholder="Write your answer here..."
+            rows={['essay', 'structured', 'diagram', 'practical', 'comprehension'].includes(questionType) ? 8 : 2}
+            maxLength={10000}
             className={cn(
-              'w-full px-5 py-4 rounded-2xl border-2 text-lg',
-              isDark
-                ? 'bg-white/[0.02] text-white placeholder:text-white/30'
-                : 'bg-white text-slate-900 placeholder:text-slate-400',
-              'focus:outline-none transition-all',
-              !showFeedback && (isDark
-                ? 'border-white/10 focus:border-blue-500/50 focus:bg-white/[0.05]'
-                : 'border-slate-200 focus:border-blue-500 focus:bg-slate-50'),
-              showFeedback && isCorrect && 'border-emerald-500/50 bg-emerald-500/10',
-              showFeedback && !isCorrect && 'border-red-500/50 bg-red-500/10'
+              'w-full px-5 py-4 rounded-2xl border-2 text-base focus:ring-2 focus:ring-blue-500',
+              isDark ? 'bg-white/5 border-white/20 text-white' : 'bg-white border-slate-200 text-slate-900'
             )}
           />
-          {showFeedback && (
-            <span className={cn(
-              'absolute right-4 top-1/2 -translate-y-1/2',
-              isCorrect ? 'text-emerald-400' : 'text-red-400'
-            )}>
-              {isCorrect ? <CheckCircle className="w-6 h-6" /> : '✕'}
-            </span>
+          {!showFeedback && (
+            <>
+              <p className="text-sm">Include any required units. Some equivalent numbers are accepted, but a paraphrase may not match the model answer.</p>
+              <button type="button" disabled={isSubmitting || !selectedAnswer?.trim()}
+                onClick={() => selectedAnswer && onAnswerSelect(selectedAnswer)}
+                className="rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white disabled:opacity-50">
+                Check answer
+              </button>
+            </>
           )}
         </div>
-      )}
-
-      {/* Essay */}
-      {questionType === 'essay' && (
-        <textarea
-          value={selectedAnswer || ''}
-          onChange={(e) => onAnswerSelect(e.target.value)}
-          disabled={showFeedback || isSubmitting}
-          placeholder="Write your essay answer here..."
-          rows={8}
-          className={cn(
-            'w-full px-5 py-4 rounded-2xl border-2 text-base',
-            isDark
-              ? 'bg-white/[0.02] text-white placeholder:text-white/30'
-              : 'bg-white text-slate-900 placeholder:text-slate-400',
-            'focus:outline-none transition-all resize-none',
-            !showFeedback && (isDark
-              ? 'border-white/10 focus:border-blue-500/50 focus:bg-white/[0.05]'
-              : 'border-slate-200 focus:border-blue-500 focus:bg-slate-50')
-          )}
-        />
       )}
 
       {/* Feedback / Explanation */}
@@ -311,13 +289,13 @@ export function ExamQuestionCard({
               <p className={cn("font-medium mb-1", isDark ? "text-white" : "text-slate-900")}>
                 {isCorrect ? 'Correct!' : 'Explanation'}
               </p>
-              <p className={cn("text-sm leading-relaxed", isDark ? "text-white/70" : "text-slate-600")}>
+              <p className={cn("whitespace-pre-wrap break-words text-sm leading-relaxed", isDark ? "text-white/70" : "text-slate-600")}>
                 {explanation}
               </p>
               {!isCorrect && correctAnswer && (
                 <p className="mt-2 text-sm">
                   <span className={isDark ? "text-white/50" : "text-slate-500"}>Correct answer: </span>
-                  <span className="text-emerald-500 font-medium">{correctAnswer}</span>
+                  <span className="whitespace-pre-wrap break-words text-emerald-500 font-medium">{correctAnswer}</span>
                 </p>
               )}
             </div>

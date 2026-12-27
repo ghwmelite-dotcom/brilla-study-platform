@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { EssayQuestion, EssayAttempt, AIEssayFeedback } from '@/types';
-import { getAuthHeaders, fetchWithAuth } from '@/lib/api';
+import { getAuthHeaders, fetchWithAuth, getApiUrl } from '@/lib/api';
+import { useAuthStore } from './authStore';
 import { richTextToPlainText } from '@/utils/richText';
 
 interface EssayState {
@@ -26,7 +27,7 @@ interface EssayState {
   setCurrentQuestion: (question: EssayQuestion | null) => void;
   updateDraft: (text: string) => void;
   clearDraft: () => void;
-  submitEssay: (questionId: string, answerText: string) => Promise<EssayAttempt | null>;
+  submitEssay: (questionId: string, answerText: string, gradingType: 'self' | 'ai') => Promise<EssayAttempt | null>;
   requestAIGrading: (attemptId: string) => Promise<AIEssayFeedback | null>;
   fetchHistory: () => Promise<void>;
   clearCurrentSession: () => void;
@@ -42,7 +43,7 @@ function countWords(text: string): number {
 }
 
 // API base URL
-const API_BASE = '/api';
+const API_BASE = getApiUrl();
 
 export const useEssayStore = create<EssayState>((set, get) => ({
   // Initial state
@@ -86,7 +87,7 @@ export const useEssayStore = create<EssayState>((set, get) => ({
   },
 
   // Submit essay for grading
-  submitEssay: async (questionId, answerText) => {
+  submitEssay: async (questionId, answerText, gradingType) => {
     set({ isSubmitting: true, error: null });
 
     try {
@@ -95,6 +96,7 @@ export const useEssayStore = create<EssayState>((set, get) => ({
         headers: getAuthHeaders(),
         body: JSON.stringify({
           questionId,
+          gradingType,
           answerText: richTextToPlainText(answerText),
         }),
       });
@@ -104,7 +106,14 @@ export const useEssayStore = create<EssayState>((set, get) => ({
         throw new Error(errorData.error || 'Failed to submit essay');
       }
 
-      const attempt: EssayAttempt = await response.json();
+      const { data } = await response.json();
+      if (!data?.attemptId || data.gradingType !== gradingType) throw new Error('Invalid essay receipt');
+      const attempt: EssayAttempt = {
+        id: data.attemptId, userId: useAuthStore.getState().user?.id ?? '',
+        questionId, answerText: richTextToPlainText(answerText), wordCount: data.wordCount,
+        gradingType, gradingStatus: gradingType === 'ai' ? 'pending' : 'reviewed',
+        createdAt: new Date().toISOString(),
+      };
       set({
         currentAttempt: attempt,
         isSubmitting: false,
@@ -133,7 +142,8 @@ export const useEssayStore = create<EssayState>((set, get) => ({
         throw new Error(errorData.error || 'Failed to grade essay');
       }
 
-      const result = await response.json();
+      const { data: result } = await response.json();
+      if (result?.attemptId !== attemptId || !result.feedback) throw new Error('Invalid grading receipt');
       const feedback: AIEssayFeedback = result.feedback;
 
       set({

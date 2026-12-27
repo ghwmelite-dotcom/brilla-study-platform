@@ -165,6 +165,8 @@ const MASTERY_QUERY = `
   WHERE tm.user_id = ? AND t.subject_id = ?
 `;
 
+import { practiceDraw } from './practice-draw';
+
 // Same FROM/JOIN guards the public /questions practice draw uses today.
 const POOL_QUERY = `
   SELECT q.*
@@ -206,7 +208,7 @@ export async function selectAdaptiveQuestions(
   // Cold start: identical to today's random draw.
   if (masteryRows.length === 0) {
     const { results } = await db
-      .prepare(`${POOL_QUERY}${difficultyClause} ORDER BY RANDOM() LIMIT ?`)
+      .prepare(practiceDraw(POOL_QUERY + difficultyClause))
       .bind(...baseBinds, count)
       .all<Record<string, unknown>>();
     return { questions: results, focusAreas: [], adaptive: false };
@@ -217,7 +219,7 @@ export async function selectAdaptiveQuestions(
 
   const poolLimit = Math.min(ADAPTIVE_POOL_MAX, count * ADAPTIVE_POOL_MULTIPLIER);
   const { results: pool } = await db
-    .prepare(`${POOL_QUERY}${difficultyClause} ORDER BY RANDOM() LIMIT ?`)
+    .prepare(practiceDraw(POOL_QUERY + difficultyClause))
     .bind(...baseBinds, poolLimit)
     .all<Record<string, unknown>>();
 
