@@ -1,4 +1,5 @@
 import Database from "better-sqlite3";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { sign } from "hono/jwt";
 import worker from "../index";
@@ -247,6 +248,7 @@ function createDb(): Database.Database {
     INSERT INTO paper_attempts (id, user_id, paper_id, status, time_allowed)
     VALUES ('attempt_1', 'student_1', 'paper_1', 'in_progress', 60);
   `);
+  sqlite.exec(readFileSync("database/migrations/637_practice_question_versions.sql", "utf8"));
   return sqlite;
 }
 
@@ -303,6 +305,9 @@ describe("question and paper lifecycle against real SQLite constraints", () => {
     };
     expect(body.data.isCorrect).toBe(true);
     expect(body.data.usage.used).toBe(1);
+    sqlite.exec("UPDATE questions SET correct_answer='A' WHERE id='q_free'");
+    expect(sqlite.prepare("SELECT correct_answer, origin FROM practice_question_versions WHERE question_id='q_free'").get())
+      .toEqual({ correct_answer: "4", origin: "at_submission" });
     expect(
       sqlite
         .prepare("SELECT user_answer, is_correct FROM question_attempts")
