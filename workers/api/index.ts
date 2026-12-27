@@ -5,6 +5,8 @@ import { cors } from 'hono/cors';
 import { sign } from 'hono/jwt';
 import { grade } from '../../shared/readiness';
 import { growthReport, recordVisit } from './growth';
+import { activationReport, recordStep } from './activation';
+import { recentErrors, revisionSummary } from './revision';
 import { requireAuth, requireAdmin, constantTimeEqual } from './auth-middleware';
 import { parseBoundedJsonBody, parseLimit, parseJsonBody } from './http';
 import type { JWTPayload } from 'hono/utils/jwt/types';
@@ -975,6 +977,11 @@ protectedApp.use('/growth/plan', async (c,next)=>{
   if(c.get('userRole')!=='student') return c.json({success:false,error:'Students only'},403);
   await next();
 });
+protectedApp.get('/growth/revision',async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.get('userRole')!=='student')return c.json({success:false,error:'Students only'},403);
+  return c.json({success:true,data:await revisionSummary(c.env.DB,c.get('userId'))});
+});
 protectedApp.get('/growth/plan',async c=>{
   const row=await c.env.DB.prepare('SELECT exam,subject,answers,completed,version FROM growth_plans WHERE student=?')
     .bind(c.get('userId')).first<{exam:string;subject:string;answers:string;completed:number;version:string}>();
@@ -1000,6 +1007,10 @@ protectedApp.post('/growth/plan',async c=>{
     .bind(student,version,body.exam,body.subject,JSON.stringify(body.answers),typeof body.version==='string'?body.version:null).run();
   if(!result.meta.changes)return c.json({success:false,error:'Refresh to load your current plan'},409);
   return c.json({success:true,data:{version,completed:0}});
+});
+publicApp.post('/growth/step', publicReadRateLimit, async c => {
+  const ok=await recordStep(c.env.DB,await c.req.json().catch(()=>null),c.req.header('User-Agent')??'');
+  return c.json({success:ok},ok?200:400);
 });
 publicApp.post('/growth/visit', publicReadRateLimit, async c => {
   const ok = await recordVisit(c.env.DB, await c.req.json().catch(() => null));
@@ -2481,6 +2492,15 @@ publicApp.get('/questions', async (c) => {
   try {
     const access = await getQuestionReadContext(c, subjectIdentifier, topicIdentifier);
     if ('response' in access) return access.response;
+    if(c.req.query('review')==='1'){
+      c.header('Cache-Control','private, no-store');
+      if(c.get('userRole')!=='student')return c.json({success:false,error:'Students only'},403);
+      if(!access.subject || !topicIdentifier)return c.json({success:false,error:'Choose a topic'},400);
+      const draw=await c.env.DB.prepare(`${recentErrors}
+        AND q.subject_id=? AND q.topic_id=? ORDER BY missed_at,q.id LIMIT ?`)
+        .bind(access.userId,access.subject.id,topicIdentifier,Math.min(5,requestedLimit,access.limit)).all();
+      return c.json({success:true,data:draw.results.map(q=>sanitizeQuestionForStudent(q))});
+    }
 
     let query = `
       SELECT q.*
@@ -8150,6 +8170,10 @@ protectedApp.put('/parents/preferences', userAuth, async (c) => {
 // sets user/userId/userRole like the old adminAuth did).
 const adminApp = new Hono<AppEnv>();
 adminApp.use('*', requireAdmin);
+adminApp.get('/growth/activation', async c=>{
+  c.header('Cache-Control','private, no-store');
+  return c.json({success:true,data:await activationReport(c.env.DB)});
+});
 adminApp.get('/growth', async c => {
   c.header('Cache-Control','private, no-store');
   return c.json({ success:true, data:await growthReport(c.env.DB) });

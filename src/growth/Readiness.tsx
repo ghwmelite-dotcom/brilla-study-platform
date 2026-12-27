@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { worked } from './worked';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { exams, subjectsFor, questions, grade } from '../../shared/readiness';
+import { exams, subjectsFor, sample, grade } from '../../shared/readiness';
 import { useAuthStore } from '@/stores/authStore';
 import { track } from './Visit';
 
@@ -8,25 +9,33 @@ export const draftKey='brilla:readiness:v1';
 const action='inline-block rounded-xl bg-primary px-6 py-3 font-semibold text-white hover:bg-primary-dark';
 
 export default function Readiness(){
-  const [exam,setExam]=useState<string>('WASSCE');
-  const [subject,setSubject]=useState<string>('Mathematics');
+  const params=new URLSearchParams(location.search);
+  const initial=exams.find(e=>e===params.get('exam'));
+  const selected=initial && subjectsFor(initial).find(s=>s===params.get('subject'));
+  const quick=!!selected && params.get('quick')==='1';
+  const size=quick?5:10;
+  const [exam,setExam]=useState<string>(initial||'WASSCE');
+  const [subject,setSubject]=useState<string>(selected||'Mathematics');
   const [answers,setAnswers]=useState<number[]>([]);
   const [choice,select]=useState<number>();
-  const [started,start]=useState(false);
+  const [started,start]=useState(quick);
+  useEffect(()=>{if(started)void track('start')},[started]);
   const [stored,save]=useState(false);
   const user=useAuthStore(s=>s.user);
   const subjects=subjectsFor(exam);
-  const items=questions(exam,subject);
+  const items=sample(exam,subject,size);
   const item=items[answers.length];
-  const result=grade({exam,subject,answers});
+  const result=answers.length===size?grade({exam,subject,answers}):null;
   const ref=new URLSearchParams(location.search).get('ref');
   function next(){
     if(choice===undefined)return;
     const list=[...answers,choice];
     setAnswers(list);
     select(undefined);
-    if(list.length===10){
+    if(list.length===1)void track('first_answer',false,subject);
+    if(list.length===size){
       void track('finish');
+      void track('quiz_result',false,subject);
       try{
         localStorage.setItem(draftKey,JSON.stringify({exam,subject,answers:list,expires:Date.now()+86400000,owner:user?.id}));
         save(true);
@@ -46,24 +55,24 @@ export default function Readiness(){
           }}>{exams.map(x=><option key={x}>{x}</option>)}</select></label>
           <label className="block">Subject<select className="mt-2 block w-full rounded-xl border p-3" value={subject} onChange={e=>setSubject(e.target.value)}>{subjects.map(x=><option key={x}>{x}</option>)}</select></label>
           <p aria-live="polite" className="border-l-4 border-primary pl-4 text-sm leading-6"><strong>Two questions each:</strong> {[...new Set(items.map(q=>q.topic))].join(', ')}.</p>
-          <button className={action} onClick={()=>{start(true);void track('start')}}>Start free check</button>
+          <button className={action} onClick={()=>{start(true)}}>Start free check</button>
         </> : result ? <>
-          <h1 aria-live="polite" className="text-3xl font-bold">{exam} · {subject} — {result.total}/10</h1>
-          <p>{result.total===10?'Full marks. Keep these skills sharp.':'Revise first: '+result.topics.filter(t=>t.score===result.topics[0].score).map(t=>t.name).join(', ')}</p>
-          {result.total>0 && <p>Strongest: {result.topics.filter(t=>t.score===result.topics[4].score).map(t=>t.name).join(', ')}</p>}
-          {result.topics.map(t=><div key={t.name} className="flex justify-between border-b pb-2"><span>{t.name}</span><strong>{t.score}/2</strong></div>)}
-          <details><summary className="cursor-pointer py-3">Review answers</summary>{questions(exam,subject).map((q,i)=><p key={q.prompt} className="py-3">{q.prompt}<br/>Your choice: {q.options[answers[i]]} · Answer: {q.options[q.key]}</p>)}</details>
+          <h1 aria-live="polite" className="text-3xl font-bold">{exam} · {subject} — {result.total}/{size}</h1>
+          <p>{result.total===size?'Full marks. Keep these skills sharp.':'Revise first: '+result.topics.filter(t=>t.score===result.topics[0].score).map(t=>t.name).join(', ')}</p>
+          {result.topics[4].score>result.topics[0].score && <p>Strongest: {result.topics.filter(t=>t.score===result.topics[4].score).map(t=>t.name).join(', ')}</p>}
+          {result.topics.map(t=><div key={t.name} className="flex justify-between border-b pb-2"><span>{t.name}</span><strong>{t.score}/{size/5}</strong></div>)}
+          <details open={quick}><summary className="cursor-pointer py-3">Review answers</summary>{sample(exam,subject,size).map((q,i)=><p key={q.prompt} className="py-3">{q.prompt}<br/>Your choice: {q.options[answers[i]]} · Answer: {q.options[q.key]}{quick && <span className="block text-sm text-slate-700">{worked(exam,subject,i)}</span>}</p>)}</details>
           {stored ? <><p>Open your student dashboard on this browser within 24 hours to save your result and start Counselor Brie’s 14-day plan.</p>
           <Link className={action} to={user?'/dashboard':'/register'+(ref?'?ref='+encodeURIComponent(ref):'')}>{user?'Go to my dashboard':'Register to save my plan'}</Link>
           {!user && <Link className="block text-primary underline" to="/login">Already registered? Sign in</Link>}</>:<p>Browser storage unavailable. Keep this page open to review your results.</p>}
         </> : <>
-          <p className="font-semibold text-primary">{exam} / {subject} · {answers.length+1} of 10</p>
-          <progress className="w-full accent-primary" value={answers.length} max={10} aria-label="Answered"/>
+          <p className="font-semibold text-primary">{exam} / {subject} · {answers.length+1} of {size}</p>
+          <progress className="w-full accent-primary" value={answers.length} max={size} aria-label="Answered"/>
           <fieldset key={item.prompt}><legend aria-live="polite" className="mb-4 text-xl font-semibold">{item.prompt}</legend>
             {item.options.map((o,i)=><label key={o} className={'mb-3 flex cursor-pointer items-center gap-3 rounded-xl border p-4 '+(choice===i?'border-primary bg-primary-50':'')}>
               <input type="radio" name="answer" checked={choice===i} onChange={()=>select(i)}/>{o}</label>)}
           </fieldset>
-          <button className={action+' disabled:opacity-50'} disabled={choice===undefined} onClick={()=>{next();document.querySelector('main')?.scrollIntoView?.()}}>{answers.length===9?'Show results':'Next question'}</button>
+          <button className={action+' disabled:opacity-50'} disabled={choice===undefined} onClick={()=>{next();document.querySelector('main')?.scrollIntoView?.()}}>{answers.length===size-1?'Show results':'Next question'}</button>
         </>}
       </section>
     </div>

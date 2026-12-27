@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useRef } from 'react';
+import {UpgradeChoice, type Reason} from '@/growth/UpgradeChoice';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Clock,
@@ -84,6 +85,7 @@ export default function TakePaper() {
   const [isSaving, setIsSaving] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [blocked,setBlocked]=useState<Reason>();
 
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [showTimeWarning, setShowTimeWarning] = useState(false);
@@ -111,13 +113,18 @@ export default function TakePaper() {
     const fetchPaper = async () => {
       try {
         setIsLoading(true);
+        setBlocked(undefined);
+        setError(null);
         const res = await api.get<PaperDetails>(`/papers/${paperId}`);
         const paper = res.success ? res.data : null;
         if (paper && paper.id) {
           setPaper(paper);
           setTimeRemaining(paper.time_allowed * 60);
         } else {
-          setError('Paper not found');
+          if (res.code==='PAPER_PREMIUM_REQUIRED') setBlocked('paper');
+          else if (res.code==='SUBJECT_PREMIUM_REQUIRED') setBlocked('elective');
+          else if (res.code==='LIMIT_REACHED') setBlocked('limit');
+          else setError(res.error || 'Paper not found');
         }
       } catch {
         setError('Failed to load paper');
@@ -422,6 +429,7 @@ export default function TakePaper() {
     );
   }
 
+  if (blocked) return <div className="mx-auto max-w-lg p-4"><UpgradeChoice reason={blocked}/></div>;
   // Error state
   if (error) {
     return (

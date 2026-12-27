@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DailyPractice } from '@/components/learning/DailyPractice';
+import { UpgradeChoice } from '@/growth/UpgradeChoice';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
@@ -450,12 +451,7 @@ export function MyPlan() {
             </button>
           </div>
 
-          {upgradeRequired && (
-            <div role="status" className="mt-4 flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 sm:flex-row sm:items-center sm:justify-between">
-              <p><strong>Premium feature:</strong> Your plan stays free; upgrading lets Brie regenerate a fresh coaching note on demand.</p>
-              <Link to="/pricing" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-amber-900 px-4 py-2 font-semibold text-white hover:bg-amber-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-800 focus-visible:ring-offset-2">View plans</Link>
-            </div>
-          )}
+          {upgradeRequired && <UpgradeChoice reason="plan"/>}
         </>
       ) : (
         <section className="mt-8 rounded-2xl border border-neutral-200 bg-white p-8 text-center">

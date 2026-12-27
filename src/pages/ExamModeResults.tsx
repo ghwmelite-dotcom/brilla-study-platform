@@ -12,6 +12,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { cn } from '@/utils';
+import { UpgradeChoice } from '@/growth/UpgradeChoice';
 
 interface PracticeResult {
   questionId: string;
@@ -22,6 +23,8 @@ interface PracticeResult {
 
 interface ResultsState {
   retryQuery?: string;
+  exhausted?: boolean;
+  review?: boolean;
   mode: string;
   totalQuestions: number;
   correctCount: number;
@@ -224,6 +227,7 @@ export default function ExamModeResults() {
             </div>
           </div>
 
+          {state.exhausted && <UpgradeChoice reason="limit"/>}
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-3 animate-in slide-in-from-bottom duration-500 delay-600">
             <button
@@ -233,7 +237,7 @@ export default function ExamModeResults() {
               <Home className="w-5 h-5" />
               {returnPlan ? 'View updated plan' : 'Back to Practice'}
             </button>
-            <button
+            {state.exhausted || state.review ? <button className="min-h-12 text-white underline" onClick={()=>navigate('/dashboard#mistakes')}>Review Mistake Bank</button> : <button
               onClick={() => {
                 navigate(`/exam/practice?${retry.toString() || new URLSearchParams({ mode })}`, { replace: true });
               }}
@@ -241,7 +245,7 @@ export default function ExamModeResults() {
             >
               <RotateCcw className="w-5 h-5" />
               Try Again
-            </button>
+            </button>}
           </div>
 
           {/* Share */}

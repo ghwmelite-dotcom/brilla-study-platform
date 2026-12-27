@@ -22,6 +22,7 @@ interface EssayState {
 
   // Error handling
   error: string | null;
+  gradingLocked: boolean;
 
   // Actions
   setCurrentQuestion: (question: EssayQuestion | null) => void;
@@ -57,6 +58,7 @@ export const useEssayStore = create<EssayState>((set, get) => ({
   history: [],
   isLoadingHistory: false,
   error: null,
+  gradingLocked: false,
 
   // Set current question
   setCurrentQuestion: (question) => {
@@ -88,7 +90,7 @@ export const useEssayStore = create<EssayState>((set, get) => ({
 
   // Submit essay for grading
   submitEssay: async (questionId, answerText, gradingType) => {
-    set({ isSubmitting: true, error: null });
+    set({ isSubmitting: true, error: null, gradingLocked: false });
 
     try {
       const response = await fetchWithAuth(`${API_BASE}/essays/submit`, {
@@ -103,6 +105,10 @@ export const useEssayStore = create<EssayState>((set, get) => ({
 
       if (!response.ok) {
         const errorData = await response.json();
+        if (gradingType === 'ai' && response.status === 403 && errorData.upgradeRequired === true) {
+          set({ gradingLocked:true, isSubmitting:false });
+          return null;
+        }
         throw new Error(errorData.error || 'Failed to submit essay');
       }
 

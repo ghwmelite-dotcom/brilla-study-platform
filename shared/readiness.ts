@@ -66,12 +66,15 @@ export function questions(exam:string,subject:string){
     return {topic,prompt,options,key};
   });
 }
+export function sample(exam:string,subject:string,size:number){
+  return questions(exam,subject).filter((_,i)=>size!==5||i%2===0);
+}
 export function grade(input:Attempt){
   if(!input || !exams.some(e=>e===input.exam)||!subjectsFor(input.exam).includes(input.subject)
-    || !Array.isArray(input.answers)||input.answers.length!==10
+    || !Array.isArray(input.answers)||![5,10].includes(input.answers.length)
     || Array.from(input.answers).some(a=>!Number.isInteger(a)||a<0||a>3)) return null;
   const scores=new Map<string,number>();
-  questions(input.exam,input.subject).forEach(({topic,key},i)=>scores.set(topic,(scores.get(topic)??0)+Number(input.answers[i]===key)));
+  sample(input.exam,input.subject,input.answers.length).forEach(({topic,key},i)=>scores.set(topic,(scores.get(topic)??0)+Number(input.answers[i]===key)));
   const topics=Array.from(scores,([name,score])=>({name,score})).sort((a,b)=>a.score-b.score);
   return {topics,total:topics.reduce((n,t)=>n+t.score,0)};
 }

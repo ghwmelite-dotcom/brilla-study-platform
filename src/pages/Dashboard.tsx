@@ -23,6 +23,7 @@ import { DailyMultiplierBanner, MysteryChestModal, LuckyWheelModal, SurpriseChal
 import { StreakWarningBanner, ComebackModal, NudgeContainer } from '@/components/engagement';
 import { DashboardHero, ExamFlyers, DailyTip, FeaturedStats } from '@/components/dashboard';
 import { Revision } from '@/growth/Revision';
+import { MistakeBank } from '@/growth/MistakeBank';
 import { ScoutNetworkCard } from '@/components/affiliate';
 import { OALevelBanner, OALevelProgressWidget } from '@/components/exam-setup';
 import { useAuthStore } from '@/stores/authStore';
@@ -237,6 +238,7 @@ export function DashboardPage() {
 
       {/* Student Scout network - own aggregate referral performance only */}
       {user.role === 'student' && <Revision key={user.id} id={user.id} />}
+      {user.role === 'student' && <MistakeBank key={'review-'+user.id} />}
       {user.role === 'student' && <ScoutNetworkCard />}
 
       {/* Exam-Specific Promotional Flyers */}
