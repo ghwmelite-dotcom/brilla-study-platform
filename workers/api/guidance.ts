@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { learningEvidence, RECENT_EVIDENCE_DAYS } from './learning-evidence';
 import type { Context } from 'hono';
 import { requireAuth } from './auth-middleware';
 import { isPremiumUser } from './usage-limits';
@@ -29,11 +30,11 @@ interface Variables {
 type GuidanceContext = Context<{ Bindings: Env; Variables: Variables }>;
 type Confidence = 'low' | 'medium' | 'high';
 
-export const ALGORITHM_VERSION = 'brie-readiness-v1';
+export const ALGORITHM_VERSION = 'brie-readiness-v2';
 export const NARRATIVE_PROMPT_VERSION = 'brie-narrative-v1';
 export const ASSESSMENT_TARGET = 9;
 export const SKIP_THRESHOLD = 20;
-export const RECENT_EVIDENCE_DAYS = 180;
+export { RECENT_EVIDENCE_DAYS };
 export const RETAKE_COOLDOWN_SECONDS = 24 * 60 * 60;
 export const GUIDANCE_ANSWER_INSERT_SQL = `
   INSERT INTO guidance_session_answers (
@@ -343,47 +344,30 @@ export async function getSubjectAttemptCount(db: D1Database, userId: string, sub
 }
 
 export async function getMasteryReadiness(db: D1Database, userId: string, subjectId: string): Promise<number> {
-  const row = await db.prepare(`
-    SELECT COALESCE(ROUND(
-      100.0 * SUM(up.questions_correct) / NULLIF(SUM(up.questions_attempted), 0)
-    ), 0) AS readiness
-    FROM user_progress up
-    JOIN topics t ON t.id = up.topic_id
-    JOIN subjects s ON s.id = t.subject_id AND s.is_active = 1
-    WHERE up.user_id = ? AND t.subject_id = ?
-      AND EXISTS (
-        SELECT 1 FROM questions q
-        WHERE q.topic_id = t.id AND q.subject_id = t.subject_id
-      )
-  `).bind(userId, subjectId).first<{ readiness: number }>();
-  return Math.max(0, Math.min(100, Number(row?.readiness ?? 0)));
+  const row = await db.prepare(learningEvidence + `
+    SELECT ROUND(100.0 * SUM(e.correct) / NULLIF(SUM(e.attempts),0)) AS readiness
+    FROM evidence e JOIN topics t ON t.id=e.topic_id
+    WHERE EXISTS(SELECT 1 FROM questions q WHERE q.topic_id=t.id AND q.subject_id=t.subject_id)
+  `).bind(userId, subjectId).first<{readiness:number}>();
+  return Number(row?.readiness ?? 0);
 }
 
 async function getEvidenceSnapshot(db: D1Database, userId: string, subjectId: string): Promise<EvidenceSnapshot> {
   const [attempts, coverage] = await Promise.all([
-    db.prepare(`
+    db.prepare(learningEvidence + `
       SELECT COUNT(*) AS count, MAX(qa.created_at) AS freshness
-      FROM question_attempts qa
-      JOIN questions q ON q.id = qa.question_id
-      JOIN topics t ON t.id = q.topic_id AND t.subject_id = q.subject_id
-      JOIN subjects s ON s.id = q.subject_id AND s.is_active = 1
-      WHERE qa.user_id = ? AND q.subject_id = ?
-        AND qa.created_at >= datetime('now', '-${RECENT_EVIDENCE_DAYS} days')
+      FROM ranked qa JOIN topics t ON t.id=qa.topic_id
+      WHERE qa.position<=10 AND EXISTS (
+        SELECT 1 FROM questions q WHERE q.topic_id=t.id AND q.subject_id=t.subject_id
+      )
     `).bind(userId, subjectId).first<{ count: number; freshness: string | null }>(),
-    db.prepare(`
-      SELECT
-        COUNT(DISTINCT t.id) AS total,
-        COUNT(DISTINCT CASE WHEN COALESCE(up.questions_attempted, 0) > 0
-          THEN t.id END) AS covered
-      FROM topics t
-      JOIN subjects s ON s.id = t.subject_id AND s.is_active = 1
-      LEFT JOIN user_progress up ON up.topic_id = t.id AND up.user_id = ?
-      WHERE t.subject_id = ?
-        AND EXISTS (
-          SELECT 1 FROM questions q
-          WHERE q.topic_id = t.id AND q.subject_id = t.subject_id
-        )
-    `).bind(userId, subjectId).first<{ total: number; covered: number }>(),
+    db.prepare(learningEvidence + `
+      SELECT COUNT(DISTINCT t.id) AS total, COUNT(DISTINCT e.topic_id) AS covered
+      FROM topics t LEFT JOIN evidence e ON e.topic_id=t.id
+      WHERE t.subject_id=? AND EXISTS (
+        SELECT 1 FROM questions q WHERE q.topic_id=t.id AND q.subject_id=t.subject_id
+      )
+    `).bind(userId, subjectId, subjectId).first<{ total: number; covered: number }>(),
   ]);
   const evidenceCount = Number(attempts?.count ?? 0);
   const total = Number(coverage?.total ?? 0);
@@ -472,7 +456,7 @@ async function questionById(db: D1Database, questionId: string): Promise<Questio
   `).bind(questionId).first<QuestionRow>();
 }
 
-async function pickQuestion(
+export async function pickQuestion(
   db: D1Database,
   examType: string,
   subjectId: string,
@@ -480,47 +464,24 @@ async function pickQuestion(
 ): Promise<QuestionRow | null> {
   const examId = EXAM_CATALOG[examType].dbId;
   const used = JSON.stringify(envelope.asked.map((answer) => answer.questionId));
-  const topicId = envelope.topicQueue[0] ?? null;
-  const base = `
+  // Balance breadth before difficulty. Older sessions may still carry a topicQueue.
+  return db.prepare(`
+    WITH seen AS (
+      SELECT topic_id, lower(trim(question_text)) AS stem FROM questions
+      WHERE id IN (SELECT value FROM json_each(?))
+    )
     SELECT q.*, t.name AS topic_name
     FROM questions q
     JOIN topics t ON t.id = q.topic_id AND t.subject_id = q.subject_id
     JOIN subjects s ON s.id = q.subject_id AND s.is_active = 1
     WHERE q.subject_id = ? AND (q.exam_type_id = ? OR q.exam_type_id IS NULL)
-      AND q.id NOT IN (SELECT value FROM json_each(?))
+      AND lower(trim(q.question_text)) NOT IN (SELECT stem FROM seen)
       AND ${objectivePredicate()}
-  `;
-  if (topicId) {
-    const inTopic = await db.prepare(`${base} AND q.topic_id = ?
-      ORDER BY CASE q.difficulty
-        WHEN ? THEN 0 WHEN 'medium' THEN 1 WHEN 'hard' THEN 2
-        WHEN 'easy' THEN 3 ELSE 4 END, q.id LIMIT 1
-    `).bind(subjectId, examId, used, topicId, envelope.currentDifficulty).first<QuestionRow>();
-    if (inTopic) {
-      envelope.topicQueue = [...envelope.topicQueue.slice(1), topicId];
-      return inTopic;
-    }
-    envelope.topicQueue = envelope.topicQueue.slice(1);
-  }
-  return db.prepare(`${base}
-    ORDER BY CASE q.difficulty WHEN ? THEN 0 WHEN 'medium' THEN 1 WHEN 'hard' THEN 2
-      WHEN 'easy' THEN 3 ELSE 4 END, q.id LIMIT 1
-  `).bind(subjectId, examId, used, envelope.currentDifficulty).first<QuestionRow>();
-}
-
-async function topicQueue(db: D1Database, subjectId: string): Promise<string[]> {
-  const { results } = await db.prepare(`
-    SELECT t.id
-    FROM topics t
-    JOIN subjects s ON s.id = t.subject_id AND s.is_active = 1
-    WHERE t.subject_id = ?
-      AND EXISTS (
-        SELECT 1 FROM questions q
-        WHERE q.topic_id = t.id AND q.subject_id = t.subject_id
-      )
-    ORDER BY t.display_order ASC, t.id ASC
-  `).bind(subjectId).all<{ id: string }>();
-  return results.map((row) => row.id);
+    ORDER BY (SELECT count(*) FROM seen WHERE seen.topic_id = q.topic_id),
+      CASE q.difficulty WHEN ? THEN 0 WHEN 'medium' THEN 1 WHEN 'hard' THEN 2
+        WHEN 'easy' THEN 3 ELSE 4 END, random()
+    LIMIT 1
+  `).bind(used, subjectId, examId, envelope.currentDifficulty).first<QuestionRow>();
 }
 
 function assessmentMetadata(snapshot: EvidenceSnapshot, completedEarly: boolean) {
@@ -532,6 +493,11 @@ function assessmentMetadata(snapshot: EvidenceSnapshot, completedEarly: boolean)
 }
 
 interface RoadmapRow {
+  today: number;
+  change: number | null;
+  available: number;
+  last_seen: string | null;
+  correct: number;
   topic_id: string;
   topic_name: string;
   display_order: number;
@@ -553,6 +519,11 @@ function mapRoadmap(row: RoadmapRow, examType: string, subjectId: string) {
     topicId: row.topic_id,
     topicName: row.topic_name,
     masteryScore: mastery,
+    change: row.change ?? null,
+    today: Number(row.today ?? 0),
+    available: Number(row.available ?? 0),
+    lastSeen: row.last_seen ?? null,
+    correct: Number(row.correct ?? 0),
     questionsAttempted: attempts,
     priority,
     reason,
@@ -562,24 +533,48 @@ function mapRoadmap(row: RoadmapRow, examType: string, subjectId: string) {
   };
 }
 
-async function getRoadmap(db: D1Database, userId: string, examType: string, subjectId: string) {
-  const { results } = await db.prepare(`
+export async function getRoadmap(db: D1Database, userId: string, examType: string, subjectId: string) {
+  const { results } = await db.prepare(learningEvidence + `
     SELECT t.id AS topic_id, t.name AS topic_name, t.display_order,
-      COALESCE(up.mastery_level, 0) AS mastery_score,
-      COALESCE(up.questions_attempted, 0) AS questions_attempted
+      COALESCE(e.mastery,0) AS mastery_score, COALESCE(e.attempts,0) AS questions_attempted,
+      e.today, e.change, e.last_seen, e.correct,
+      COUNT(DISTINCT lower(trim(q.question_text))) AS available
     FROM topics t
-    JOIN subjects s ON s.id = t.subject_id AND s.is_active = 1
-    LEFT JOIN user_progress up ON up.topic_id = t.id AND up.user_id = ?
-    WHERE t.subject_id = ?
-      AND EXISTS (
-        SELECT 1 FROM questions q
-        WHERE q.topic_id = t.id AND q.subject_id = t.subject_id
-      )
-  `).bind(userId, subjectId).all<RoadmapRow>();
+    JOIN subjects s ON s.id=t.subject_id AND s.is_active=1
+    JOIN questions q ON q.topic_id=t.id AND q.subject_id=t.subject_id
+    LEFT JOIN evidence e ON e.topic_id=t.id
+    WHERE t.subject_id=?
+    GROUP BY t.id
+  `).bind(userId, subjectId, subjectId).all<RoadmapRow>();
   const rank = { critical: 0, high: 1, medium: 2, low: 3 } as const;
   return results.map((row) => mapRoadmap(row, examType, subjectId))
-    .sort((a, b) => rank[a.priority] - rank[b.priority] || a.displayOrder - b.displayOrder)
+    .sort((a, b) => rank[a.priority] - rank[b.priority] ||
+      Number(!a.questionsAttempted) - Number(!b.questionsAttempted) ||
+      a.masteryScore - b.masteryScore || a.displayOrder - b.displayOrder)
     .map(({ displayOrder: _displayOrder, ...node }) => node);
+}
+
+type Route = Awaited<ReturnType<typeof getRoadmap>>;
+export function dailyPractice(roadmap: Route) {
+  // One repair, one new area and one review; fill remaining places by priority.
+  const open = roadmap.filter(n => n.available > 0 && n.today < Math.min(5,n.available));
+  const picks = new Set([
+    open.find(n => n.questionsAttempted && n.masteryScore < 50),
+    open.find(n => !n.questionsAttempted),
+    open.find(n => n.questionsAttempted && n.masteryScore >= 50),
+    ...open,
+  ]);
+  const remaining = Math.max(0, 15 - roadmap.reduce((total,n)=>total+n.today,0));
+  let budget = remaining;
+  return [...picks].filter((n): n is Route[number] => !!n).slice(0,3).flatMap(n=>{
+    if (!budget) return [];
+    const count=Math.min(budget,Math.min(5,n.available)-n.today);
+    budget-=count;
+    return [{
+    topicId:n.topicId, topicName:n.topicName, reason:n.reason,
+    count,
+    }];
+  });
 }
 
 function genericTemplate(readiness: number, confidence: Confidence): string {
@@ -635,9 +630,23 @@ async function getGenericNarrative(
   }
 }
 
+export function performance(roadmap:Route) {
+  const seen = roadmap.filter(n=>n.questionsAttempted);
+  const evidenceCount = seen.reduce((sum,n)=>sum+n.questionsAttempted,0);
+  const correct = seen.reduce((sum,n)=>sum+n.correct,0);
+  const covered = seen.length, total = roadmap.length;
+  const ratio = total ? covered/total : 0;
+  return {
+    evidenceCount, topicCoverage:{covered,total,ratio},
+    freshness:seen.map(n=>n.lastSeen).sort().at(-1) ?? null,
+    confidence:computeConfidence(evidenceCount,ratio),
+    accuracy:evidenceCount ? Math.round(100*correct/evidenceCount) : null,
+  };
+}
+
 async function buildPlan(c: GuidanceContext, examType: string, subjectId: string, forceNarrative: boolean) {
   const userId = c.get('userId');
-  const [goalRow, completed, snapshot, roadmap] = await Promise.all([
+  const [goalRow, completed, roadmap] = await Promise.all([
     c.env.DB.prepare(`
       SELECT * FROM user_goals WHERE user_id = ? AND exam_type = ? AND subject_id = ?
     `).bind(userId, examType, subjectId).first<UserGoalRow>(),
@@ -647,30 +656,31 @@ async function buildPlan(c: GuidanceContext, examType: string, subjectId: string
       WHERE user_id = ? AND exam_type = ? AND subject_id = ? AND status = 'completed'
       ORDER BY completed_at DESC LIMIT 1
     `).bind(userId, examType, subjectId).first<{ readiness_score: number; completed_early: number; completed_at: string | null }>(),
-    getEvidenceSnapshot(c.env.DB, userId, subjectId),
     getRoadmap(c.env.DB, userId, examType, subjectId),
   ]);
-  let readiness = 0;
-  let readinessSource: 'assessment' | 'mastery' | 'none' = 'none';
-  if (completed?.readiness_score !== null && completed?.readiness_score !== undefined) {
-    readiness = Number(completed.readiness_score);
-    readinessSource = 'assessment';
-  } else if (snapshot.evidenceCount >= SKIP_THRESHOLD) {
-    readiness = await getMasteryReadiness(c.env.DB, userId, subjectId);
-    readinessSource = 'mastery';
-  }
+  const snapshot = performance(roadmap);
+  const baseline = completed?.readiness_score ?? null;
+  // Retain the weighted diagnostic separately. Use recent distinct responses
+  // once a full check's worth of evidence has accumulated.
+  const usePractice = snapshot.evidenceCount >= ASSESSMENT_TARGET;
+  const readinessSource = usePractice ? 'mastery' : baseline !== null && snapshot.evidenceCount ? 'assessment' : 'none';
+  const readiness = usePractice ? snapshot.accuracy! : readinessSource==='assessment' ? baseline! : 0;
   const goal = goalRow ? mapGoal(goalRow) : null;
-  const strongest = roadmap.length > 0 ? [...roadmap].sort((a, b) => b.masteryScore - a.masteryScore)[0].topicName : null;
   const weakest = roadmap[0]?.topicName ?? null;
+  const strongest = roadmap.filter(n=>n.questionsAttempted>=2 && n.masteryScore>=70 && n.topicName!==weakest)
+    .sort((a,b)=>b.masteryScore-a.masteryScore)[0]?.topicName ?? null;
   const generic = await getGenericNarrative(c, { examType, subjectId, readiness, confidence: snapshot.confidence }, forceNarrative);
   return {
     goal,
     readiness,
     readinessSource,
+    baseline,
+    accuracy: snapshot.accuracy,
     readinessBand: Math.floor(readiness / 10) * 10,
     roadmap,
     thisWeek: roadmap.slice(0, 3),
-    narrative: personalizeNarrative(generic.text, goal, strongest, weakest),
+    daily: dailyPractice(roadmap),
+    narrative: personalizeNarrative(readinessSource==='none' ? 'Complete a level check or practise nine different questions for a first estimate.' : generic.text, goal, strongest, weakest),
     narrativeCached: generic.cached,
     fallback: generic.fallback,
     ...assessmentMetadata(snapshot, Boolean(completed?.completed_early)),
@@ -724,6 +734,14 @@ guidanceApp.get('/goals', async (c) => {
   return c.json({ success: true, data: { goals: results.map(mapGoal) } });
 });
 
+export const GUIDANCE_START_SQL = `
+    INSERT INTO guidance_sessions (
+      id, user_id, exam_type, subject_id, status, version, algorithm_version,
+      questions, readiness_score, completed_early, created_at, updated_at, completed_at
+    ) VALUES (?, ?, ?, ?, 'in_progress', 1, ?, ?, NULL, 0, datetime('now'), datetime('now'), NULL)
+    ON CONFLICT(user_id, exam_type, subject_id) WHERE status = 'in_progress' DO NOTHING
+  `;
+
 guidanceApp.post('/assessment/start', async (c) => {
   const body = await jsonBody(c);
   const examType = normalizeExamType(body.examType);
@@ -734,13 +752,12 @@ guidanceApp.post('/assessment/start', async (c) => {
     return c.json({ success: false, error: 'subjectId is not available for this examType' }, 400);
   }
   const userId = c.get('userId');
-  const active = await c.env.DB.prepare(`
+  const findActive = () => c.env.DB.prepare(`
     SELECT * FROM guidance_sessions
     WHERE user_id = ? AND exam_type = ? AND subject_id = ? AND status = 'in_progress'
     ORDER BY created_at DESC LIMIT 1
   `).bind(userId, examType, subjectId).first<SessionRow>();
-
-  if (active && !forceRetake) {
+  const resume = async (active: SessionRow) => {
     const envelope = parseEnvelope(active.questions);
     const pending = envelope.pendingQuestionId ? await questionById(c.env.DB, envelope.pendingQuestionId) : null;
     const snapshot = await getEvidenceSnapshot(c.env.DB, userId, subjectId);
@@ -766,7 +783,9 @@ guidanceApp.post('/assessment/start', async (c) => {
       nextQuestion: publicQuestion(pending), askedSoFar: envelope.asked.length,
       target: ASSESSMENT_TARGET, ...assessmentMetadata(snapshot, false),
     } });
-  }
+  };
+  const active = await findActive();
+  if (active && !forceRetake) return resume(active);
 
   if (!forceRetake) {
     const completedSession = await c.env.DB.prepare(`
@@ -828,34 +847,26 @@ guidanceApp.post('/assessment/start', async (c) => {
   }
 
   const envelope: SessionEnvelope = {
-    asked: [], topicQueue: await topicQueue(c.env.DB, subjectId),
+    asked: [], topicQueue: [],
     currentDifficulty: 'medium', pendingQuestionId: null, pendingOrdinal: 0,
   };
   const first = await pickQuestion(c.env.DB, examType, subjectId, envelope);
-  envelope.pendingQuestionId = first?.id ?? null;
+  if (!first) return c.json({ success: false, error: 'No level check is available yet. Use the topic roadmap instead.' }, 422);
+  envelope.pendingQuestionId = first.id;
   const sessionId = newId('guidance');
-  const completedEarly = first ? 0 : 1;
-  await c.env.DB.prepare(`
-    INSERT INTO guidance_sessions (
-      id, user_id, exam_type, subject_id, status, version, algorithm_version,
-      questions, readiness_score, completed_early, created_at, updated_at, completed_at
-    ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, datetime('now'), datetime('now'), ?)
-  `).bind(
-    sessionId, userId, examType, subjectId, first ? 'in_progress' : 'completed',
-    ALGORITHM_VERSION, JSON.stringify(envelope), first ? null : 0, completedEarly,
-    first ? null : new Date().toISOString(),
-  ).run();
-  if (!first) await upsertExamReadiness(c.env.DB, userId, examType, subjectId, 0);
+  const inserted = await c.env.DB.prepare(GUIDANCE_START_SQL)
+    .bind(sessionId, userId, examType, subjectId, ALGORITHM_VERSION, JSON.stringify(envelope)).run();
+  // The dashboard probe and the wizard may start the same assessment together.
+  if (inserted.meta?.changes === 0) {
+    const winner = await findActive();
+    if (winner) return resume(winner);
+    return c.json({ success: false, error: 'The level check changed. Please try again.' }, 409);
+  }
   const snapshot = await getEvidenceSnapshot(c.env.DB, userId, subjectId);
-  return c.json({ success: true, data: first ? {
+  return c.json({ success: true, data: {
     sessionId, version: 1,
     nextQuestion: publicQuestion(first), askedSoFar: 0, target: ASSESSMENT_TARGET,
     ...assessmentMetadata(snapshot, false),
-  } : {
-    sessionId, version: 1,
-    askedSoFar: 0, target: ASSESSMENT_TARGET,
-    done: { readiness: 0, ...assessmentMetadata(snapshot, true) },
-    ...assessmentMetadata(snapshot, true),
   } });
 });
 

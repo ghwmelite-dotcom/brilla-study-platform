@@ -43,6 +43,9 @@ export interface RoadmapNode {
   topicId: string;
   topicName: string;
   masteryScore: number;
+  change?: number | null;
+  today?: number;
+  available?: number;
   questionsAttempted: number;
   priority: 'critical' | 'high' | 'medium' | 'low';
   reason: 'weak_area' | 'not_started' | 'review_needed' | 'maintain';
@@ -55,8 +58,11 @@ export interface BriePlan extends GuidanceEvidence {
   readiness: number;
   readinessSource: 'assessment' | 'mastery' | 'none';
   readinessBand: number;
+  baseline?: number | null;
+  accuracy?: number | null;
   roadmap: RoadmapNode[];
   thisWeek: RoadmapNode[];
+  daily?: (Pick<RoadmapNode,'topicId'|'topicName'|'reason'> & {count:number})[];
   narrative: string;
   narrativeCached: boolean;
   fallback: boolean;
@@ -363,6 +369,7 @@ export const useGuidanceStore = create<GuidanceState>((set, get) => ({
     set({ isLoading: true, error: null, activeExamType: examType, activeSubjectId: subjectId });
     const query = new URLSearchParams({ examType, subjectId });
     const response = await api.get<{ plan: BriePlan }>(`/guidance/plan?${query.toString()}`);
+    if (get().activeExamType !== examType || get().activeSubjectId !== subjectId) return null;
     if (!response.success || !response.data) {
       set({ isLoading: false, error: response.error || 'Brie could not load your study plan.' });
       return null;

@@ -6,6 +6,7 @@ import { createMockD1, type MockHandler } from './helpers/mockD1';
 import {
   ASSESSMENT_TARGET,
   GUIDANCE_ANSWER_INSERT_SQL,
+  GUIDANCE_START_SQL,
   TARGET_GRADES,
   computeConfidence,
   computeWeightedReadiness,
@@ -176,6 +177,9 @@ describe('migration 094 safety invariants', () => {
           id, user_id, exam_type, subject_id, algorithm_version
         ) VALUES (?, ?, ?, ?, ?)
       `).run('gs2', 'u1', 'wassce', 's1', 'v1')).toThrow();
+      expect(db.prepare(GUIDANCE_START_SQL).run('gs2', 'u1', 'wassce', 's1', 'v1', '{}').changes).toBe(0);
+      expect(db.prepare("SELECT id FROM guidance_sessions WHERE status = 'in_progress'").all())
+        .toEqual([{ id: 'gs1' }]);
 
       db.prepare(`
         INSERT INTO guidance_session_answers (
@@ -559,7 +563,9 @@ describe('Counselor Brie route contracts', () => {
         match: /SELECT t.id AS topic_id/,
         all: () => ({ results: [{
           topic_id: 'topic 1', topic_name: 'Algebra', display_order: 1,
-          mastery_score: 25, questions_attempted: 4,
+          mastery_score: 78, questions_attempted: 9, correct: 7, available: 12,
+        }, {
+          topic_id:'unseen', topic_name:'Geometry', display_order:2, mastery_score:0, questions_attempted:0, available:2,
         }] }),
       },
     ]);
@@ -574,11 +580,11 @@ describe('Counselor Brie route contracts', () => {
       } };
     };
     expect(payload.data.plan).toMatchObject({
-      readiness: 63, evidenceCount: 9, confidence: 'medium',
-      algorithmVersion: 'brie-readiness-v1', completedEarly: false,
+      baseline:63, readiness: 78, readinessSource:'mastery', evidenceCount: 9, confidence: 'medium',
+      algorithmVersion: 'brie-readiness-v2', completedEarly: false,
       topicCoverage: { covered: 1, total: 2, ratio: 0.5 },
     });
-    expect(payload.data.plan.roadmap[0].href)
+    expect(payload.data.plan.roadmap[1].href)
       .toBe('/revision-classroom?exam=wassce&subject=subject_1&topic=topic%201');
   });
 });

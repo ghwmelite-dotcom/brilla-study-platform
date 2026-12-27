@@ -16,7 +16,7 @@ import {
 import { Card, CardHeader, Button, Badge, ProgressBar, CircularProgress } from '@/components/common';
 import { TrialBanner } from '@/components/subscription';
 import { QuickPlayCard, QuickPlayModal, SpeedBlitz, DailyBrainTeaser } from '@/components/quickplay';
-import { RecommendedNext, ExamReadinessGauge, StudyPlanWidget } from '@/components/learning';
+import { StudyPlanWidget } from '@/components/learning';
 import { FriendActivityWidget } from '@/components/social';
 import { EventBanner } from '@/components/events';
 import { DailyMultiplierBanner, MysteryChestModal, LuckyWheelModal, SurpriseChallengePopup } from '@/components/rewards';
@@ -380,7 +380,7 @@ export function DashboardPage() {
           </Card>
 
           {/* Study Plan */}
-          <StudyPlanWidget />
+          {user.role === 'student' && <StudyPlanWidget />}
 
           {/* Recent Activity */}
           <Card className="p-6">
@@ -500,14 +500,12 @@ export function DashboardPage() {
           {/* Friend Activity Feed */}
           <FriendActivityWidget />
 
-          {/* Exam Readiness */}
-          <ExamReadinessGauge examType={currentExamType} compact />
+
 
           {/* Exam-Specific Featured Stats */}
           <FeaturedStats />
 
-          {/* What to Study Next */}
-          <RecommendedNext maxItems={3} />
+
 
           {/* Overall Progress */}
           <Card className="p-6">

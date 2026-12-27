@@ -413,6 +413,8 @@ describe("public subject availability routes", () => {
     const questionRead = calls.find(({ sql }) => sql.includes("SELECT q.*"));
     expect(questionRead?.args[0]).toBe("subj_nsmq_math");
     expect(questionRead?.args).not.toContain("limited-subject");
+    expect(questionRead?.args).toContain("core-mathematics-wassce");
+    expect(questionRead?.args).not.toContain("physics-wassce");
     expect(
       calls.some(
         ({ sql }) =>

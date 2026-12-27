@@ -4,6 +4,10 @@ import { isCoreSubject } from './freemiumConfig';
 describe('canonical free-subject policy', () => {
   it.each([
     ['wassce', 'wassce-core-mathematics'],
+    ['wassce', 'core-mathematics-wassce'],
+    ['wassce', 'english-wassce'],
+    ['wassce', 'integrated-science-wassce'],
+    ['wassce', 'social-studies-wassce'],
     ['wassce', 'wassce-english-language'],
     ['wassce', 'wassce-integrated-science'],
     ['wassce', 'wassce-social-studies'],
@@ -23,6 +27,8 @@ describe('canonical free-subject policy', () => {
 
   it.each([
     ['wassce', 'wassce-physics'],
+    ['wassce', 'physics-wassce'],
+    ['bece', 'english-wassce'],
     ['wassce', 'wassce-elective-mathematics'],
     ['bece', 'bece-french'],
   ] as const)('keeps %s / %s premium', (examType, slug) => {

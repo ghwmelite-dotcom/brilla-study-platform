@@ -36,6 +36,7 @@ const guidanceState = {
       examMonth: 5,
       updatedAt: '2026-08-14T08:00:00.000Z',
     },
+    daily: [{topicId:'topic-algebra',topicName:'Algebra',reason:'weak_area',count:4}],
     readiness: 63,
     readinessSource: 'assessment' as const,
     readinessBand: 60,
@@ -121,6 +122,11 @@ describe('MyPlan', () => {
 
   it('renders the goal, honest readiness evidence, this-week focus, and roadmap', () => {
     expect(container.textContent).toContain('A1 in Core Mathematics');
+    const drills = [...container.querySelectorAll('a[href^="/exam/practice"]')];
+    expect(drills.map(link=>link.getAttribute('href'))).toEqual([
+      '/exam/practice?mode=drill&subject=subj_wassce_core_math&count=4&planExam=wassce&topic=topic-algebra',
+      '/exam/practice?mode=drill&subject=subj_wassce_core_math&count=10&planExam=wassce&adaptive=1',
+    ]);
     expect(container.textContent).toContain('63%');
     expect(container.textContent).toContain('Provisional readiness estimate');
     expect(container.textContent).toContain('9 attempts');
