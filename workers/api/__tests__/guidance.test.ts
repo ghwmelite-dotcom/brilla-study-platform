@@ -6,6 +6,7 @@ import { createMockD1, type MockHandler } from './helpers/mockD1';
 import {
   ASSESSMENT_TARGET,
   GUIDANCE_ANSWER_INSERT_SQL,
+  GUIDANCE_START_SQL,
   TARGET_GRADES,
   computeConfidence,
   computeWeightedReadiness,
@@ -176,6 +177,9 @@ describe('migration 094 safety invariants', () => {
           id, user_id, exam_type, subject_id, algorithm_version
         ) VALUES (?, ?, ?, ?, ?)
       `).run('gs2', 'u1', 'wassce', 's1', 'v1')).toThrow();
+      expect(db.prepare(GUIDANCE_START_SQL).run('gs2', 'u1', 'wassce', 's1', 'v1', '{}').changes).toBe(0);
+      expect(db.prepare("SELECT id FROM guidance_sessions WHERE status = 'in_progress'").all())
+        .toEqual([{ id: 'gs1' }]);
 
       db.prepare(`
         INSERT INTO guidance_session_answers (

@@ -734,6 +734,14 @@ guidanceApp.get('/goals', async (c) => {
   return c.json({ success: true, data: { goals: results.map(mapGoal) } });
 });
 
+export const GUIDANCE_START_SQL = `
+    INSERT INTO guidance_sessions (
+      id, user_id, exam_type, subject_id, status, version, algorithm_version,
+      questions, readiness_score, completed_early, created_at, updated_at, completed_at
+    ) VALUES (?, ?, ?, ?, 'in_progress', 1, ?, ?, NULL, 0, datetime('now'), datetime('now'), NULL)
+    ON CONFLICT(user_id, exam_type, subject_id) WHERE status = 'in_progress' DO NOTHING
+  `;
+
 guidanceApp.post('/assessment/start', async (c) => {
   const body = await jsonBody(c);
   const examType = normalizeExamType(body.examType);
@@ -744,13 +752,12 @@ guidanceApp.post('/assessment/start', async (c) => {
     return c.json({ success: false, error: 'subjectId is not available for this examType' }, 400);
   }
   const userId = c.get('userId');
-  const active = await c.env.DB.prepare(`
+  const findActive = () => c.env.DB.prepare(`
     SELECT * FROM guidance_sessions
     WHERE user_id = ? AND exam_type = ? AND subject_id = ? AND status = 'in_progress'
     ORDER BY created_at DESC LIMIT 1
   `).bind(userId, examType, subjectId).first<SessionRow>();
-
-  if (active && !forceRetake) {
+  const resume = async (active: SessionRow) => {
     const envelope = parseEnvelope(active.questions);
     const pending = envelope.pendingQuestionId ? await questionById(c.env.DB, envelope.pendingQuestionId) : null;
     const snapshot = await getEvidenceSnapshot(c.env.DB, userId, subjectId);
@@ -776,7 +783,9 @@ guidanceApp.post('/assessment/start', async (c) => {
       nextQuestion: publicQuestion(pending), askedSoFar: envelope.asked.length,
       target: ASSESSMENT_TARGET, ...assessmentMetadata(snapshot, false),
     } });
-  }
+  };
+  const active = await findActive();
+  if (active && !forceRetake) return resume(active);
 
   if (!forceRetake) {
     const completedSession = await c.env.DB.prepare(`
@@ -845,12 +854,14 @@ guidanceApp.post('/assessment/start', async (c) => {
   if (!first) return c.json({ success: false, error: 'No level check is available yet. Use the topic roadmap instead.' }, 422);
   envelope.pendingQuestionId = first.id;
   const sessionId = newId('guidance');
-  await c.env.DB.prepare(`
-    INSERT INTO guidance_sessions (
-      id, user_id, exam_type, subject_id, status, version, algorithm_version,
-      questions, readiness_score, completed_early, created_at, updated_at, completed_at
-    ) VALUES (?, ?, ?, ?, 'in_progress', 1, ?, ?, NULL, 0, datetime('now'), datetime('now'), NULL)
-  `).bind(sessionId, userId, examType, subjectId, ALGORITHM_VERSION, JSON.stringify(envelope)).run();
+  const inserted = await c.env.DB.prepare(GUIDANCE_START_SQL)
+    .bind(sessionId, userId, examType, subjectId, ALGORITHM_VERSION, JSON.stringify(envelope)).run();
+  // The dashboard probe and the wizard may start the same assessment together.
+  if (inserted.meta?.changes === 0) {
+    const winner = await findActive();
+    if (winner) return resume(winner);
+    return c.json({ success: false, error: 'The level check changed. Please try again.' }, 409);
+  }
   const snapshot = await getEvidenceSnapshot(c.env.DB, userId, subjectId);
   return c.json({ success: true, data: {
     sessionId, version: 1,
