@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { DailyPractice } from './DailyPractice';
 import { motion, useReducedMotion } from 'framer-motion';
 import { AlertCircle, ArrowRight, CalendarDays, Clock3, Compass, RefreshCw, Sparkles } from 'lucide-react';
 import { subjects as examSubjects } from '@/data/examData';
@@ -28,8 +29,9 @@ function revisionHref(goal: UserGoal, node: RoadmapNode): string {
 export function StudyPlanWidget({ className = '', showWeekView = false }: StudyPlanWidgetProps) {
   const reduceMotion = useReducedMotion();
   const currentExamType = useExamStore((state) => state.currentExamType);
-  const { plan, isLoading, error, fetchGoals, fetchPlan } = useGuidanceStore();
+  const { plan: loaded, isLoading, error, fetchGoals, fetchPlan } = useGuidanceStore();
   const [activeGoal, setActiveGoal] = useState<UserGoal | null>(null);
+  const plan = loaded?.goal?.id === activeGoal?.id ? loaded : null;
 
   useEffect(() => {
     let active = true;
@@ -73,7 +75,8 @@ export function StudyPlanWidget({ className = '', showWeekView = false }: StudyP
         </div>
         {plan && activeGoal && (
           <p className="mt-4 border-t border-white/15 pt-3 text-sm text-violet-100">
-            Provisional readiness <strong className="text-white">{Math.round(plan.readiness)}%</strong>
+            {getGuidanceSubjects(fromGuidanceExamType(activeGoal.examType)).find(s=>s.id===activeGoal.subjectId)?.name ?? activeGoal.examType} · {plan.readinessSource==='none' ? 'Building your estimate' : <>Provisional readiness <strong className="text-white">{Math.round(plan.readiness)}%</strong></>}
+            <span className="block">{plan.topicCoverage.covered}/{plan.topicCoverage.total} topics practised · {plan.evidenceCount} distinct questions</span>
             {plan.confidence ? ` - ${plan.confidence} confidence` : ''}
           </p>
         )}
@@ -86,6 +89,7 @@ export function StudyPlanWidget({ className = '', showWeekView = false }: StudyP
       )}
 
       <div className="p-4">
+        {plan && activeGoal && <DailyPractice goal={activeGoal} plan={plan} />}
         {isLoading && !plan ? (
           <div role="status" className="flex items-center justify-center gap-2 py-8 text-sm text-neutral-500">
             <RefreshCw className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Loading your plan...
@@ -110,7 +114,7 @@ export function StudyPlanWidget({ className = '', showWeekView = false }: StudyP
                   <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${priorityClasses[node.priority]}`} aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-neutral-900">{node.topicName}</p>
-                    <p className="mt-1 flex items-center gap-1 text-xs text-neutral-500"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" /> {node.estimatedTime} min - {node.masteryScore}% mastery</p>
+                    <p className="mt-1 flex items-center gap-1 text-xs text-neutral-600"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" /> {node.estimatedTime} min · {node.questionsAttempted ? node.masteryScore+'% correct' : 'Not yet practised'}</p>
                   </div>
                   <Link
                     to={revisionHref(activeGoal, node)}

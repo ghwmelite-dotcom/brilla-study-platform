@@ -19,8 +19,8 @@ const authHandler: MockHandler = {
 };
 
 const subjectHandler: MockHandler = {
-  match: /SELECT id FROM subjects WHERE id = \? AND is_active = 1/,
-  first: () => ({ id: SUBJECT_ID }),
+  match: /SELECT s.id,s.slug,et.slug AS exam/,
+  first: () => ({ id: SUBJECT_ID, exam:'wassce', slug:'core-mathematics' }),
 };
 
 const masteryHandler = (rows: unknown[]): MockHandler => ({
@@ -101,7 +101,7 @@ describe('practice-set validation', () => {
   it('returns 404 for an unknown subject', async () => {
     const db = createMockD1([
       authHandler,
-      { match: /SELECT id FROM subjects WHERE id = \? AND is_active = 1/, first: () => null },
+      { match: /SELECT s.id,s.slug,et.slug AS exam/, first: () => null },
     ]);
     const res = await adaptiveApp.fetch(
       authedReq(`/practice-set?subjectId=${SUBJECT_ID}&count=5`, await authToken()),
@@ -111,12 +111,24 @@ describe('practice-set validation', () => {
   });
 });
 
+const free = {match:/SELECT role, subscription_tier_id/,first:()=>({role:'student'})};
+const unused = {match:/SELECT question_count FROM daily_usage/,first:()=>null};
 describe('practice-set cold start', () => {
+  it('does not draw locked subjects or exceed a daily limit',async()=>{
+    for(const [slug,used,code] of [['agriculture',0,'SUBJECT_PREMIUM_REQUIRED'],['core-mathematics',100000,'LIMIT_REACHED']] as const){
+      const db=createMockD1([authHandler,free,{...subjectHandler,first:()=>({exam:'wassce',slug})},
+        {...unused,first:()=>({question_count:used})}]);
+      const res=await adaptiveApp.fetch(authedReq('/practice-set?subjectId=sub_1',await authToken()),env(db));
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({code});
+      expect(db.calls.some(c=>c.sql.includes('FROM questions'))).toBe(false);
+    }
+  });
   it('falls back to the plain random draw when the user has no mastery rows', async () => {
     const questions = poolFor(['topic_a'], 3);
     const db = createMockD1([
       authHandler,
-      subjectHandler,
+      subjectHandler, free, unused,
       masteryHandler([]),
       questionPoolHandler(questions),
     ]);
@@ -136,7 +148,7 @@ describe('practice-set cold start', () => {
 
     // The cold-start draw must be today's draw: RANDOM() ordered, LIMIT = count
     // (not the widened adaptive pool limit).
-    const poolCall = db.calls.find(({ sql }) => /FROM questions q/.test(sql));
+    const poolCall = db.calls.find(({ sql }) => /WITH eligible AS/.test(sql));
     expect(poolCall).toBeDefined();
     expect(poolCall!.sql).toContain('ORDER BY RANDOM() LIMIT ?');
     expect(poolCall!.binds).toEqual([SUBJECT_ID, 3]);
@@ -146,7 +158,7 @@ describe('practice-set cold start', () => {
     const questions = poolFor(['topic_a'], 2);
     const db = createMockD1([
       authHandler,
-      subjectHandler,
+      subjectHandler, free, unused,
       masteryHandler([]),
       questionPoolHandler(questions),
     ]);

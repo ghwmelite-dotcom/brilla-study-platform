@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import { learningEvidence } from './learning-evidence';
+import { isCoreSubject, getDailyUsage } from './usage-limits';
 import { requireAuth } from './auth-middleware';
 
 interface Env {
@@ -158,11 +160,17 @@ export interface SelectAdaptiveResult {
   adaptive: boolean;
 }
 
-const MASTERY_QUERY = `
-  SELECT tm.topic_id, tm.mastery_level, tm.next_revision_due, t.name AS topic_name
-  FROM topic_mastery tm
-  JOIN topics t ON t.id = tm.topic_id
-  WHERE tm.user_id = ? AND t.subject_id = ?
+const MASTERY_QUERY = learningEvidence + `
+  SELECT t.id AS topic_id, coalesce(e.mastery, tm.mastery_level) AS mastery_level,
+    tm.next_revision_due, t.name AS topic_name
+  FROM topics t
+  LEFT JOIN evidence e ON e.topic_id=t.id
+  LEFT JOIN (
+    SELECT topic_id, avg(mastery_level) AS mastery_level, min(next_revision_due) AS next_revision_due
+    FROM topic_mastery WHERE user_id=? GROUP BY topic_id
+  ) tm ON tm.topic_id=t.id
+  WHERE t.subject_id=? AND (e.topic_id IS NOT NULL OR tm.topic_id IS NOT NULL)
+    AND EXISTS (SELECT 1 FROM questions q WHERE q.topic_id=t.id AND q.subject_id=t.subject_id)
 `;
 
 import { practiceDraw } from './practice-draw';
@@ -199,7 +207,7 @@ export async function selectAdaptiveQuestions(
 
   const { results: masteryRows } = await db
     .prepare(MASTERY_QUERY)
-    .bind(userId, subjectId)
+    .bind(userId, subjectId, userId, subjectId)
     .all<TopicMasteryRow>();
 
   const difficultyClause = difficulty ? ' AND q.difficulty = ?' : '';
@@ -318,16 +326,24 @@ adaptiveApp.get('/practice-set', async (c) => {
 
   try {
     const subject = await c.env.DB.prepare(
-      'SELECT id FROM subjects WHERE id = ? AND is_active = 1',
-    ).bind(subjectId).first();
+      `SELECT s.id,s.slug,et.slug AS exam FROM subjects s JOIN exam_types et ON et.id=s.exam_type_id
+       WHERE s.id = ? AND s.is_active = 1`,
+    ).bind(subjectId).first<{id:string; slug:string; exam:string}>();
     if (!subject) {
       return c.json({ success: false, error: 'Subject not found' }, 404);
     }
 
+    const usage = await getDailyUsage(userId,c.env.DB);
+    if (!usage.isPremium && !isCoreSubject(subject.exam, subject.slug)) {
+      return c.json({success:false, error:'This subject requires an active premium plan.', code:'SUBJECT_PREMIUM_REQUIRED'},403);
+    }
+    if (!usage.isUnlimited && usage.remaining <= 0) {
+      return c.json({success:false,error:'Daily question limit reached',code:'LIMIT_REACHED'},403);
+    }
     const { questions, focusAreas, adaptive } = await selectAdaptiveQuestions(c.env.DB, {
       userId,
       subjectId,
-      count,
+      count:usage.isUnlimited ? count : Math.min(count,usage.remaining),
       difficulty,
     });
 
@@ -355,7 +371,7 @@ adaptiveApp.get('/focus-areas', async (c) => {
   try {
     const { results: masteryRows } = await c.env.DB
       .prepare(MASTERY_QUERY)
-      .bind(userId, subjectId)
+      .bind(userId, subjectId, userId, subjectId)
       .all<TopicMasteryRow>();
 
     const weights = computeTopicWeights(masteryRows, Date.now());

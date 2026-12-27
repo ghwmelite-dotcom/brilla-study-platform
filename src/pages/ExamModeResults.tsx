@@ -21,6 +21,7 @@ interface PracticeResult {
 }
 
 interface ResultsState {
+  retryQuery?: string;
   mode: string;
   totalQuestions: number;
   correctCount: number;
@@ -33,6 +34,10 @@ export default function ExamModeResults() {
   const location = useLocation();
   const navigate = useNavigate();
   const state = location.state as ResultsState | undefined;
+  const retry = new URLSearchParams(state?.retryQuery);
+  const returnPlan = retry.get('planExam') && retry.get('subject')
+    ? '/my-plan?' + new URLSearchParams({exam:retry.get('planExam')!,subject:retry.get('subject')!})
+    : null;
 
   if (!state) {
     return (
@@ -222,15 +227,15 @@ export default function ExamModeResults() {
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-3 animate-in slide-in-from-bottom duration-500 delay-600">
             <button
-              onClick={() => navigate('/practice')}
+              onClick={() => navigate(returnPlan || '/practice')}
               className="flex-1 flex items-center justify-center gap-2 py-4 rounded-2xl bg-white/5 text-white font-medium hover:bg-white/10 transition-colors border border-white/10"
             >
               <Home className="w-5 h-5" />
-              Back to Practice
+              {returnPlan ? 'View updated plan' : 'Back to Practice'}
             </button>
             <button
               onClick={() => {
-                navigate(`/exam/practice?mode=${mode}`, { replace: true });
+                navigate(`/exam/practice?${retry.toString() || new URLSearchParams({ mode })}`, { replace: true });
               }}
               className="flex-1 flex items-center justify-center gap-2 py-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-medium hover:from-blue-700 hover:to-indigo-700 transition-colors"
             >

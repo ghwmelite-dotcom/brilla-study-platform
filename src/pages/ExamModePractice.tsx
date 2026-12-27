@@ -97,6 +97,7 @@ export default function ExamModePractice() {
   // Get params from URL or state
   const mode = searchParams.get("mode") || "drill"; // drill, speed
   const adaptive = searchParams.get("adaptive") === "1";
+  const retryQuery = searchParams.toString();
   const topic = searchParams.get("topic") || "";
   const subject = searchParams.get("subject") || "all";
   const difficulty = searchParams.get("difficulty") || "all";
@@ -421,6 +422,7 @@ export default function ExamModePractice() {
       navigate("/practice/results", {
         state: {
           mode,
+          retryQuery,
           totalQuestions,
           correctCount,
           totalTime,
@@ -437,6 +439,7 @@ export default function ExamModePractice() {
     }
   }, [
     isSubmitting,
+    retryQuery,
     startTime,
     results,
     questions,

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { DailyPractice } from '@/components/learning/DailyPractice';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
@@ -162,7 +163,8 @@ function RoadmapCard({
           </span>
           <h3 className="mt-3 font-semibold text-neutral-950">{node.topicName}</h3>
           <p className="mt-1 text-sm text-neutral-600">
-            {node.masteryScore}% mastery · {node.questionsAttempted} question{node.questionsAttempted === 1 ? '' : 's'}
+            {node.questionsAttempted ? `${node.masteryScore}% correct · ${node.questionsAttempted} distinct questions` : 'Not yet practised'}
+            {node.change != null && <span className="mt-1 block font-semibold">{node.change>0?'+':''}{node.change} percentage points · last five vs previous five</span>}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1 text-sm text-neutral-500">
@@ -213,7 +215,8 @@ export function MyPlan() {
 
   useEffect(() => {
     if (goals.length === 0 || selectedGoalKey) return;
-    const matchingCurrentExam = goals.find(
+    const requested = new URLSearchParams(window.location.search);
+    const matchingCurrentExam = goals.find(g=>g.subjectId===requested.get('subject') && g.examType===requested.get('exam')) ?? goals.find(
       (goal) => goal.examType === toGuidanceExamType(currentExamType),
     );
     setSelectedGoalKey(goalKey(matchingCurrentExam ?? goals[0]));
@@ -224,7 +227,7 @@ export function MyPlan() {
     void fetchPlan(selectedGoal.examType, selectedGoal.subjectId);
   }, [fetchPlan, selectedGoal]);
 
-  const currentPlan = plan;
+  const currentPlan = plan?.goal?.id === selectedGoal?.id ? plan : null;
 
   const handleGoalChange = (key: string) => {
     setSelectedGoalKey(key);
@@ -355,11 +358,13 @@ export function MyPlan() {
 
             <article className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm">
               <div className="flex flex-col items-center gap-4 sm:flex-row">
-                <ReadinessGauge value={currentPlan.readiness} />
+                {currentPlan.readinessSource!=='none' && <ReadinessGauge value={currentPlan.readiness} />}
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-700">Provisional readiness estimate</p>
                   <p className="mt-2 text-sm text-neutral-600">{readinessCaption(currentPlan.readinessSource)}</p>
                   <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 text-sm">
+                    {currentPlan.baseline != null && <div><dt>Level check</dt><dd className="font-bold">{currentPlan.baseline}/100</dd></div>}
+                    {currentPlan.accuracy != null && <div><dt>Recent accuracy</dt><dd className="font-bold">{currentPlan.accuracy}%</dd></div>}
                     <div><dt className="text-neutral-500">Confidence</dt><dd className="font-semibold capitalize text-neutral-900">{currentPlan.confidence ?? 'Building'}</dd></div>
                     <div><dt className="text-neutral-500">Evidence</dt><dd className="font-semibold text-neutral-900">{currentPlan.evidenceCount ?? 0} attempts</dd></div>
                     <div><dt className="text-neutral-500">Coverage</dt><dd className="font-semibold text-neutral-900">{Math.round(currentPlan.topicCoverage.ratio * 100)}% ({currentPlan.topicCoverage.covered}/{currentPlan.topicCoverage.total} topics)</dd></div>
@@ -367,6 +372,7 @@ export function MyPlan() {
                   </dl>
                 </div>
               </div>
+              <p className="mt-3 text-sm text-neutral-600">After nine distinct questions, readiness uses recent accuracy. We count the latest answer per question, up to ten per topic in 180 days. This is not a predicted exam grade.</p>
               {currentPlan.completedEarly && (
                 <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
                   The question bank ended early, so this estimate carries less evidence than planned.
@@ -380,6 +386,7 @@ export function MyPlan() {
             </article>
           </section>
 
+          <DailyPractice goal={selectedGoal} plan={currentPlan} />
           <section aria-labelledby="this-week-heading" className="mt-10">
             <div className="flex items-end justify-between gap-4">
               <div>
