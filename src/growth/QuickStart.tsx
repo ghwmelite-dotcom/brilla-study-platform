@@ -4,6 +4,8 @@ import { exams, subjectsFor } from '../../shared/readiness';
 import {useCalendar} from '../calendar/useCalendar';
 import {displayDate,timing} from '../../shared/calendar';
 import {Link} from 'react-router-dom';
+import {SubjectLinks} from './Challenge';
+import {challenges} from './pilot';
 
 function Campaign({exam,referral}:{exam:string;referral:string|null}){
  const {today,schedules,status}=useCalendar();
@@ -13,6 +15,7 @@ function Campaign({exam,referral}:{exam:string;referral:string|null}){
  <p className="font-display text-2xl font-bold">{exam} 2027 · {timing(s,today).label}</p>
  <Link className="inline-block py-3 underline" to={'/'+s.exam+'-2027'+(referral?'?ref='+encodeURIComponent(referral):'')}>
  School exam window from {displayDate(s.start)}{!s.confirmed?' (provisional)':''} · View timetable</Link>
+ {challenges&&<SubjectLinks exam={exam} referral={referral}/>}
  {status==='offline'&&<p>Live dates unavailable. Check the linked notice.</p>}
  </div>
 }

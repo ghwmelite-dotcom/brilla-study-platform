@@ -47,6 +47,7 @@ const AdminDashboard = lazyWithRetry(() => import('@/pages/AdminDashboard'));
 const Sponsor = lazyWithRetry(() => import('./growth/Sponsor'));
 const Readiness = lazyWithRetry(() => import('./growth/Readiness'));
 const ExamEditor = lazyWithRetry(() => import('./calendar/Editor'));
+import { challenges } from './growth/pilot';
 const PublicCalendar = lazyWithRetry(() => import('./calendar/PublicCalendar'));
 const AdminAnalytics = lazyWithRetry(() => import('@/pages/AdminAnalytics'));
 const AdminSubscriptions = lazyWithRetry(() => import('@/pages/AdminSubscriptions'));
@@ -329,6 +330,7 @@ function App() {
         <Route path="/sponsor" element={<LazyPage><Sponsor /></LazyPage>} />
         {['/bece-2027','/wassce-2027','/exam-countdown','/exam-timetable'].map(path=>
           <Route key={path} path={path} element={<LazyPage><PublicCalendar /></LazyPage>} />)}
+        {challenges && <Route path="/challenge/:exam/:subject" element={<LazyPage><Readiness key={location.pathname+location.search}/></LazyPage>} />}
         <Route path="/readiness" element={<LazyPage><Readiness /></LazyPage>} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/set-password" element={<LazyPage><SetPasswordPage /></LazyPage>} />

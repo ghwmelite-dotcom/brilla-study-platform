@@ -16,7 +16,9 @@ export async function track(stage: 'visit'|'start'|'finish'|Step, link=false, su
     const visit = saved?.expires>Date.now() ? saved : {
       id:crypto.randomUUID(),channel:channel(new URLSearchParams(location.search)),expires:Date.now()+30*86400000
     };
-    const path=location.pathname.slice(1)||'home';
+    const route=location.pathname.slice(1).replace(/\/$/,'').toLowerCase();
+    const match=/^challenge\/(bece|wassce)\//.exec(route);
+    const path=match?match[1]+'-challenge':route||'home';
     visit.entry??=entries.find(x=>x===path)??'other';
     localStorage.setItem(key,JSON.stringify(visit));
     const step=!['visit','start','finish'].includes(stage);

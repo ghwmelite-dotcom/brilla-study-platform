@@ -167,6 +167,7 @@ export default function Pricing() {
         </div>
 
         {error && <p role="alert" className="mb-6 text-center text-red-700">{error}</p>}
+        {location.hash==='#sponsor-options' && import.meta.env.VITE_SPONSOR_CHECKOUT_ENABLED==='true' && userRole==='student' && !isSubscribed && <p id="sponsor-options" className="mb-4 text-center">Choose “Ask a parent to pay” under a paid plan to create a private, one-time link. Share only with your sponsor.</p>}
         {/* Pricing Cards */}
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-5xl mx-auto">
           {/* Free Tier */}

@@ -188,6 +188,11 @@ async function authenticatedRequest(url: string) {
 it("keeps the calendar public, evidence private and publication admin-only", async () => {
   const { db, calls } = makeRouteDb();
   const env = routeEnv(db);
+  for(const path of ['study-week?exam=bece&subject=s','school-week']){
+    const target='http://test/api/growth/'+path;
+    expect((await worker.fetch(new Request(target),env)).status).toBe(401);
+    expect((await worker.fetch(await authenticatedRequest(target),env)).status).toBe(200);
+  }
   const url = "http://test/api/exam-evidence?exam=bece";
   expect((await worker.fetch(new Request("http://test/api/exam-calendar"), env)).status).toBe(200);
   expect((await worker.fetch(new Request(url), env)).status).toBe(401);

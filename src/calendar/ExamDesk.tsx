@@ -6,6 +6,11 @@ import {displayDate,isSchoolExam,timing,type SchoolExam} from '../../shared/cale
 import {measure,type TopicEvidence} from '../../shared/examReadiness';
 import {useCalendar} from './useCalendar';
 import {programme} from '../../shared/revisionProgramme';
+import {challenges,missions} from '../growth/pilot';
+import {Mission} from '../growth/Mission';
+import {Preview} from '../growth/Preview';
+import {track} from '../growth/Visit';
+import {SchoolWeek} from '../growth/SchoolWeek';
 
 export function ExamDesk({exam,student}:{exam:string;student:string}){
  const year=useExamPreferencesStore(s=>s.preferences.find(p=>p.slug===exam)?.targetYear);
@@ -36,6 +41,9 @@ function Desk({exam}:{exam:SchoolExam}){
  const t=timing(schedule,today,rows.map(r=>r.subjectId));
  const m=measure(rows);
  const plan=programme(schedule,today,rows);
+ const focus=plan?.topic;
+ const missed=focus&&rows.filter(r=>r.subjectId===focus.subjectId&&r.attempted>r.correct)
+   .sort((a,b)=>(b.attempted-b.correct)-(a.attempted-a.correct))[0];
  return <section aria-label="Exam readiness" className="rounded-2xl border-l-4 border-amber-400 bg-emerald-950 p-5 text-white md:p-7">
  <div className="flex flex-wrap items-center justify-between gap-4">
  <div><h2 className="font-display text-2xl font-bold">{exam.toUpperCase()} 2027 · {t.label}</h2>
@@ -52,15 +60,19 @@ function Desk({exam}:{exam:SchoolExam}){
  {plan&&<div className="mt-3 border-t border-emerald-700 pt-4">
  <h3 className="text-lg font-bold">Brie’s revision guide · {plan.phase.name}</h3>
  <p>{plan.phase.task}</p>
+ {missions&&focus&&<Mission key={focus.subjectId+today} weak={missed&&missed.attempted-missed.correct>=2?missed.topic:undefined} exam={exam} row={focus} today={today} days={t.days} provisional={!schedule.confirmed}/>}
+ {!missions&&missed&&missed.attempted-missed.correct>=2&&<Preview weak={missed.topic}/>}
+ {missions&&missed&&<Link className="inline-block py-3 underline" onClick={()=>void track('mission')} to={'/exam/practice?'+new URLSearchParams({mode:'drill',subject:missed.subjectId,topic:missed.topicId,review:'1',count:String(Math.min(5,missed.attempted-missed.correct))})}>Correct missed questions · {missed.topic}</Link>}
  {plan.remaining?<><p className="my-2">{plan.remaining} of {plan.goal} distinct practice questions left today{t.next?' for the next paper':''}.</p>
  <div className="flex flex-wrap gap-3">
  {plan.href!==plan.drill&&<Link className="inline-flex min-h-12 items-center underline" to={plan.href}>{plan.href==='/mock-exams'?'Choose a mock':'Browse past papers'}</Link>}
- <Link className="inline-flex min-h-12 items-center rounded-xl bg-amber-300 px-4 py-3 font-bold text-slate-950" to={plan.drill}>
+ <Link className="inline-flex min-h-12 items-center rounded-xl bg-amber-300 px-4 py-3 font-bold text-slate-950" onClick={()=>{if(missions)void track('mission')}} to={plan.drill}>
  {plan.topic.subject} · {plan.topic.topic} · Try {plan.count}</Link></div></>:<p>Today’s practice target is complete.</p>}
  <details><summary className="cursor-pointer py-3">My revision schedule</summary>
  {plan.timeline.map(p=><div className="flex flex-wrap justify-between gap-2 border-t border-emerald-700 py-3" key={p.name}>
  <strong>{p.name}</strong><span>{p.min===0?'From '+displayDate(schedule.start):displayDate(p.from<today?today:p.from)+' – '+displayDate(p.until)}</span></div>)}
  <p>Daily suggestions adapt to your answers. Practice limits still apply.</p></details>
  </div>}
+ {challenges&&<SchoolWeek exam={exam}/>}
  </section>
 }

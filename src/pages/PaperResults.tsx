@@ -56,6 +56,8 @@ interface AttemptResult {
   grade?: string | null;
 }
 
+import {Preview} from '@/growth/Preview';
+import {previews} from '@/growth/pilot';
 export default function PaperResults() {
   const { attemptId } = useParams<{ attemptId: string }>();
   const navigate = useNavigate();
@@ -253,6 +255,12 @@ export default function PaperResults() {
           </div>
         </div>
 
+        {previews && answers.length>0 && attempt.status!=='partially_graded' && <section className="mb-6 rounded-xl bg-white p-5 text-slate-900">
+          <h2 className="font-display text-lg font-bold">Review your pacing</h2>
+          <p>{incorrectCount} incorrect · {answers.filter(a=>!a.answer_text).length} blank · {Math.round(attempt.time_used/answers.length)} seconds per question on average.</p>
+          <p>{incorrectCount?'Redo your first missed question without looking at the solution.':'Check any blanks before starting another paper.'}</p>
+          <Preview paper={{missed:incorrectCount,total:answers.length,seconds:attempt.time_used}}/>
+        </section>}
         {/* Partially graded banner + retry */}
         {attempt.status === 'partially_graded' && (
           <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-8 flex items-center justify-between">
