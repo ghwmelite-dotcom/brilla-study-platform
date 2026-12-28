@@ -1,13 +1,13 @@
 import { it, expect, vi, afterEach } from 'vitest';
-import { daily, broadcast } from '../../../shared/community-daily';
+import { daily, broadcast, dayIndex, exerciseIndex } from '../../../shared/community-daily';
 import { telegramWebhookApp } from '../telegram';
 import { createMockD1 } from './helpers/mockD1';
 import { studyReply } from '../telegram-study';
 afterEach(() => vi.unstubAllGlobals());
-it('previews seven distinct channel posts with matching lesson links and answer feedback', () => {
+it('previews 90 distinct channel posts with matching lesson links and answer feedback', () => {
   const ids = new Set<string>();
-  for (let i = 0; i < 7; i++) {
-    const post = broadcast(i * 86400000);
+  for (let i = 0; i < 90; i++) {
+    const post = broadcast(Date.UTC(2026, 11, 29 + i, 16));
     ids.add(post.id);
     expect(post.text).toContain(daily[i].question);
     expect(post.reply_markup.inline_keyboard[0][0].url).toContain('?q=' + i + '&');
@@ -16,7 +16,22 @@ it('previews seven distinct channel posts with matching lesson links and answer 
         k === daily[i].key,
       );
   }
-  expect(ids.size).toBe(7);
+  expect(ids.size).toBe(90);
+  expect(new Set(daily.map(d => d.question)).size).toBe(90);
+  expect(daily).toHaveLength(90);
+  daily.forEach((d, i) => {
+    expect(d.exam).toBe(i % 2 ? 'WASSCE' : 'BECE');
+    expect(new Set(d.options).size).toBe(3);
+    expect(d.why.length).toBeGreaterThan(30);
+    expect(exerciseIndex(String(i))).toBe(i);
+  });
+  expect([0,1,2].map(k => daily.filter(d => d.key === k).length)).toEqual([30,30,30]);
+  for (const v of ['00','-1','90','01','1.0','89x','']) {
+    expect(exerciseIndex(v)).toBeUndefined();
+    expect(studyReply('/check_' + v + '_A')).toBeNull();
+  }
+  expect(dayIndex(Date.UTC(2026,11,29)-1)).toBe(89);
+  expect(dayIndex(Date.UTC(2026,11,29+90))).toBe(0);
 });
 it('only replies to enabled private study commands through the authenticated webhook', async () => {
   const send = vi.fn(async () => Response.json({ ok: true }));
@@ -38,13 +53,14 @@ it('only replies to enabled private study commands through the authenticated web
     );
   await call('/quiz', 'group');
   await call('/study', 'private', 'false');
-  await call('/check_9_A');
+  await call('/check_90_A');
   expect((await call('/quiz', 'private', 'true', 'bad')).status).toBe(401);
   expect(send).not.toHaveBeenCalled();
   await call('/quiz');
   await call('/study');
   await call('/check_0_B');
-  expect(send).toHaveBeenCalledTimes(3);
+  await call('/check_89_C');
+  expect(send).toHaveBeenCalledTimes(4);
   expect(JSON.stringify(send.mock.calls)).toContain('web_app');
   expect(JSON.stringify(send.mock.calls)).toContain('Correct.');
 });

@@ -4,7 +4,7 @@ compatibility_date = "2026-05-12"
 
 [vars]
 TELEGRAM_STUDY_ENABLED = "true"
-TELEGRAM_DAILY_ENABLED = "false"
+TELEGRAM_DAILY_ENABLED = "true"
 ENVIRONMENT = "production"
 COUNSELOR_BRIE_ENABLED = "true"
 AI_PROVIDER = "workers-ai"

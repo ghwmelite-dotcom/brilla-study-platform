@@ -5,7 +5,7 @@
 The Worker entry exports CommunityLive (SQLite migration community-v1) alongside the API.
 Apply D1 migration 644 and provision a private brilla-community-production bucket before switching the Worker.
 Private study commands are enabled. Public posting is separately gated by TELEGRAM_DAILY_ENABLED,
-off by default. The existing five-minute trigger completes both monitors before any optional
+enabled for @brillaprepchannel only. From 29 December 2026 the 90-day cycle alternates BECE and WASSCE, starting with BECE. Keep zero-based IDs stable for delayed answers. The channel button opens the public web exercise; /start or /study in @BrillaPrepCommunityBot opens the Mini App. The existing five-minute trigger completes both monitors before any optional
 16:00 UTC daily claim. Never retry an ambiguous claim automatically.
 The isolated rehearsal below describes the pre-integration environment.
 
