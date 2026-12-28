@@ -43,11 +43,11 @@ interface LibraryState {
   recentlyViewed: LibraryResource[];
 
   // Actions - Resource Loading
-  loadResources: (filters?: LibraryFilters, reset?: boolean) => Promise<void>;
+  loadResources: (filters?: LibraryFilters, requestedPage?: number) => Promise<void>;
   loadFeatured: () => Promise<void>;
   loadResource: (id: string) => Promise<void>;
   loadRelatedResources: (resourceId: string) => Promise<void>;
-  loadMore: () => Promise<void>;
+
   searchResources: (query: string) => Promise<void>;
 
   // Actions - Filters
@@ -82,6 +82,7 @@ interface LibraryState {
   reset: () => void;
 }
 
+let catalogueRequest = 0;
 const DEFAULT_FILTERS: LibraryFilters = {
   search: '',
   resourceType: 'all',
@@ -121,14 +122,11 @@ export const useLibraryStore = create<LibraryState>()(
       recentlyViewed: [],
 
       // Load resources with filters
-      loadResources: async (filters?: LibraryFilters, reset = true) => {
-        set({ isLoading: true, error: null });
-        if (reset) set({ page: 1 });
-
+      loadResources: async (filters?: LibraryFilters, page = 1) => {
+        const request = ++catalogueRequest;
+        const currentFilters = filters || get().filters;
+        set({ isLoading: true, error: null, filters: currentFilters, page });
         try {
-          const currentFilters = filters || get().filters;
-          const page = reset ? 1 : get().page;
-
           const params = new URLSearchParams();
           if (currentFilters.search) params.append('search', currentFilters.search);
           if (currentFilters.resourceType && currentFilters.resourceType !== 'all') params.append('type', currentFilters.resourceType);
@@ -145,51 +143,18 @@ export const useLibraryStore = create<LibraryState>()(
             pagination: { page: number; total: number; totalPages: number; hasMore: boolean };
           }>(`/library/resources?${params}`);
 
-          if (response.success && response.data) {
-            const newResources = reset
-              ? response.data.resources
-              : [...get().resources, ...response.data.resources];
-
-            set({
-              resources: newResources,
-              totalResources: response.data.pagination.total,
-              hasMore: response.data.pagination.hasMore,
-              filters: currentFilters,
-              isLoading: false,
-            });
-          } else {
-            // Fallback to demo data if API fails
-            let filtered = [...DEMO_RESOURCES];
-
-            if (currentFilters.search) {
-              const search = currentFilters.search.toLowerCase();
-              filtered = filtered.filter(r =>
-                r.title.toLowerCase().includes(search) ||
-                r.description?.toLowerCase().includes(search) ||
-                r.tags?.some(t => t.toLowerCase().includes(search))
-              );
-            }
-
-            if (currentFilters.resourceType && currentFilters.resourceType !== 'all') {
-              filtered = filtered.filter(r => r.resourceType === currentFilters.resourceType);
-            }
-
-            set({
-              resources: filtered,
-              totalResources: filtered.length,
-              hasMore: false,
-              filters: currentFilters,
-              isLoading: false,
-            });
-          }
-        } catch {
-          // Fallback to demo data on error
-          console.error('API error, using demo data');
+          if (request !== catalogueRequest) return;
+          if (!response.success || !response.data) throw new Error('Catalogue unavailable');
           set({
-            resources: DEMO_RESOURCES,
-            totalResources: DEMO_RESOURCES.length,
-            hasMore: false,
+            resources: response.data.resources,
+            totalResources: response.data.pagination.total,
+            hasMore: response.data.pagination.hasMore,
             isLoading: false,
+          });
+        } catch {
+          if (request === catalogueRequest) set({
+            resources: [], isLoading: false, hasMore: false,
+            error: 'Could not load this page of the library.',
           });
         }
       },
@@ -275,14 +240,6 @@ export const useLibraryStore = create<LibraryState>()(
           console.error('Failed to load related resources');
           set({ relatedResources: [] });
         }
-      },
-
-      loadMore: async () => {
-        const { page, hasMore, isLoading } = get();
-        if (!hasMore || isLoading) return;
-
-        set({ page: page + 1 });
-        await get().loadResources(undefined, false);
       },
 
       searchResources: async (query: string) => {

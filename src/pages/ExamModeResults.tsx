@@ -12,6 +12,8 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { cn } from '@/utils';
+import {Reading} from '@/components/library/Reading';
+import {readingEnabled,validId} from '@/components/library/readingPlan';
 import { UpgradeChoice } from '@/growth/UpgradeChoice';
 
 interface PracticeResult {
@@ -227,6 +229,10 @@ export default function ExamModeResults() {
             </div>
           </div>
 
+          {readingEnabled&&validId(retry.get('topic')??'')&&<Reading gaps={[{
+            topicId:retry.get('topic')!,subjectId:retry.get('subject')||undefined,
+            subject:'Practice',topic:'This drill',missed:results.filter(r=>!r.isCorrect).length
+          }]}/>}
           {state.exhausted && <UpgradeChoice reason="limit"/>}
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-3 animate-in slide-in-from-bottom duration-500 delay-600">

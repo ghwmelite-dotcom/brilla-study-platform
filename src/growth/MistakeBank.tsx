@@ -2,6 +2,8 @@ import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {api} from '@/lib/api';
 
+import {Reading} from '@/components/library/Reading';
+import {readingEnabled} from '@/components/library/readingPlan';
 import {NextStudy,type Activity} from './NextStudy';
 type Report={
  activity?:Activity;
@@ -44,6 +46,7 @@ export function MistakeBank(){
   <p>{w.days} study days · {w.correct} of {w.answers} answers correct{w.answers>0?' ('+Math.round(100*w.correct/w.answers)+'%)':''}</p>
   <p className="border-l-4 border-emerald-700 pl-3">{w.today>=5?'Daily challenge complete.': 'Daily challenge: answer '+(5-w.today)+' more today.'} {topics.length?'Brie suggests starting with '+topics[0].topic+'.':'Keep your skills sharp.'} <Link className="font-semibold underline" to="/my-plan">My plan</Link></p>
   <h3 className="font-semibold">Mistake Bank</h3>
+  {readingEnabled&&<Reading gaps={topics}/>}
   {topics.length?<><p className="text-sm">Your latest answer was incorrect. Answer correctly to clear it. Practice limits apply. Up to 30 topics from the past 180 days.</p>
    <ul className="divide-y">{topics.map(t=><li key={t.topicId}>
     <Link className="flex min-h-12 items-center justify-between gap-3 py-3 font-semibold text-emerald-800 underline" to={'/exam/practice?'+new URLSearchParams({mode:'drill',subject:t.subjectId,topic:t.topicId,review:'1',count:String(Math.min(5,t.missed))})}>

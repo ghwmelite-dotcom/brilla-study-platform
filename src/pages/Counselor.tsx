@@ -1,3 +1,9 @@
+import {Reading} from '@/components/library/Reading';
+import type {Gap} from '@/components/library/readingPlan';
+import {api} from '@/lib/api';
+import {useState} from 'react';
+import {BrieLesson,safeLesson} from '@/components/library/BrieLesson';
+import {brieEnabled,readingEnabled} from '@/components/library/readingPlan';
 import { useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -23,12 +29,26 @@ const counselorIcons: Record<CounselorType, React.ElementType> = {
   general: MessageSquare,
 };
 
+function BriePicks(){
+  const [gaps,set]=useState<Gap[]|null>();
+  const [busy,wait]=useState(false);
+  return <section>
+    <button className="min-h-12 font-semibold text-emerald-800 underline" disabled={busy} onClick={async()=>{
+      wait(true);
+      try{const r=await api.get<{topics:Gap[]}>('/growth/revision');set(r.data?.topics??null)}
+      catch{set(null)}finally{wait(false)}
+    }}>{busy?'Finding reading…':'Find library lessons for my recent mistakes'}</button>
+    {gaps===null?<p role="alert">Could not load recent topics. Try again.</p>:gaps?.length===0?<p>No recent mistakes to revisit.</p>:gaps&&<Reading gaps={gaps}/>}
+  </section>;
+}
+
 export function CounselorPage() {
   const { conversationId } = useParams();
   const {state}=useLocation();
   const topic=import.meta.env.VITE_P105_RETURN==='true'&&typeof state?.revisionTopic==='string'?state.revisionTopic.slice(0,120):'';
   const navigate = useNavigate();
   const { user } = useAuthStore();
+  const lesson=readingEnabled&&brieEnabled&&user?.role==='student'&&!conversationId?safeLesson(state?.lesson):null;
   const {
     conversations,
     currentConversation,
@@ -81,6 +101,8 @@ export function CounselorPage() {
         </p>
       </div>
 
+      {lesson&&<BrieLesson lesson={lesson}/>}
+      {readingEnabled&&brieEnabled&&user?.role==='student'&&!lesson&&<BriePicks key={user.id}/>}
       {/* Wellbeing Check-in Card */}
       {!todayWellbeingLog && (
         <div className="bg-gradient-to-r from-green-50 to-teal-50 rounded-xl p-6 border border-green-200">
