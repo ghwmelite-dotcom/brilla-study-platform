@@ -732,31 +732,33 @@ export function dayIndex(time = Date.now()) {
   const days = Math.floor((time - Date.UTC(2026, 11, 29)) / 86400000);
   return ((days % daily.length) + daily.length) % daily.length;
 }
+export function studyText(value: string) {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+export function studyHeading(i: number) {
+  const d = daily[i];
+  return `<b>${d.exam} · ${studyText(d.topic)}</b>\n<i>Study Minute · Day ${i + 1} of ${daily.length}</i>`;
+}
+
 export function lesson(i: number) {
   const d = daily[i];
-  return (
-    d.exam +
-    ' · ' +
-    d.topic +
-    '\n' +
-    d.question +
-    '\n' +
-    d.options.map((v, k) => 'ABC'[k] + '. ' + v).join('\n')
-  );
+  const answers = d.options.map((value, k) =>
+    `<b>${'ABC'[k]}.</b>  ${studyText(value)}`).join('\n');
+  return `${studyHeading(i)}\n\n${studyText(d.question)}\n\n${answers}`;
 }
+
 export function broadcast(time = Date.now()) {
   const i = dayIndex(time);
   return {
     id: 'daily-' + new Date(time).toISOString().slice(0, 10),
-    text: 'Study Minute · Day ' + (i + 1) + '/' + daily.length + '\n' + lesson(i) + '\nTap Open Study Minute to answer and see the solution. Free, no sign-in.\nFor the Telegram Mini App, send /start to @BrillaPrepCommunityBot.',
+    parse_mode: 'HTML',
+    text: lesson(i) + '\n\n<b>What’s your answer?</b>\nTap below to check it and see why. No sign-in needed.',
     reply_markup: {
       inline_keyboard: [
-        [
-          {
-            text: 'Open Study Minute',
-            url: 'https://brillaprep.org/study-minute?q=' + i + '&src=telegram-channel',
-          },
-        ],
+        [{ text: 'Open Study Minute', style: 'primary',
+          url: 'https://brillaprep.org/study-minute?q=' + i + '&src=telegram-channel' }],
+        [{ text: 'Practise in the Telegram bot', url: 'https://t.me/BrillaPrepCommunityBot' }],
       ],
     },
   };

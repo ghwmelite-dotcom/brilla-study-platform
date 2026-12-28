@@ -1,5 +1,5 @@
 import { it, expect, vi, afterEach } from 'vitest';
-import { daily, broadcast, dayIndex, exerciseIndex } from '../../../shared/community-daily';
+import { studyText, daily, broadcast, dayIndex, exerciseIndex } from '../../../shared/community-daily';
 import { telegramWebhookApp } from '../telegram';
 import { createMockD1 } from './helpers/mockD1';
 import { studyReply } from '../telegram-study';
@@ -9,10 +9,16 @@ it('previews 90 distinct channel posts with matching lesson links and answer fee
   for (let i = 0; i < 90; i++) {
     const post = broadcast(Date.UTC(2026, 11, 29 + i, 16));
     ids.add(post.id);
-    expect(post.text).toContain(daily[i].question);
+    expect(post.parse_mode).toBe('HTML');
+    for (const letter of 'ABC') {
+      const reply = studyReply(letter + ' · Day ' + (i + 1));
+      expect(reply).toEqual(studyReply('/check_' + i + '_' + letter));
+      expect(reply?.text).toContain(studyText(daily[i].why));
+    }
+    expect(post.text).toContain(studyText(daily[i].question));
     expect(post.reply_markup.inline_keyboard[0][0].url).toContain('?q=' + i + '&');
     for (let k = 0; k < 3; k++)
-      expect(studyReply('/check_' + i + '_' + 'ABC'[k])?.text.startsWith('Correct.')).toBe(
+      expect(studyReply('/check_' + i + '_' + 'ABC'[k])?.text.startsWith('<b>Correct.')).toBe(
         k === daily[i].key,
       );
   }
@@ -63,4 +69,28 @@ it('only replies to enabled private study commands through the authenticated web
   expect(send).toHaveBeenCalledTimes(4);
   expect(JSON.stringify(send.mock.calls)).toContain('web_app');
   expect(JSON.stringify(send.mock.calls)).toContain('Correct.');
+});
+
+it('installs and verifies the default production menu, not a single-user override', async () => {
+  const send = vi.fn(async () => Response.json({ ok: true, result: true }))
+    .mockResolvedValueOnce(Response.json({ ok: true, result: {type:'commands'} }))
+    .mockResolvedValueOnce(Response.json({ ok: true, result: true }))
+    .mockResolvedValueOnce(Response.json({ ok: true, result: {
+      type:'web_app', text:'Study Minute', web_app:{url:'https://brillaprep.org/study-minute?src=telegram-menu'}
+    }}));
+  vi.stubGlobal('fetch', send);
+  const start = () => telegramWebhookApp.request('/webhook', {
+    method:'POST', headers:{'Content-Type':'application/json','X-Telegram-Bot-Api-Secret-Token':'test'},
+    body:JSON.stringify({message:{chat:{id:44,type:'private'},text:'/start'}}),
+  }, { DB:createMockD1([]), ENVIRONMENT:'production', TELEGRAM_BOT_USERNAME:'BrillaPrepCommunityBot',
+       TELEGRAM_BOT_TOKEN:'local', TELEGRAM_STUDY_ENABLED:'true', TELEGRAM_WEBHOOK_SECRET:'test' });
+  await start();
+  await start();
+  const calls = send.mock.calls as unknown as [string,{body:string}][];
+  expect(calls.map(([url])=>url.split('/').pop())).toEqual([
+    'getChatMenuButton','setChatMenuButton','getChatMenuButton','sendMessage','sendMessage'
+  ]);
+  expect(JSON.parse(calls[1][1].body)).toEqual({menu_button:{
+    type:'web_app',text:'Study Minute',web_app:{url:'https://brillaprep.org/study-minute?src=telegram-menu'}
+  }});
 });

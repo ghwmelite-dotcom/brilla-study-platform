@@ -1,4 +1,4 @@
-import {studyReply} from './telegram-study';
+import { studyMenu, studyReply } from './telegram-study';
 import { Hono } from 'hono';
 import { constantTimeEqual } from './auth-middleware';
 import { awardPoints } from './points';
@@ -12,6 +12,7 @@ import { createNotification } from './notifications';
 
 export interface TelegramEnv {
   DB: D1Database;
+  ENVIRONMENT?: string;
   TELEGRAM_STUDY_ENABLED?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
@@ -50,6 +51,23 @@ export async function telegramApi(
   }
 }
 
+// Install the default once per deployment as needed, never per student.
+let menuReady: Promise<boolean> | undefined;
+async function ensureStudyMenu(env: TelegramEnv) {
+  const read = async () => {
+    const response = await telegramApi(env, 'getChatMenuButton', {});
+    const body = response.result as { ok?: boolean; result?: {type: string; text?: string; web_app?: {url: string}} } | null;
+    return response.ok && body?.ok ? body.result : undefined;
+  };
+  const matches = (menu: Awaited<ReturnType<typeof read>>) =>
+    menu?.type === studyMenu.type && menu.text === studyMenu.text && menu.web_app?.url === studyMenu.web_app.url;
+  const current = await read();
+  if (matches(current)) return true;
+  if (!current || !['commands', 'default'].includes(current.type)) return false;
+  const saved = await telegramApi(env, 'setChatMenuButton', { menu_button: studyMenu });
+  return saved.ok && matches(await read());
+}
+
 export const telegramWebhookApp = new Hono<{ Bindings: TelegramEnv }>();
 
 telegramWebhookApp.post('/webhook', async (c) => {
@@ -74,13 +92,21 @@ telegramWebhookApp.post('/webhook', async (c) => {
     const exercise = study ? studyReply(start ? '/study' : command) : null;
     if (start || exercise) {
       const notifications = 'To connect notifications, open Settings → Notifications in BrillaPrep and use your personal Telegram link.';
+      if (start && study && c.env.ENVIRONMENT === 'production' &&
+          c.env.TELEGRAM_BOT_USERNAME === 'BrillaPrepCommunityBot') {
+        menuReady ??= ensureStudyMenu(c.env);
+        if (!(await menuReady)) {
+          menuReady = undefined;
+          console.warn('Study Minute menu could not be verified');
+        }
+      }
       const welcome = study
-        ? 'Welcome to BrillaPrep! Open Study Minute for a daily exercise or send /quiz to practise here. No account link needed.'
+        ? '<b>Welcome to BrillaPrep!</b>\n<i>BECE and WASSCE · One free question a day</i>\n\n<b>Open Study Minute</b> to try today’s question and see the solution. No sign-in needed.\n\n<b>Prefer to stay in chat?</b>\n/quiz  ·  Answer here\n/study  ·  Open today’s exercise'
         : 'Welcome to BrillaPrep! You can receive study notifications here.';
       await telegramApi(c.env, 'sendMessage', {
         chat_id: chatId,
         ...(exercise ?? { reply_markup: { inline_keyboard: [[{ text: 'Open BrillaPrep', url: 'https://brillaprep.org/' }]] } }),
-        ...(start ? { text: welcome + '\n\n' + notifications } : {}),
+        ...(start ? { text: welcome + '\n\n' + (study ? '<i>' + notifications + '</i>' : notifications) } : {}),
       });
     }
     return c.json({ ok: true });

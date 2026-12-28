@@ -13493,9 +13493,9 @@ export default {
       // Both monitors finish first. No new trigger or payment job changes.
       if (env.TELEGRAM_DAILY_ENABLED === 'true' && env.TELEGRAM_STUDY_ENABLED === 'true' &&
           env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_PLATFORM_CHANNEL_ID === '@brillaprepchannel') {
-        ctx.waitUntil(stageStudyPost(env.DB, event.scheduledTime, async ({ text, reply_markup }) => {
+        ctx.waitUntil(stageStudyPost(env.DB, event.scheduledTime, async ({ text, reply_markup, parse_mode }) => {
           const sent = await telegramApi(env, 'sendMessage', {
-            chat_id: env.TELEGRAM_PLATFORM_CHANNEL_ID, text, reply_markup,
+            chat_id: env.TELEGRAM_PLATFORM_CHANNEL_ID, text, reply_markup, parse_mode,
           });
           return sent.ok && (sent.result as { ok?: boolean } | null)?.ok === true;
         }).then(state => {
