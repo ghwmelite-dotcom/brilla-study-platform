@@ -1,42 +1,44 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X, Search, Plus, Users, MessageSquare, Hash } from 'lucide-react';
 import { useChatStore } from '@/stores/chatStore';
 import { cn } from '@/utils';
 import { ChatRoomList } from './ChatRoomList';
 import { ChatRoom } from './ChatRoom';
 import { ChatCreateRoom } from './ChatCreateRoom';
-import { ChatUserSearch } from './ChatUserSearch';
+import { Subjects } from './Subjects';
+import { useAuthStore } from '@/stores/authStore';
 
 type Tab = 'chats' | 'rooms' | 'people';
 
 export function ChatSidebar() {
-  const {
-    isChatOpen,
-    closeChat,
-    activeRoomId,
-    activeTab,
-    setActiveTab,
-    searchQuery,
-    setSearchQuery,
-  } = useChatStore();
+  const { isChatOpen, closeChat, activeRoomId, activeTab, setActiveTab, searchQuery, setSearchQuery } =
+    useChatStore();
 
   const [showCreateRoom, setShowCreateRoom] = useState(false);
 
+  const admin = useAuthStore((s) => s.user?.role === 'admin');
+  const error = useChatStore((s) => s.connectionError);
+  useEffect(() => {
+    localStorage.removeItem('brilla-chat');
+    const resume = () => {
+      const chat = useChatStore.getState();
+      for (const item of chat.pending) if (item.state === 'queued') void chat.retry(item.clientId);
+    };
+    window.addEventListener('online', resume);
+    return () => window.removeEventListener('online', resume);
+  }, []);
   if (!isChatOpen) return null;
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     { id: 'chats', label: 'Chats', icon: <MessageSquare className="w-4 h-4" /> },
     { id: 'rooms', label: 'Rooms', icon: <Hash className="w-4 h-4" /> },
-    { id: 'people', label: 'People', icon: <Users className="w-4 h-4" /> },
+    { id: 'people', label: 'Subjects', icon: <Users className="w-4 h-4" /> },
   ];
 
   return (
     <>
       {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/30 z-[55] lg:hidden"
-        onClick={closeChat}
-      />
+      <div className="fixed inset-0 bg-black/30 z-[55] lg:hidden" onClick={closeChat} />
 
       {/* Chat panel */}
       <div
@@ -47,9 +49,17 @@ export function ChatSidebar() {
           // Desktop: fixed panel on left
           'sm:inset-auto sm:left-4 sm:bottom-4 sm:top-auto',
           'sm:w-[400px] sm:h-[min(700px,calc(100vh-2rem))] sm:rounded-xl',
-          'max-h-[100dvh] sm:max-h-none'
+          'max-h-[100dvh] sm:max-h-none',
         )}
       >
+        {error && (
+          <p role="alert" className="p-3 text-sm text-red-800 bg-red-50">
+            {error}{' '}
+            <button className="underline" onClick={() => useChatStore.getState().clearError()}>
+              Dismiss
+            </button>
+          </p>
+        )}
         {/* Header */}
         <div className="flex items-center justify-between p-3 sm:p-4 border-b border-neutral-200 bg-gradient-to-r from-secondary to-accent sm:rounded-t-xl shrink-0">
           <div className="flex items-center gap-3">
@@ -61,17 +71,14 @@ export function ChatSidebar() {
               <p className="text-xs text-white/80">Connect with students</p>
             </div>
           </div>
-          <button
-            onClick={closeChat}
-            className="p-2 hover:bg-white/20 rounded-full transition-colors"
-          >
+          <button onClick={closeChat} className="p-2 hover:bg-white/20 rounded-full transition-colors">
             <X className="w-5 h-5 text-white" />
           </button>
         </div>
 
         {/* Active room view or room list */}
         {activeRoomId ? (
-          <ChatRoom />
+          <ChatRoom key={activeRoomId} />
         ) : (
           <>
             {/* Tabs */}
@@ -84,7 +91,7 @@ export function ChatSidebar() {
                     'flex-1 flex items-center justify-center gap-2 py-3 text-sm font-medium transition-colors',
                     activeTab === tab.id
                       ? 'text-primary border-b-2 border-primary'
-                      : 'text-neutral-500 hover:text-neutral-700'
+                      : 'text-neutral-500 hover:text-neutral-700',
                   )}
                 >
                   {tab.icon}
@@ -103,10 +110,10 @@ export function ChatSidebar() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={
                     activeTab === 'people'
-                      ? 'Search users...'
+                      ? 'Subject or programme'
                       : activeTab === 'rooms'
-                      ? 'Search rooms...'
-                      : 'Search chats...'
+                        ? 'Search rooms...'
+                        : 'Search chats...'
                   }
                   className="w-full pl-10 pr-4 py-2 bg-neutral-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
@@ -115,15 +122,11 @@ export function ChatSidebar() {
 
             {/* Content */}
             <div className="flex-1 overflow-y-auto">
-              {activeTab === 'people' ? (
-                <ChatUserSearch />
-              ) : (
-                <ChatRoomList type={activeTab === 'rooms' ? 'public' : 'all'} />
-              )}
+              {activeTab === 'people' ? <Subjects /> : <ChatRoomList type="all" />}
             </div>
 
             {/* Create room button (for rooms tab) */}
-            {activeTab === 'rooms' && (
+            {admin && activeTab === 'rooms' && (
               <div className="p-3 border-t border-neutral-200 shrink-0">
                 <button
                   onClick={() => setShowCreateRoom(true)}
@@ -134,7 +137,6 @@ export function ChatSidebar() {
                 </button>
               </div>
             )}
-
           </>
         )}
       </div>

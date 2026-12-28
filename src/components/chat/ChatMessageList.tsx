@@ -11,9 +11,10 @@ interface ChatMessageListProps {
 export function ChatMessageList({ messages, currentUserId }: ChatMessageListProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  const tail = messages.at(-1)?.id;
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [tail]);
 
   if (messages.length === 0) {
     return (

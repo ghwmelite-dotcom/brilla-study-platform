@@ -52,7 +52,8 @@ export function configurePagesHeaders(source, configuredUrl, deploymentTarget) {
     );
   }
 
-  const output = source.replaceAll(PRODUCTION_API_ORIGIN, apiOrigin);
+  const output = source.replaceAll(PRODUCTION_API_ORIGIN, apiOrigin)
+    .replaceAll(PRODUCTION_API_ORIGIN.replace('https:', 'wss:'), apiOrigin.replace('https:', 'wss:'));
   const targetCount = output.split(apiOrigin).length - 1;
   if (targetCount !== EXPECTED_API_ORIGIN_REFERENCES) {
     throw new Error(

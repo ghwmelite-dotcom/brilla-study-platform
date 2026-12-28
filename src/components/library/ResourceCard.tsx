@@ -1,3 +1,4 @@
+import {Discuss} from '@/components/chat/Discuss';
 import {insightsEnabled} from './PremiumPreview';
 import {original} from './readingPlan';
 import { useState } from 'react';
@@ -118,6 +119,7 @@ export function ResourceCard({
           </div>
         </div>
         {preview}
+        {resource.subject&&<Discuss kind="reading" id={resource.id}/>}
         {resource.rating && (
           <div className="flex items-center gap-1 text-amber-500">
             <Star className="w-3 h-3 fill-current" />
@@ -230,6 +232,7 @@ export function ResourceCard({
         )}
 
         {preview}
+        {resource.subject&&<Discuss kind="reading" id={resource.id}/>}
         {/* Stats */}
         <div className="flex items-center justify-between text-xs text-neutral-500">
           <div className="flex items-center gap-3">

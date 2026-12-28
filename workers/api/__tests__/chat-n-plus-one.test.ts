@@ -174,7 +174,7 @@ function messagesDb() {
     },
     // Batched reply-to lookup over distinct reply_to ids
     {
-      match: /WHERE cm\.id IN \(/,
+      match: /WHERE cm\.room_id=\? AND cm\.is_deleted=0 AND cm\.id IN \(/,
       all: () => ({ results: [{ id: 'msg_1', content: 'hello', sender_name: 'Ama' }] }),
     },
     // Last-read update
@@ -197,9 +197,9 @@ describe('GET /rooms/:id/messages batched reactions/replies (Task 16)', () => {
     expect(reactions[0].sql).toMatch(/GROUP BY message_id, emoji/);
     expect(reactions[0].binds).toEqual(['msg_2', 'msg_1']);
 
-    const replies = calls.filter((c) => /WHERE cm\.id IN \(/.test(c.sql));
+    const replies = calls.filter((c) => /WHERE cm\.room_id=\? AND cm\.is_deleted=0 AND cm\.id IN \(/.test(c.sql));
     expect(replies).toHaveLength(1);
-    expect(replies[0].binds).toEqual(['msg_1']);
+    expect(replies[0].binds).toEqual(['room_1','msg_1']);
   });
 
   it('stitches reactions and replyTo back per message, chronological order preserved', async () => {

@@ -1,3 +1,4 @@
+import {studyReply} from './telegram-study';
 import { Hono } from 'hono';
 import { constantTimeEqual } from './auth-middleware';
 import { awardPoints } from './points';
@@ -11,6 +12,7 @@ import { createNotification } from './notifications';
 
 export interface TelegramEnv {
   DB: D1Database;
+  TELEGRAM_STUDY_ENABLED?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
   TELEGRAM_PLATFORM_CHANNEL_ID?: string;
@@ -61,6 +63,13 @@ telegramWebhookApp.post('/webhook', async (c) => {
   const msg = update?.message;
   const text: string = msg?.text ?? '';
   const chatId = msg?.chat?.id != null ? String(msg.chat.id) : null;
+  if(c.env.TELEGRAM_STUDY_ENABLED==='true' && msg?.chat?.type==='private' && chatId && typeof text==='string'){
+    const reply=studyReply(text.trim());
+    if(reply){
+      await telegramApi(c.env,'sendMessage',{chat_id:chatId,...reply});
+      return c.json({ok:true});
+    }
+  }
   if (!msg || !chatId || !text.startsWith('/start')) return c.json({ ok: true });
 
   const token = text.slice(6).trim();
