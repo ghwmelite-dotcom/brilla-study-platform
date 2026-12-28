@@ -216,7 +216,7 @@ export function ResourceViewerModal({
       const blocks = file?.text?.trim().split(/\r?\n\r?\n/);
       if (!blocks || blocks.length !== 12 || blocks[2] !== '## Key idea' ||
           blocks[4] !== '## Worked example' || blocks[7] !== '## Your turn' ||
-          blocks[9] !== '## Check your reasoning' || blocks[11] !== 'Draft · ' + resource.id) {
+          blocks[9] !== '## Check your reasoning' || !['Original · ' + resource.id, 'Draft · ' + resource.id].includes(blocks[11])) {
         return <p role="alert">This study card could not be read.</p>;
       }
       return (
