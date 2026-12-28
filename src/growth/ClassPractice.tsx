@@ -1,7 +1,9 @@
 import {useState,useEffect} from 'react';
 import {Link,useLocation} from 'react-router-dom';
+import {ContinueClass,handoffEnabled} from './ClassHandoff';
 import {useAuthStore} from '@/stores/authStore';
 import {api} from '@/lib/api';
+import {StudyReport,readinessReport} from './StudyReport';
 import {dailySet,grade} from '../../shared/readiness';
 
 type SetInfo={exam:string;subject:string;day:string};
@@ -45,16 +47,19 @@ function Practice({initial}:{initial:string}){
   {!info?<form className="flex flex-wrap gap-3" onSubmit={e=>{e.preventDefault();location.hash=code;location.reload()}}>
    <input aria-label="Teacher code" className="min-h-12 min-w-0 rounded-lg border px-3" required pattern="[0-9A-F]{12}" maxLength={12} placeholder="12-character code" value={code} onChange={e=>edit(e.target.value.trim().toUpperCase())}/>
    <button className={button} disabled={busy}>Open practice</button>
-  </form>:<><p>{info.exam} · {info.subject}</p>
+  </form>:<>{(!result||!readinessReport)&&<p>{info.exam} · {info.subject}</p>}
   {item&&<fieldset key={answers.length} className="space-y-3">
    <legend>{answers.length+1} / 5 · {item.prompt}</legend>
    {item.options.map((o,i)=><button key={i} className="block min-h-12 w-full rounded-lg border px-3 text-left hover:bg-emerald-50" onClick={()=>select([...answers,i])}>{o}</button>)}
   </fieldset>}
-  {result&&<><h2 className="text-xl font-bold">{result.total} / 5 correct</h2>
-   {items.map((q,i)=><p key={i}>{answers[i]===q.key?'Correct':'Review'} · {q.prompt} <strong>{q.options[q.key]}</strong></p>)}
+  {result&&<>{readinessReport&&info?<StudyReport attempt={{exam:info.exam,subject:info.subject,answers,dayKey:info.day}}/>:<h2 className="text-xl font-bold">{result.total} / 5 correct</h2>}
+   {!role&&handoffEnabled&&info&&<ContinueClass code={code} attempt={{exam:info.exam,subject:info.subject,dayKey:info.day,answers}}/>}
+   <details open={!handoffEnabled}><summary className="cursor-pointer py-3 font-semibold">Review answers</summary>
+    {items.map((q,i)=><p className="py-2" key={i}>{answers[i]===q.key?'Correct':'Review'} · {q.prompt} <strong>{q.options[q.key]}</strong></p>)}
+   </details>
    {role==='student'&&!sent&&<><p>Optional: share your first result. Brilla records it against your account. Your teacher sees group counts only.</p>
     <button className={button} disabled={busy} onClick={submit}>Share result with teacher</button></>}
-   {!role&&<><p>Keep your code. After signing up, reopen the exercise and try again to share a result.</p><Link className={button} to="/register">Create free account</Link></>}
+   {!role&&!handoffEnabled&&<><p>Keep your code. After signing up, reopen the exercise and try again to share a result.</p><Link className={button} to="/register">Create free account</Link></>}
   </>}</>}
   <Link className="block py-3 underline" to={role?'/dashboard':'/'}>Back to BrillaPrep</Link>
  </main>;

@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { grade,type Attempt } from '../../shared/readiness';
 import { api } from '@/lib/api';
 import { draftKey } from './Readiness';
+import {ReturnClass,forgetClass,handoffEnabled,pendingClass} from './ClassHandoff';
 
+import {StudyReport,readinessReport} from './StudyReport';
 type Plan=Attempt & {version:string;completed:number};
 export function draft(id:string):Attempt|null{
   try{
@@ -13,13 +15,22 @@ export function draft(id:string):Attempt|null{
 }
 
 export function Revision({id}:{id:string}){
-  const [pending,offer]=useState(()=>draft(id));
+  const [saved,clear]=useState(()=>handoffEnabled?pendingClass(id):null);
+  const [pending,offer]=useState(()=>saved?.attempt??draft(id));
+  function discard(){
+    if(saved){forgetClass(saved);clear(null)}
+    else try{localStorage.removeItem(draftKey)}catch{/* unavailable */}
+    offer(null);
+  }
   const [plan,set]=useState<Plan|null>();
   const [busy,lock]=useState(false);
   const [error,warn]=useState('');
   useEffect(()=>{
-    if(location.hash==='#revision')document.getElementById('revision')?.scrollIntoView();
-  },[]);
+    if(saved||location.hash==='#revision')document.getElementById('revision')?.scrollIntoView?.();
+    if(!saved)return;
+    const timer=setTimeout(()=>{forgetClass(saved);clear(null);offer(null)},Math.max(0,saved.expires-Date.now()));
+    return ()=>clearTimeout(timer);
+  },[saved]);
   useEffect(()=>{
     let alive=true;
     void api.get<Plan|null>('/growth/plan').then(r=>{
@@ -36,7 +47,8 @@ export function Revision({id}:{id:string}){
         const r=await api.post<Pick<Plan,'version'|'completed'>>('/growth/plan',{...pending,version:plan?.version});
         if(!r.data)throw Error();
         set({...pending,...r.data});offer(null);
-        try{localStorage.removeItem(draftKey)}catch{/* Private browsing */}
+        if(saved)forgetClass(saved);
+        else try{localStorage.removeItem(draftKey)}catch{/* Private browsing */}
       }else if(day!==undefined && plan){
         const r=await api.post<{completed:number}>('/growth/plan',{version:plan.version,day,done:!(plan.completed & (1<<day))});
         if(!r.data)throw Error();
@@ -45,13 +57,16 @@ export function Revision({id}:{id:string}){
     }catch{warn('Could not save. Refresh to check progress and retry.')}
     finally{lock(false)}
   }
+  const report=pending??plan;
   const result=plan&&grade(plan);
   if(!plan&&!pending&&!error)return <Link className="block py-3 font-semibold text-primary dark:text-primary-light" to="/readiness">Take a free readiness check for a 14-day revision plan →</Link>;
   return <section id="revision" className="scroll-mt-24 rounded-2xl bg-primary-50 p-6 text-neutral-900 space-y-4">
     <h2 className="font-display text-xl font-bold">Counselor Brie · 14-day revision</h2>
     {pending && <div><p>Is this your {pending.exam} {pending.subject} check ({grade(pending)?.total}/{pending.answers.length})?</p>
       <button disabled={busy||plan===undefined} className="mt-2 rounded-xl bg-primary px-5 py-3 text-white" onClick={()=>update()}>{plan?'Replace plan and reset progress':'Save to my account and start'}</button>
-      <button className="p-3 underline" disabled={busy} onClick={()=>{offer(null);localStorage.removeItem(draftKey)}}>Discard</button></div>}
+      <button className="p-3 underline" disabled={busy} onClick={discard}>Discard</button></div>}
+    {saved&&<ReturnClass saved={saved}/>}
+    {readinessReport&&report&&<StudyReport attempt={report}/>}
     {error && <p role="alert">{error}</p>}
     {plan && result && <>
       <p>{plan.exam} · {plan.subject} · {result.total}/{plan.answers.length}. {result.total===plan.answers.length?'Keep building speed.':'Start with '+result.topics[0].name+' ('+result.topics[0].score+'/'+(plan.answers.length/5)+').'} Tick each task after completing it.</p>

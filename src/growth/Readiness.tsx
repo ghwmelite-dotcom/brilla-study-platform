@@ -1,4 +1,5 @@
 import { worked } from './worked';
+import {StudyReport,readinessReport} from './StudyReport';
 import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {Scorecard,challengePath} from './Challenge';
@@ -71,10 +72,10 @@ export default function Readiness(){
           <button className={action} onClick={()=>{start(true)}}>Start free check</button>
         </> : result ? <>
           {dayKey?<Scorecard key={user?.id} exam={exam} subject={subject} total={result.total} day={dayKey} student={user?.role==='student'?user.id:undefined} referral={ref}/>:<h1 aria-live="polite" className="text-3xl font-bold">{exam} · {subject} — {result.total}/{size}</h1>}
-          <p>{result.total===size?'Full marks. Keep these skills sharp.':'Revise first: '+result.topics.filter(t=>t.score===result.topics[0].score).map(t=>t.name).join(', ')}</p>
+          {readinessReport?<StudyReport attempt={{exam,subject,answers,dayKey}}/>:<p>{result.total===size?'Full marks. Keep these skills sharp.':'Revise first: '+result.topics.filter(t=>t.score===result.topics[0].score).map(t=>t.name).join(', ')}</p>}
           {result.topics[4].score>result.topics[0].score && <p>Strongest: {result.topics.filter(t=>t.score===result.topics[4].score).map(t=>t.name).join(', ')}</p>}
           {dayKey&&stored&&<Link className={action} to={user?'/dashboard#revision':'/register'+(ref?'?ref='+encodeURIComponent(ref):'')}>{user?'Start my revision plan':'Register to save my plan'}</Link>}
-          {result.topics.map(t=><div key={t.name} className="flex justify-between border-b pb-2"><span>{t.name}</span><strong>{t.score}/{size/5}</strong></div>)}
+          {!readinessReport&&result.topics.map(t=><div key={t.name} className="flex justify-between border-b pb-2"><span>{t.name}</span><strong>{t.score}/{size/5}</strong></div>)}
           <details open={quick}><summary className="cursor-pointer py-3">Review answers</summary>{items.map((q,i)=><p key={q.prompt} className="py-3">{q.prompt}<br/>Your choice: {q.options[answers[i]]} · Answer: {q.options[q.key]}{quick && !daily && <span className="block text-sm text-slate-700">{worked(exam,subject,i)}</span>}</p>)}</details>
           {stored ? <><p>Open your student dashboard on this browser within 24 hours to save your result and start Counselor Brie’s 14-day plan.</p>
           {!dayKey&&<Link className={action} to={user?'/dashboard':'/register'+(ref?'?ref='+encodeURIComponent(ref):'')}>{user?'Go to my dashboard':'Register to save my plan'}</Link>}
