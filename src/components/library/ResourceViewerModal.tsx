@@ -19,6 +19,7 @@ import {
   Loader2,
   Pencil,
 } from 'lucide-react';
+import { fetchWithAuth, getApiUrl } from '@/lib/api';
 import { cn } from '@/utils';
 import { Button } from '@/components/common';
 import { PDFViewer } from './PDFViewer';
@@ -118,7 +119,30 @@ export function ResourceViewerModal({
     };
   }, [isOpen, isFullscreen, onClose]);
 
+  const [file, setFile] = useState<{source: string; url: string; text?: string}>();
+  const source = resource?.contentUrl || '';
+  const internal = source.match(/\/api\/library\/files\/resources\/[\w.-]+$/)?.[0];
+  useEffect(() => {
+    setFile(undefined);
+    if (!isOpen || !internal) return;
+    const controller = new AbortController();
+    let url = '';
+    fetchWithAuth(getApiUrl(internal), { signal: controller.signal, redirect: 'error' })
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
+        url = URL.createObjectURL(blob);
+        const text = internal.endsWith('.md') && blob.size <= 64 * 1024 ? await blob.text() : undefined;
+        if (!controller.signal.aborted) setFile({source, url, text});
+      }).catch(() => {
+        if (!controller.signal.aborted) setFile({source, url: ''});
+      });
+    return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
+  }, [internal, source, isOpen]);
   if (!isOpen || !resource) return null;
+  const content = internal ? (file?.source === source ? file.url : undefined)
+    : (/^https:\/\//i.test(source) ? source : '');
 
   const Icon = typeIcons[resource.resourceType];
   const typeColor = typeColors[resource.resourceType];
@@ -134,9 +158,17 @@ export function ResourceViewerModal({
   };
 
   const handleDownload = () => {
+    if (!content) return;
     onDownload?.(resource);
+    if (internal) {
+      const a = document.createElement('a');
+      a.href = content;
+      a.download = resource.title + '.' + internal.split('.').pop();
+      a.click();
+      return;
+    }
     // Open in new tab for download
-    window.open(resource.contentUrl, '_blank');
+    window.open(content, '_blank', 'noopener,noreferrer');
   };
 
   const handleShare = async () => {
@@ -175,15 +207,43 @@ export function ResourceViewerModal({
   const canDelete = canModify && onDelete;
 
   // Check if download is allowed
-  const canDownload = resource.isDownloadable !== false;
+  const canDownload = !!content && resource.isDownloadable !== false;
 
   const renderContent = () => {
+    if (content === undefined) return <p role="status">Loading study file…</p>;
+    if (!content) return <p role="alert">{!source && resource.accessLevel !== 'free' ? 'Premium access required.' : 'Study file unavailable. Please reopen to retry.'}</p>;
+    if (resource.id.startsWith('bp12-') && internal?.endsWith('.md')) {
+      const blocks = file?.text?.trim().split(/\r?\n\r?\n/);
+      if (!blocks || blocks.length !== 12 || blocks[2] !== '## Key idea' ||
+          blocks[4] !== '## Worked example' || blocks[7] !== '## Your turn' ||
+          blocks[9] !== '## Check your reasoning' || !['Original · ' + resource.id, 'Draft · ' + resource.id].includes(blocks[11])) {
+        return <p role="alert">This study card could not be read.</p>;
+      }
+      return (
+        <article key={resource.id} aria-label="BrillaPrep Original"
+          className="flex-1 overflow-y-auto space-y-4 p-5 sm:p-8 text-neutral-900 leading-relaxed break-words">
+          <p className="text-sm text-neutral-600">{blocks[1]}</p>
+          <h3 className="font-semibold">Key idea</h3>
+          <p>{blocks[3]}</p>
+          <section className="space-y-2 p-4 rounded-xl bg-neutral-50">
+            <h3 className="font-semibold">Worked example</h3>
+            <p>{blocks[5]}</p><p>{blocks[6]}</p>
+          </section>
+          <h3 className="font-semibold">Your turn</h3>
+          <p>{blocks[8]}</p>
+          <details className="rounded-xl border border-neutral-200 px-4">
+            <summary className="py-3 font-semibold cursor-pointer">Show model answer</summary>
+            <p className="pb-4">{blocks[10]}</p>
+          </details>
+        </article>
+      );
+    }
     switch (resource.resourceType) {
       case 'pdf':
         return (
           <div className={cn('flex-1 overflow-hidden', isFullscreen ? 'fixed inset-0 z-50 bg-black' : '')}>
             <PDFViewer
-              url={resource.contentUrl}
+              url={content}
               title={resource.title}
               onProgress={setProgress}
               onDownload={handleDownload}
@@ -197,7 +257,7 @@ export function ResourceViewerModal({
         return (
           <div className={cn('flex-1 bg-black flex items-center justify-center', isFullscreen && 'fixed inset-0 z-50')}>
             <video
-              src={resource.contentUrl}
+              src={content}
               controls
               controlsList={canDownload ? undefined : 'nodownload'}
               className="max-w-full max-h-full"
@@ -221,7 +281,7 @@ export function ResourceViewerModal({
             </div>
             <h3 className="text-xl font-semibold text-neutral-900 mb-4">{resource.title}</h3>
             <audio
-              src={resource.contentUrl}
+              src={content}
               controls
               controlsList={canDownload ? undefined : 'nodownload'}
               className="w-full max-w-md"
@@ -241,10 +301,10 @@ export function ResourceViewerModal({
         return (
           <div className={cn('flex-1', isFullscreen && 'fixed inset-0 z-50 bg-white')}>
             <iframe
-              src={resource.contentUrl}
+              src={content}
               title={resource.title}
               className="w-full h-full border-0"
-              sandbox="allow-scripts allow-same-origin"
+              sandbox="allow-scripts"
             />
           </div>
         );
@@ -255,7 +315,7 @@ export function ResourceViewerModal({
             <ExternalLink className="w-24 h-24 text-neutral-300 mb-6" />
             <h3 className="text-xl font-semibold text-neutral-900 mb-2">External Resource</h3>
             <p className="text-neutral-500 mb-6 text-center max-w-md">{resource.description}</p>
-            <Button onClick={() => window.open(resource.contentUrl, '_blank')}>
+            <Button onClick={() => window.open(content, '_blank', 'noopener,noreferrer')}>
               Open Link
               <ExternalLink className="w-4 h-4 ml-2" />
             </Button>
@@ -298,7 +358,7 @@ export function ResourceViewerModal({
         )}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-6 py-4 border-b border-neutral-200 bg-white">
           <div className="flex items-center gap-4">
             <div className={cn('p-2 rounded-lg border', typeColor)}>
               <Icon className="w-5 h-5" />
@@ -329,12 +389,13 @@ export function ResourceViewerModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1">
             {/* Rating */}
-            <div className="flex items-center gap-1 mr-4">
+            <div className="flex items-center gap-1 sm:mr-4">
               {[1, 2, 3, 4, 5].map((star) => (
                 <button
                   key={star}
+                  aria-label={`Rate ${star} out of 5`}
                   onClick={() => handleRate(star)}
                   onMouseEnter={() => setHoverRating(star)}
                   onMouseLeave={() => setHoverRating(0)}
@@ -411,7 +472,7 @@ export function ResourceViewerModal({
               )}
             </Button>
 
-            <Button variant="ghost" size="sm" onClick={onClose}>
+            <Button variant="ghost" size="sm" aria-label="Close resource" onClick={onClose}>
               <X className="w-5 h-5" />
             </Button>
           </div>
@@ -420,7 +481,7 @@ export function ResourceViewerModal({
         {/* Content */}
         <div className="flex-1 flex overflow-hidden">
           {/* Main Viewer */}
-          <div className="flex-1 flex flex-col">
+          <div className="flex-1 min-w-0 flex flex-col">
             {renderContent()}
 
             {/* Progress bar */}

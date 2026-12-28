@@ -1,3 +1,4 @@
+import { isPremiumUser } from './usage-limits';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { requireAuth } from './auth-middleware';
@@ -21,11 +22,10 @@ interface AuthVars {
 // Library routes - both public and protected
 const libraryApp = new Hono<{ Bindings: Env; Variables: AuthVars }>();
 
-// Auth middleware: file serving stays public, everything else requires a
-// verified JWT (sets userId/userRole on context).
+// Only avatar images are public. Study files require the current account.
 libraryApp.use('*', async (c, next) => {
   const url = new URL(c.req.url);
-  if (url.pathname.includes('/files/')) {
+  if (c.req.method === 'GET' && /^(?:\/api\/library)?\/files\/avatars\/[\w.-]+\.(?:jpe?g|png|webp|gif)$/i.test(url.pathname)) {
     return next();
   }
   return requireAuth(c, next);
@@ -45,12 +45,21 @@ libraryApp.get('/files/*', async (c) => {
   try {
     // Extract the file path from the URL (handles /api/library/files/...)
     const url = new URL(c.req.url);
-    const path = url.pathname.split('/files/')[1] || '';
+    const path = url.pathname.replace(/^(?:\/api\/library)?\/files\//, '');
 
     if (!c.env.LIBRARY_BUCKET) {
       return c.json({ success: false, error: 'Storage not configured' }, 500);
     }
 
+    const avatar = /^avatars\/[\w.-]+\.(?:jpe?g|png|webp|gif)$/i.test(path);
+    if (!avatar) {
+      if (!/^resources\/[\w.-]+$/.test(path)) return c.body(null, 404);
+      const row = await c.env.DB.prepare(
+        "SELECT access_level FROM library_resources WHERE content_url = ? AND is_active = 1 AND (expires_at IS NULL OR datetime(expires_at)>datetime('now'))"
+      ).bind(url.origin + url.pathname).first<{ access_level: string }>();
+      if (!row) return c.body(null, 404);
+      if (row.access_level !== 'free' && !await isPremiumUser(c.get('userId'), c.env.DB)) return c.body(null, 403);
+    }
     const object = await c.env.LIBRARY_BUCKET.get(path);
 
     if (!object) {
@@ -60,7 +69,7 @@ libraryApp.get('/files/*', async (c) => {
     const headers = new Headers();
     headers.set('Content-Type', object.httpMetadata?.contentType || 'application/octet-stream');
     headers.set('X-Content-Type-Options', 'nosniff');
-    headers.set('Cache-Control', 'public, max-age=31536000');
+    headers.set('Cache-Control', avatar ? 'public, max-age=86400' : 'private, no-store');
 
     return new Response(object.body, { headers });
   } catch (error) {
@@ -94,7 +103,7 @@ libraryApp.get('/resources', async (c) => {
       LEFT JOIN subjects s ON lr.subject_id = s.id
       LEFT JOIN topics t ON lr.topic_id = t.id
       LEFT JOIN library_ratings rat ON lr.id = rat.resource_id
-      WHERE lr.is_active = 1
+      WHERE lr.is_active = 1 AND (lr.expires_at IS NULL OR datetime(lr.expires_at)>datetime('now'))
     `;
     const params: unknown[] = [];
 
@@ -124,6 +133,8 @@ libraryApp.get('/resources', async (c) => {
       params.push(accessLevel);
     }
 
+    const countQuery = 'SELECT COUNT(*) AS total FROM library_resources lr ' + query.slice(query.indexOf('WHERE lr.is_active'));
+    const countParams = [...params];
     query += ` GROUP BY lr.id`;
 
     // Apply sorting
@@ -142,28 +153,13 @@ libraryApp.get('/resources', async (c) => {
         query += ` ORDER BY lr.created_at DESC`;
     }
 
-    query += ` LIMIT ? OFFSET ?`;
+    query += `, lr.id LIMIT ? OFFSET ?`;
     params.push(limit, offset);
 
     const resources = await c.env.DB.prepare(query).bind(...params).all();
 
     // Get total count for pagination
-    let countQuery = `SELECT COUNT(*) as total FROM library_resources lr WHERE lr.is_active = 1`;
-    const countParams: unknown[] = [];
-
-    if (search) {
-      countQuery += ` AND (lr.title LIKE ? OR lr.description LIKE ? OR lr.tags LIKE ?)`;
-      countParams.push(`%${search}%`, `%${search}%`, `%${search}%`);
-    }
-    if (resourceType !== 'all') {
-      countQuery += ` AND lr.resource_type = ?`;
-      countParams.push(resourceType);
-    }
-    if (subjectId) {
-      countQuery += ` AND lr.subject_id = ?`;
-      countParams.push(subjectId);
-    }
-
+    const entitled = await isPremiumUser(c.get('userId'), c.env.DB);
     const countResult = await c.env.DB.prepare(countQuery).bind(...countParams).first();
     const total = (countResult?.total as number) || 0;
 
@@ -175,7 +171,7 @@ libraryApp.get('/resources', async (c) => {
           title: r.title,
           description: r.description,
           resourceType: r.resource_type,
-          contentUrl: r.content_url,
+          contentUrl: r.access_level === 'free' || entitled ? r.content_url : '',
           thumbnailUrl: r.thumbnail_url,
           fileSize: r.file_size,
           duration: r.duration,
@@ -214,6 +210,7 @@ libraryApp.get('/featured', async (c) => {
   try {
     const limit = parseLimit(c, 6);
 
+    const entitled = await isPremiumUser(c.get('userId'), c.env.DB);
     const resources = await c.env.DB.prepare(`
       SELECT
         lr.*,
@@ -223,7 +220,7 @@ libraryApp.get('/featured', async (c) => {
       FROM library_resources lr
       LEFT JOIN subjects s ON lr.subject_id = s.id
       LEFT JOIN library_ratings rat ON lr.id = rat.resource_id
-      WHERE lr.is_active = 1 AND lr.is_featured = 1
+      WHERE lr.is_active = 1 AND (lr.expires_at IS NULL OR datetime(lr.expires_at)>datetime('now')) AND lr.is_featured = 1
       GROUP BY lr.id
       ORDER BY lr.created_at DESC
       LIMIT ?
@@ -236,7 +233,7 @@ libraryApp.get('/featured', async (c) => {
         title: r.title,
         description: r.description,
         resourceType: r.resource_type,
-        contentUrl: r.content_url,
+        contentUrl: r.access_level === 'free' || entitled ? r.content_url : '',
         thumbnailUrl: r.thumbnail_url,
         fileSize: r.file_size,
         duration: r.duration,
@@ -274,7 +271,7 @@ libraryApp.get('/resources/:id', async (c) => {
       LEFT JOIN topics t ON lr.topic_id = t.id
       LEFT JOIN users u ON lr.uploaded_by = u.id
       LEFT JOIN library_ratings rat ON lr.id = rat.resource_id
-      WHERE lr.id = ? AND lr.is_active = 1
+      WHERE lr.id = ? AND lr.is_active = 1 AND (lr.expires_at IS NULL OR datetime(lr.expires_at)>datetime('now'))
       GROUP BY lr.id
     `).bind(resourceId).first();
 
@@ -282,6 +279,7 @@ libraryApp.get('/resources/:id', async (c) => {
       return c.json({ success: false, error: 'Resource not found' }, 404);
     }
 
+    if (resource.access_level !== 'free' && !await isPremiumUser(c.get('userId'), c.env.DB)) return c.json({success:false,error:'Premium access required'},403);
     // Get user's progress and bookmark status if authenticated
     let progress = null;
     let isBookmarked = false;
@@ -379,7 +377,7 @@ libraryApp.get('/subjects/:subjectId/resources', async (c) => {
         AVG(rat.rating) as avg_rating
       FROM library_resources lr
       LEFT JOIN library_ratings rat ON lr.id = rat.resource_id
-      WHERE lr.subject_id = ? AND lr.is_active = 1
+      WHERE lr.subject_id = ? AND lr.is_active = 1 AND (lr.expires_at IS NULL OR datetime(lr.expires_at)>datetime('now'))
       GROUP BY lr.id
       ORDER BY lr.views DESC
       LIMIT ?
@@ -759,7 +757,7 @@ libraryApp.get('/history', async (c) => {
         lp.updated_at as last_accessed
       FROM library_progress lp
       JOIN library_resources lr ON lp.resource_id = lr.id
-      WHERE lp.user_id = ? AND lr.is_active = 1
+      WHERE lp.user_id = ? AND lr.is_active = 1 AND (lr.expires_at IS NULL OR datetime(lr.expires_at)>datetime('now'))
       ORDER BY lp.updated_at DESC
       LIMIT ?
     `).bind(userId, limit).all();
@@ -827,12 +825,15 @@ libraryApp.post('/upload', async (c) => {
     }
 
     let contentUrl = formData.get('contentUrl') as string || '';
+    if (!['free','basic','premium'].includes(accessLevel)) return c.json({success:false,error:'Invalid access level'},400);
+    if (!file && !/^https:\/\//i.test(contentUrl)) return c.json({success:false,error:'HTTPS link required'},400);
     let fileSize = null;
 
     // Upload file to R2 if provided
     if (file && c.env.LIBRARY_BUCKET) {
       try {
-        const fileExtension = file.name.split('.').pop();
+        const fileExtension = file.name.split('.').pop()?.toLowerCase();
+        if (!fileExtension || !/^[a-z0-9]{1,12}$/.test(fileExtension)) return c.json({success:false,error:'Invalid file extension'},400);
         const fileKey = `resources/${Date.now()}_${crypto.randomUUID()}.${fileExtension}`;
 
         await c.env.LIBRARY_BUCKET.put(fileKey, file.stream(), {
@@ -842,7 +843,7 @@ libraryApp.post('/upload', async (c) => {
         });
 
         // Use our API to serve files from R2
-        contentUrl = `https://brilla-api.ghwmelite.workers.dev/api/library/files/${fileKey}`;
+        contentUrl = `${new URL(c.req.url).origin}/api/library/files/${fileKey}`;
         fileSize = file.size;
       } catch {
         console.error('R2 upload error');
@@ -857,7 +858,7 @@ libraryApp.post('/upload', async (c) => {
       return c.json({ success: false, error: 'File or content URL is required' }, 400);
     }
 
-    const resourceId = `res_${Date.now()}`;
+    const resourceId = `res_${crypto.randomUUID()}`;
 
     // requireAuth already verifies the JWT and account status. Recheck that
     // the exact subject still exists so an upload can never be attributed to a
@@ -1066,7 +1067,7 @@ libraryApp.get('/analytics', async (c) => {
       SELECT lr.id, lr.title, lr.resource_type, AVG(rat.rating) as avg_rating, COUNT(rat.id) as rating_count
       FROM library_resources lr
       JOIN library_ratings rat ON lr.id = rat.resource_id
-      WHERE lr.is_active = 1
+      WHERE lr.is_active = 1 AND (lr.expires_at IS NULL OR datetime(lr.expires_at)>datetime('now'))
       GROUP BY lr.id
       HAVING rating_count >= 3
       ORDER BY avg_rating DESC
