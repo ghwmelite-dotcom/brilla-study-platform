@@ -8,6 +8,113 @@ import { api } from '@/lib/api';
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn() } }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+const assignments = [
+  { id: 'n', name: 'Physics', duty: 'admin' },
+  { id: 'w', name: 'Physics', duty: 'admin' },
+];
+const catalogue = [
+  { id: 'w', exam_type_name: 'WASSCE', questionCount: 1024, topicCount: 1 },
+  { id: 'n', exam_type_name: 'NSMQ', questionCount: 0, topicCount: 0 },
+  { id: 'other', exam_type_name: 'BECE', questionCount: 11, topicCount: 2 },
+];
+
+async function mount(rows = catalogue) {
+  vi.clearAllMocks();
+  vi.mocked(api.get).mockImplementation(async (url) => ({
+    success: true,
+    data:
+      url === '/studio'
+        ? assignments
+        : url === '/subjects'
+          ? rows
+          : {
+              queue: [],
+              topics: [],
+              staff: [{ id: 'x', name: 'Tutor', duty: 'reviewer' }],
+            },
+  }));
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  await act(async () => root.render(<Studio />));
+  return { host, close: () => act(() => root.unmount()) };
+}
+
+it('groups only authorized IDs, filters without changing scope, and confirms the selected role and programme', async () => {
+  const { host, close } = await mount();
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  try {
+    const select = host.querySelector('select')!;
+    expect(
+      Array.from(select.querySelectorAll('optgroup'), (g) => g.label),
+    ).toEqual(['NSMQ', 'WASSCE']);
+    expect(host.textContent).toContain('0 questions · 0 topics');
+    const search = host.querySelector<HTMLInputElement>('input[type=search]')!;
+    function filter(value: string) {
+      act(() => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          'value',
+        )!.set!.call(search, value);
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    filter('nothing');
+    expect(select.disabled).toBe(true);
+    filter('waSS phy');
+    expect(host.textContent).toContain('Active: Physics — NSMQ');
+    expect(select.value).toBe('');
+    expect(api.get).not.toHaveBeenCalledWith('/studio/w/desk');
+    await act(async () => {
+      select.value = 'w';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(host.textContent).toContain('Active: Physics — WASSCE');
+    expect(host.textContent).toContain('1,024 questions · 1 topic');
+    const form = host.querySelector('form')!;
+    form.querySelector('input')!.value = 'qa@example.invalid';
+    const submit = () =>
+      form.dispatchEvent(
+        new Event('submit', { bubbles: true, cancelable: true }),
+      );
+    submit();
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Subject Specialist to qa@example.invalid for Physics — WASSCE',
+      ),
+    );
+    Array.from(host.querySelectorAll('button'))
+      .find((b) => b.textContent === 'Revoke')!
+      .click();
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Academic Reviewer for Tutor in Physics — WASSCE',
+      ),
+    );
+    expect(api.post).not.toHaveBeenCalled();
+    confirm.mockReturnValueOnce(true);
+    vi.mocked(api.post).mockResolvedValue({ success: true, data: {} });
+    await act(async () => {
+      submit();
+    });
+    expect(api.post).toHaveBeenCalledExactlyOnceWith('/studio/w/assign', {
+      email: 'qa@example.invalid',
+      duty: 'specialist',
+    });
+  } finally {
+    confirm.mockRestore();
+    close();
+  }
+});
+
+it('does not offer ambiguous assignments if programme metadata is missing', async () => {
+  const { host, close } = await mount([]);
+  expect(host.querySelector('[role=alert]')?.textContent).toContain(
+    'Cannot verify',
+  );
+  expect(host.querySelector('form')).toBeNull();
+  close();
+});
+
 it.each(['specialist', 'reviewer', 'director', 'admin'])(
   'shows the correct controls for %s',
   async (duty) => {
@@ -49,13 +156,22 @@ it.each(['specialist', 'reviewer', 'director', 'admin'])(
       data:
         url === '/studio'
           ? [{ id: 'math', name: 'Maths', duty }]
-          : url.endsWith('/desk')
-            ? {
-                queue: [entry],
-                topics: [{ id: 't', name: 'Numbers' }],
-                staff: [],
-              }
-            : [entry],
+          : url === '/subjects'
+            ? [
+                {
+                  id: 'math',
+                  exam_type_name: 'BECE',
+                  questionCount: 2,
+                  topicCount: 1,
+                },
+              ]
+            : url.endsWith('/desk')
+              ? {
+                  queue: [entry],
+                  topics: [{ id: 't', name: 'Numbers' }],
+                  staff: [],
+                }
+              : [entry],
     }));
     await act(async () => root.render(<Studio />));
     const click = async (label: string) =>

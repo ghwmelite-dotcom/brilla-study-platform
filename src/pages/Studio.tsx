@@ -77,16 +77,75 @@ function options(row: BankRow) {
   return [];
 }
 
+interface CatalogueRow {
+  id: string;
+  exam_type_name: string;
+  questionCount: number;
+  topicCount: number;
+}
+type StudioSubject = Assignment & { programme: string; inventory: string };
+
+function subjectLabel(s: StudioSubject) {
+  return s.name + ' — ' + s.programme;
+}
+
+function withCatalogue(assignments: Assignment[], rows: CatalogueRow[]) {
+  const catalogue = new Map(rows.map((row) => [row.id, row]));
+  return assignments.map((s) => {
+    const row = catalogue.get(s.id);
+    if (!row?.exam_type_name?.trim()) {
+      throw Error(
+        'Cannot verify the exam programme. Reload before assigning roles.',
+      );
+    }
+    const count = (n: number, noun: string) =>
+      Number.isSafeInteger(n) && n >= 0
+        ? n.toLocaleString('en-GB') + ' ' + noun + (n === 1 ? '' : 's')
+        : noun + ' count unavailable';
+    return {
+      ...s,
+      programme: row.exam_type_name.trim(),
+      inventory:
+        count(row.questionCount, 'question') +
+        ' · ' +
+        count(row.topicCount, 'topic'),
+    };
+  });
+}
+
 export default function Studio() {
-  const [subjects, setSubjects] = useState<Assignment[]>();
+  const [subjects, setSubjects] = useState<StudioSubject[]>();
+  const [filter, setFilter] = useState('');
+  const [dirty, change] = useState(false);
+  const [busy, lock] = useState(false);
   const [id, select] = useState('');
   const [error, fail] = useState('');
   useEffect(() => {
-    result(api.get<Assignment[]>('/studio'))
-      .then(setSubjects)
-      .catch((e) => fail(e.message));
+    let active = true;
+    Promise.all([
+      result(api.get<Assignment[]>('/studio')),
+      result(api.get<CatalogueRow[]>('/subjects')),
+    ])
+      .then(([assignments, rows]) => {
+        if (active) setSubjects(withCatalogue(assignments, rows));
+      })
+      .catch((e) => {
+        if (active) fail(e.message);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
   const subject = subjects?.find((s) => s.id === id) ?? subjects?.[0];
+  const words = filter.trim().toLowerCase().split(/\s+/);
+  const matches = (subjects ?? []).filter((s) =>
+    words.every((word) => subjectLabel(s).toLowerCase().includes(word)),
+  );
+  const groups = new Map<string, StudioSubject[]>();
+  for (const s of matches) {
+    if (!groups.has(s.programme)) groups.set(s.programme, []);
+    groups.get(s.programme)?.push(s);
+  }
   return (
     <main className="max-w-7xl mx-auto p-3 sm:p-6 bg-neutral-50 text-neutral-900">
       <h1 className="font-display text-2xl font-bold mb-4">
@@ -100,31 +159,106 @@ export default function Studio() {
         <p>Ask your academic director for a subject assignment.</p>
       ) : (
         <>
-          <div className="flex gap-4 items-center flex-wrap mb-5">
-            <label className="flex-1 min-w-0">
-              Assigned subject
-              <select
-                className={input}
-                value={subject.id}
-                onChange={(e) => select(e.target.value)}
-              >
-                {subjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <strong className="text-primary-700">{titles[subject.duty]}</strong>
-          </div>
-          <Workspace key={subject.id} subject={subject} />
+          <section
+            aria-label="Subject selection"
+            className="mb-5 rounded-xl border border-neutral-200 bg-white p-4"
+          >
+            <div className="grid gap-4 lg:grid-cols-[2fr_3fr]">
+              <label className="min-w-0 font-medium">
+                Search subjects
+                <input
+                  type="search"
+                  className={input}
+                  placeholder="Subject or programme"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                />
+              </label>
+              <label className="min-w-0 font-medium">
+                Assigned subject
+                <select
+                  className={input}
+                  disabled={busy || !matches.length}
+                  value={matches.includes(subject) ? subject.id : ''}
+                  onChange={(e) => {
+                    if (
+                      dirty &&
+                      !window.confirm(
+                        'Discard unsaved changes in ' +
+                          subjectLabel(subject) +
+                          '?',
+                      )
+                    )
+                      return;
+                    change(false);
+                    select(e.target.value);
+                    setFilter('');
+                  }}
+                >
+                  {!matches.includes(subject) && (
+                    <option value="" disabled>
+                      {matches.length
+                        ? 'Choose a matching subject'
+                        : 'No matching subjects'}
+                    </option>
+                  )}
+                  {[...groups]
+                    .sort(([a], [b]) => a.localeCompare(b))
+                    .map(([programme, items]) => (
+                      <optgroup key={programme} label={programme}>
+                        {items.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {subjectLabel(s)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                </select>
+              </label>
+            </div>
+            <div aria-live="polite" className="mt-3 text-sm text-neutral-700">
+              {filter && (
+                <p>
+                  {matches.length} of {subjects.length} subjects match. Select a
+                  subject to switch.
+                </p>
+              )}
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 pt-3">
+                <strong className="text-base text-primary-800">
+                  Active: {subjectLabel(subject)}
+                </strong>
+                <span>{subject.inventory}</span>
+                <span className="font-medium">{titles[subject.duty]}</span>
+              </div>
+            </div>
+          </section>
+          <Workspace
+            key={subject.id}
+            subject={subject}
+            dirty={dirty}
+            change={change}
+            busy={busy}
+            lock={lock}
+          />
         </>
       )}
     </main>
   );
 }
 
-function Workspace({ subject }: { subject: Assignment }) {
+function Workspace({
+  subject,
+  dirty,
+  change,
+  busy,
+  lock,
+}: {
+  subject: StudioSubject;
+  dirty: boolean;
+  change: (value: boolean) => void;
+  busy: boolean;
+  lock: (value: boolean) => void;
+}) {
   const url = '/studio/' + encodeURIComponent(subject.id) + '/';
   const duty = subject.duty;
   const [desk, setDesk] = useState<Desk>();
@@ -132,13 +266,11 @@ function Workspace({ subject }: { subject: Assignment }) {
   const [draft, setDraft] = useState<Manuscript>();
   const [original, correct] = useState<{ id: string; item: Item }>();
   const [note, setNote] = useState('');
-  const [busy, lock] = useState(false);
   const [message, say] = useState('');
   const [bank, setBank] = useState<BankRow[]>([]);
   const [offset, page] = useState(0);
   const [query, search] = useState('');
   const [searched, mark] = useState(false);
-  const [dirty, change] = useState(false);
   const current = history[0];
   const edit =
     duty === 'specialist' &&
@@ -241,7 +373,21 @@ function Workspace({ subject }: { subject: Assignment }) {
                 onSubmit={(e) => {
                   e.preventDefault();
                   const data = new FormData(e.currentTarget);
-                  assign({ email: data.get('email'), duty: data.get('duty') });
+                  const email = String(data.get('email')).trim();
+                  const role = duties.find((d) => d === data.get('duty'));
+                  if (
+                    role &&
+                    window.confirm(
+                      'Assign ' +
+                        titles[role] +
+                        ' to ' +
+                        email +
+                        ' for ' +
+                        subjectLabel(subject) +
+                        '? This replaces any existing role for this subject.',
+                    )
+                  )
+                    assign({ email, duty: role });
                 }}
               >
                 <label>
@@ -273,7 +419,13 @@ function Workspace({ subject }: { subject: Assignment }) {
                       className={minor}
                       onClick={() =>
                         window.confirm(
-                          'Revoke ' + s.name + ' in this subject?',
+                          'Revoke ' +
+                            titles[s.duty] +
+                            ' for ' +
+                            s.name +
+                            ' in ' +
+                            subjectLabel(subject) +
+                            '?',
                         ) && assign({ staff: s.id, duty: 'revoked' })
                       }
                     >
