@@ -1,5 +1,6 @@
 import { useEffect,useState } from 'react';
 import { api } from '@/lib/api';
+import {LibraryInsights} from './LibraryInsights';
 import { ActivationReport } from './ActivationReport';
 import {Insights} from './Insights';
 
@@ -37,6 +38,7 @@ export function GrowthReport({refresh}:{refresh:boolean}) {
     </table></div>
     <p className="text-sm text-admin-text-secondary">First visits count browsers, not people. The path requires each step in order; channel totals include skipped steps. Return rate excludes accounts under seven days old.</p>
     <ActivationReport refresh={refresh}/>
+    {import.meta.env.VITE_P1212_LIBRARY==='true'&&<LibraryInsights refresh={refresh}/>}
     {import.meta.env.VITE_P106_INSIGHTS==='true'&&<Insights refresh={refresh}/>}
   </section>;
 }

@@ -6,11 +6,11 @@ import {expect,it,vi} from 'vitest';
 import {LibraryPage} from '@/pages/Library';
 
 
-const {get,file,featured,load}=vi.hoisted(()=>{
- for(const k of ['P129_READING','P1210_BRIE','P1211_LITE'])vi.stubEnv('VITE_'+k,'true');
- return {get:vi.fn(),file:vi.fn(),featured:vi.fn(),load:vi.fn()};
+const {get,file,featured,load,post}=vi.hoisted(()=>{
+ for(const k of ['P129_READING','P1210_BRIE','P1211_LITE','P1212_LIBRARY'])vi.stubEnv('VITE_'+k,'true');
+ return {get:vi.fn(),file:vi.fn(),featured:vi.fn(),load:vi.fn(),post:vi.fn().mockResolvedValue({success:true})};
 });
-vi.mock('@/lib/api',()=>({api:{get},fetchWithAuth:file,getApiUrl:(path:string)=>path}));
+vi.mock('@/lib/api',()=>({api:{get,post},fetchWithAuth:file,getApiUrl:(path:string)=>path}));
 vi.mock('@/stores/authStore',()=>({useAuthStore:()=>({user:{role:'student',id:'local'}})}));
 vi.mock('@/stores/libraryStore',()=>({useLibraryStore:()=>({resources:[],featuredResources:[],collections:[],recentlyViewed:[],loadResources:load,loadFeatured:featured,loadCollections:load})}));
 vi.mock('@/components/common',()=>({Button:'button'}));
@@ -30,10 +30,12 @@ it('resolves an entitled lesson, limits Brie context, rejects denied reads and s
  try{
   await render('/library/'+id);
   expect(el.textContent).toContain('Private idea');
+  expect(post).toHaveBeenCalledWith('/growth/library-event',{id,action:'read'});
   expect(load).not.toHaveBeenCalled();
   expect(el.querySelector('a[href^="/exam/practice"]')).toBeTruthy();
   await act(()=>{el.querySelector<HTMLAnchorElement>('a[href="/counselor"]')!.click()});
   expect(el.textContent).toContain('Algebra');
+  expect(post).toHaveBeenCalledWith('/growth/library-event',{id,action:'brie'});
   expect(el.textContent).not.toContain('Private idea');
   await render('/library/bp12-bece_math-07-4');
   expect(el.textContent).toContain('unavailable');
@@ -43,4 +45,24 @@ it('resolves an entitled lesson, limits Brie context, rejects denied reads and s
   expect(load).toHaveBeenCalled();
   expect(featured).not.toHaveBeenCalled();
  }finally{await act(()=>root.unmount());localStorage.clear();vi.unstubAllGlobals();vi.unstubAllEnvs()}
+});
+
+it('opens an approved sample without a file request, offers a free lesson and never blocks pricing on telemetry',async()=>{
+ const id='bp12-bece_math-07-4';
+ file.mockClear();
+ get.mockResolvedValueOnce({success:false,error:'Premium access required'})
+   .mockResolvedValueOnce({success:true,data:{id,title:'Math',idea:'Sample idea',exercise:'Try this',freeId:'bp12-bece_math-07-1'}});
+ const el=document.createElement('div'),root=createRoot(el);
+ try{
+  await act(async()=>root.render(<MemoryRouter initialEntries={['/library/'+id]}><Routes>
+   <Route path="/library/:resourceId" element={<LibraryPage/>}/><Route path="/pricing" element={<p>Plans page</p>}/>
+  </Routes></MemoryRouter>));
+  expect(el.textContent).toContain('Try this');
+  expect(file).not.toHaveBeenCalled();
+  expect(el.querySelector('a[href="/library/bp12-bece_math-07-1"]')).toBeTruthy();
+  post.mockRejectedValueOnce(Error('offline'));
+  await act(()=>el.querySelector<HTMLAnchorElement>('a[href="/pricing"]')!.click());
+  expect(post).toHaveBeenCalledWith('/growth/library-event',{id,action:'pricing'});
+  expect(el.textContent).toContain('Plans page');
+ }finally{await act(()=>root.unmount())}
 });
