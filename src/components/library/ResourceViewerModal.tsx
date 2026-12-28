@@ -1,3 +1,4 @@
+import {ReadMarker,trackLesson,insightsEnabled} from './PremiumPreview';
 import {Link} from 'react-router-dom';
 import {brieEnabled,readingEnabled,original,liteEnabled} from './readingPlan';
 import {Narrate} from './ReaderTools';
@@ -222,13 +223,16 @@ export function ResourceViewerModal({
           blocks[9] !== '## Check your reasoning' || !['Original · ' + resource.id, 'Draft · ' + resource.id].includes(blocks[11])) {
         return <p role="alert">This study card could not be read.</p>;
       }
+      const measure=insightsEnabled&&user?.role==='student'&&blocks[11]==='Original · '+resource.id;
       return (
         <article key={resource.id} aria-label="BrillaPrep Original"
           className="flex-1 overflow-y-auto space-y-4 p-5 sm:p-8 text-neutral-900 leading-relaxed break-words">
+          {measure&&<ReadMarker id={resource.id}/>}
           <p className="text-sm text-neutral-600">{blocks[1]}</p>
           {liteEnabled&&blocks[11]==='Original · '+resource.id&&<Narrate text={blocks.slice(1,9).join('. ').replace(/## /g,'')}/>}
           {readingEnabled&&brieEnabled&&user?.role==='student'&&original.test(resource.id)&&resource.topic&&resource.subject&&blocks[11]==='Original · '+resource.id&&
            <Link className="inline-block py-3 font-semibold text-emerald-800 underline" to="/counselor"
+             onClick={()=>{if(measure)trackLesson(resource.id,'brie')}}
              state={{lesson:{id:resource.id,title:resource.title,subject:resource.subject.name,topic:resource.topic.name}}}>Ask Brie about {resource.topic.name}</Link>}
           <h3 className="font-semibold">Key idea</h3>
           <p>{blocks[3]}</p>
@@ -238,11 +242,11 @@ export function ResourceViewerModal({
           </section>
           <h3 className="font-semibold">Your turn</h3>
           <p>{blocks[8]}</p>
-          <details className="rounded-xl border border-neutral-200 px-4">
+          <details onToggle={e=>{if(measure&&e.currentTarget.open)trackLesson(resource.id,'answer')}} className="rounded-xl border border-neutral-200 px-4">
             <summary className="py-3 font-semibold cursor-pointer">Show model answer</summary>
             <p className="pb-4">{blocks[10]}</p>
             {readingEnabled&&user?.role==='student'&&resource.subjectId&&resource.topicId&&
-              <Link className="inline-block py-3 font-semibold text-emerald-800 underline" to={'/exam/practice?'+new URLSearchParams({mode:'drill',subject:resource.subjectId,topic:resource.topicId,count:'5'})}>Practise this topic</Link>}
+              <Link onClick={()=>{if(measure)trackLesson(resource.id,'practice')}} className="inline-block py-3 font-semibold text-emerald-800 underline" to={'/exam/practice?'+new URLSearchParams({mode:'drill',subject:resource.subjectId,topic:resource.topicId,count:'5'})}>Practise this topic</Link>}
           </details>
         </article>
       );

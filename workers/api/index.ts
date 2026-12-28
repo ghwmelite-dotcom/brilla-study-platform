@@ -1,3 +1,4 @@
+import { libraryEvent, libraryReport, preview as libraryPreview } from './libraryInsights';
 import { Hono } from 'hono';
 import { matchesWrittenAnswer } from './written-answer';
 import type { Context, MiddlewareHandler } from 'hono';
@@ -109,6 +110,7 @@ export interface Env {
   P104_CLASSES?:string;
   P105_RETURN?:string;
   P106_INSIGHTS?:string;
+  P1212_LIBRARY?:string;
   P103_REPORTS?: string;
   PAYMENT_WATCH?: KVNamespace;
   DB: D1Database;
@@ -983,6 +985,21 @@ const protectedApp = new Hono<AppEnv>();
 // Authentication middleware for protected routes: verified JWT + fresh DB
 // role/status/is_active re-check (shared middleware, sets userId/userRole/user).
 protectedApp.use('*', requireAuth);
+protectedApp.get('/growth/library-preview/:id',publicReadRateLimit,async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.env.P1212_LIBRARY!=='true'||!c.env.LIBRARY_BUCKET)return c.json({success:false},404);
+  if(c.get('userRole')!=='student')return c.json({success:false},403);
+  const data=await libraryPreview(c.env.DB,c.env.LIBRARY_BUCKET,new URL(c.req.url).origin,c.get('userId'),c.req.param('id'));
+  return data?c.json({success:true,data}):c.json({success:false},404);
+});
+protectedApp.post('/growth/library-event',publicReadRateLimit,async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.env.P1212_LIBRARY!=='true')return c.json({success:false},404);
+  if(c.get('userRole')!=='student')return c.json({success:false},403);
+  const parsed=await parseBoundedJsonBody(c,512);
+  if(!parsed.ok||!await libraryEvent(c.env.DB,c.get('userId'),parsed.body))return c.json({success:false},400);
+  return c.json({success:true});
+});
 protectedApp.use('/growth/plan', async (c,next)=>{
   c.header('Cache-Control','private, no-store');
   if(c.get('userRole')!=='student') return c.json({success:false,error:'Students only'},403);
@@ -8255,6 +8272,11 @@ adminApp.put('/exam-calendar',async c=>{
   if(data==='invalid')return c.json({success:false,error:'Check source, subjects and dates.'},400);
   if(data==='conflict')return c.json({success:false,error:'Schedule changed. Reload before editing.'},409);
   return c.json({success:true,data});
+});
+adminApp.get('/growth/library-insights',async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.env.P1212_LIBRARY!=='true')return c.json({success:false},404);
+  return c.json({success:true,data:await libraryReport(c.env.DB)});
 });
 adminApp.get('/growth/insights',async c=>{
   c.header('Cache-Control','private, no-store');

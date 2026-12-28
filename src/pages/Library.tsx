@@ -1,3 +1,4 @@
+import {PremiumPreview,insightsEnabled} from '@/components/library/PremiumPreview';
 import { useEffect, useState } from 'react';
 import { useNavigate,useParams } from 'react-router-dom';
 import {api} from '@/lib/api';
@@ -24,7 +25,7 @@ export function LibraryPage() {
   const { user } = useAuthStore();
   const {resourceId}=useParams();
   const target=readingEnabled&&resourceId&&original.test(resourceId)?resourceId:null;
-  const [direct,resolve]=useState<{owner:string;id:string;card?:LibraryResource}>();
+  const [direct,resolve]=useState<{owner:string;id:string;card?:LibraryResource;locked?:boolean}>();
   const owner=user?.id;
   const resolved=direct&&direct.owner===owner&&direct.id===target?direct:undefined;
   useEffect(()=>{
@@ -32,7 +33,7 @@ export function LibraryPage() {
     if(!target||!owner)return;
     let active=true;
     void api.get<LibraryResource>('/library/resources/'+target).then(r=>{
-      if(active)resolve({owner,id:target,card:r.success&&r.data?.id===target?r.data:undefined});
+      if(active)resolve({owner,id:target,locked:!r.success&&r.error==='Premium access required',card:r.success&&r.data?.id===target?r.data:undefined});
     }).catch(()=>{if(active)resolve({owner,id:target})});
     return ()=>{active=false};
   },[owner,target]);
@@ -70,6 +71,10 @@ export function LibraryPage() {
   }, [loadResources, loadFeatured, loadCollections, user,target,lite]);
 
   const handleResourceSelect = (resource: LibraryResource) => {
+    if(insightsEnabled&&user?.role==='student'&&original.test(resource.id)&&resource.accessLevel==='premium'&&!resource.contentUrl){
+      navigate('/library/'+resource.id);
+      return;
+    }
     selectResource(resource);
     setIsViewerOpen(true);
   };
@@ -134,7 +139,9 @@ export function LibraryPage() {
         )}
       </div>
 
-      {target&&!resolved?.card&&<p role="status">{!owner?'Sign in to read this lesson.':resolved?'This lesson is unavailable for your account.':'Opening your lesson…'}</p>}
+      {target&&!resolved?.card&&(insightsEnabled&&user?.role==='student'&&resolved?.locked
+        ? <PremiumPreview key={owner+':'+target} id={target}/>
+        : <p role="status">{!owner?'Sign in to read this lesson.':resolved?'This lesson is unavailable for your account.':'Opening your lesson…'}</p>)}
       {/* Featured Section */}
       {liteEnabled&&<>
         <label className="flex min-h-12 items-center gap-3"><input type="checkbox" checked={lite} onChange={e=>{

@@ -1,3 +1,5 @@
+import {insightsEnabled} from './PremiumPreview';
+import {original} from './readingPlan';
 import { useState } from 'react';
 import {BookCover} from './BookCover';
 import {
@@ -80,6 +82,9 @@ export function ResourceCard({
   const Icon = typeIcons[resource.resourceType];
   const typeColor = typeColors[resource.resourceType];
   const typeLabel = typeLabels[resource.resourceType];
+  const preview = insightsEnabled && original.test(resource.id) && resource.accessLevel==='premium' && !resource.contentUrl && onSelect &&
+    <button type="button" className="min-h-12 px-2 font-semibold text-emerald-800 underline"
+      onClick={e=>{e.stopPropagation();onSelect(resource)}}>Free preview</button>;
 
   const handleBookmark = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -112,6 +117,7 @@ export function ResourceCard({
             )}
           </div>
         </div>
+        {preview}
         {resource.rating && (
           <div className="flex items-center gap-1 text-amber-500">
             <Star className="w-3 h-3 fill-current" />
@@ -223,6 +229,7 @@ export function ResourceCard({
           </div>
         )}
 
+        {preview}
         {/* Stats */}
         <div className="flex items-center justify-between text-xs text-neutral-500">
           <div className="flex items-center gap-3">
