@@ -1,4 +1,13 @@
-# P16 isolated release gates
+# P16 release gates
+
+## Production wiring
+
+The Worker entry exports CommunityLive (SQLite migration community-v1) alongside the API.
+Apply D1 migration 644 and provision a private brilla-community-production bucket before switching the Worker.
+Private study commands are enabled. Public posting is separately gated by TELEGRAM_DAILY_ENABLED,
+off by default. The existing five-minute trigger completes both monitors before any optional
+16:00 UTC daily claim. Never retry an ambiguous claim automatically.
+The isolated rehearsal below describes the pre-integration environment.
 
 Baseline 45d9972: no chat poll starter, simulated attachments, local-only DM and room fallbacks, persisted cross-account state, untied subject rooms, disconnected report button. Reuse JWT, D1 chat, moderation and Studio grants. No production changes, broadcasts, paid entitlement or scheduler calls.
 

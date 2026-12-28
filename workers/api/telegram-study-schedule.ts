@@ -1,6 +1,6 @@
 import { broadcast } from '../../shared/community-daily';
 
-// Unregistered staging adapter. The caller supplies a local sink, never the live notification cron.
+// Local rehearsals use a capture sink. Production delivery requires explicit opt-in.
 export async function stageStudyPost(
   db: D1Database,
   now: number,
