@@ -80,6 +80,7 @@ function createDb(): Database.Database {
     CREATE TABLE paper_types (id TEXT PRIMARY KEY, name TEXT NOT NULL);
     CREATE TABLE past_papers (
       id TEXT PRIMARY KEY,
+      series TEXT,
       exam_type_id TEXT NOT NULL,
       subject_id TEXT NOT NULL,
       paper_type_id TEXT NOT NULL,
@@ -449,8 +450,9 @@ describe("question and paper lifecycle against real SQLite constraints", () => {
     const results = await request(db, "/api/papers/attempts/attempt_1/results");
     expect(results.status).toBe(200);
     const resultsBody = (await results.json()) as {
-      data: { answers: Array<Record<string, unknown>> };
+      data: { attempt: { paper_series: string | null }; answers: Array<Record<string, unknown>> };
     };
+    expect(resultsBody.data.attempt.paper_series).toBeNull();
     expect(resultsBody.data.answers[0]).toMatchObject({
       paper_attempt_id: "attempt_1",
       user_answer: "B",
