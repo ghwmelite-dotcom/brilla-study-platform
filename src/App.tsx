@@ -19,6 +19,7 @@ function LazyPage({ children }: { children: React.ReactNode }) {
 }
 
 // Lazy loaded pages (direct imports for true code splitting)
+const StudyMinute=lazyWithRetry(()=>import('./pages/StudyMinute'));
 const HomePage = lazyWithRetry(() => import('@/pages/Home').then(m => ({ default: m.HomePage })));
 const DashboardPage = lazyWithRetry(() => import('@/pages/Dashboard').then(m => ({ default: m.DashboardPage })));
 const LandingPage = lazyWithRetry(() => import('@/pages/Landing').then(m => ({ default: m.LandingPage })));
@@ -330,6 +331,7 @@ function App() {
         <Route path="/" element={<HomeRoute />} />
 
         {/* Auth routes (no layout) */}
+        <Route path="/study-minute" element={<LazyPage><StudyMinute/></LazyPage>} />
         <Route path="/login" element={<LoginPage />} />
         {Guide&&<Route path="/revision/:slug" element={<LazyPage><Guide /></LazyPage>} />}
         {ClassPractice&&<Route path="/class-practice" element={<LazyPage><ClassPractice /></LazyPage>} />}

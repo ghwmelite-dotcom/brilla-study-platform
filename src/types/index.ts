@@ -1111,6 +1111,14 @@ export interface ChatRoomMember {
 }
 
 export interface ChatMessage {
+  senderName?:string;
+  mime?:string;
+  delivered?:boolean;
+  saved?:boolean;
+  pinned?:boolean;
+  verified?:boolean;
+  expert?:boolean;
+  requested?:boolean;
   id: string;
   roomId: string;
   senderId: string;

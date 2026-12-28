@@ -1,3 +1,4 @@
+import {studyReply} from './telegram-study';
 import { Hono } from 'hono';
 import { constantTimeEqual } from './auth-middleware';
 import { awardPoints } from './points';
@@ -11,6 +12,7 @@ import { createNotification } from './notifications';
 
 export interface TelegramEnv {
   DB: D1Database;
+  TELEGRAM_STUDY_ENABLED?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
   TELEGRAM_PLATFORM_CHANNEL_ID?: string;
@@ -62,20 +64,29 @@ telegramWebhookApp.post('/webhook', async (c) => {
   const text: string = msg?.text ?? '';
   const chatId = msg?.chat?.id != null ? String(msg.chat.id) : null;
   if (!chatId || msg?.chat?.type !== 'private' || typeof text !== 'string') return c.json({ ok: true });
-  const start = /^\/start(?:@(\w+))?(?:\s+([\s\S]+))?$/.exec(text.trim());
-  if (!start || (start[1] && start[1].toLowerCase() !== c.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, '').toLowerCase())) {
+  const command = text.trim();
+  const study = c.env.TELEGRAM_STUDY_ENABLED === 'true';
+  const start = /^\/start(?:@(\w+))?(?:\s+([\s\S]+))?$/.exec(command);
+  if (start?.[1] && start[1].toLowerCase() !== c.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, '').toLowerCase()) {
     return c.json({ ok: true });
   }
+  if (!start?.[2]) {
+    const exercise = study ? studyReply(start ? '/study' : command) : null;
+    if (start || exercise) {
+      const notifications = 'To connect notifications, open Settings → Notifications in BrillaPrep and use your personal Telegram link.';
+      const welcome = study
+        ? 'Welcome to BrillaPrep! Open Study Minute for a daily exercise or send /quiz to practise here. No account link needed.'
+        : 'Welcome to BrillaPrep! You can receive study notifications here.';
+      await telegramApi(c.env, 'sendMessage', {
+        chat_id: chatId,
+        ...(exercise ?? { reply_markup: { inline_keyboard: [[{ text: 'Open BrillaPrep', url: 'https://brillaprep.org/' }]] } }),
+        ...(start ? { text: welcome + '\n\n' + notifications } : {}),
+      });
+    }
+    return c.json({ ok: true });
+  }
+
   const token = start[2];
-  if (!token) {
-    await telegramApi(c.env, 'sendMessage', {
-      chat_id: chatId,
-      text: 'Welcome to BrillaPrep! Choose a topic to practise for BECE or WASSCE.\n\n' +
-        'Want study notifications here? Open Settings → Notifications in BrillaPrep and tap your personal Telegram link.',
-      reply_markup: { inline_keyboard: [[{ text: 'Open BrillaPrep', url: 'https://brillaprep.org/' }]] },
-    });
-    return c.json({ ok: true });
-  }
   const reply = (t: string) => telegramApi(c.env, 'sendMessage', { chat_id: chatId, text: t });
   if (!/^[A-Za-z0-9_-]{22}$/.test(token)) {
     await reply('Invalid link code. Generate a new one from Settings → Notifications in BrillaPrep.');

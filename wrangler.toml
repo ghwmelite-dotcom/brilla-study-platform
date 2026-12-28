@@ -1,8 +1,10 @@
 name = "brilla-api"
-main = "workers/api/index.ts"
+main = "workers/api/entry.ts"
 compatibility_date = "2026-05-12"
 
 [vars]
+TELEGRAM_STUDY_ENABLED = "true"
+TELEGRAM_DAILY_ENABLED = "false"
 ENVIRONMENT = "production"
 COUNSELOR_BRIE_ENABLED = "true"
 AI_PROVIDER = "workers-ai"
@@ -45,6 +47,18 @@ enabled = true
 # Workers AI binding - no API key needed!
 [ai]
 binding = "AI"
+
+[[durable_objects.bindings]]
+name = "COMMUNITY_LIVE"
+class_name = "CommunityLive"
+
+[[migrations]]
+tag = "community-v1"
+new_sqlite_classes = ["CommunityLive"]
+
+[[r2_buckets]]
+binding = "COMMUNITY_FILES"
+bucket_name = "brilla-community-production"
 
 # R2 Storage for E-Library multimedia content
 [[r2_buckets]]

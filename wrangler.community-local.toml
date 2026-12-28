@@ -1,0 +1,20 @@
+name = "brilla-community-local"
+main = "workers/api/community-local.ts"
+compatibility_date = "2026-05-12"
+[vars]
+COUNSELOR_BRIE_ENABLED = "true"
+ENVIRONMENT = "development"
+APP_URL = "http://localhost:5173"
+[[d1_databases]]
+binding = "DB"
+database_name = "community-local"
+database_id = "00000000-0000-0000-0000-000000000644"
+[[r2_buckets]]
+binding = "COMMUNITY_FILES"
+bucket_name = "community-local"
+[[durable_objects.bindings]]
+name = "COMMUNITY_LIVE"
+class_name = "CommunityLive"
+[[migrations]]
+tag = "community-v1"
+new_sqlite_classes = ["CommunityLive"]

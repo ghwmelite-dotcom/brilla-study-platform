@@ -112,27 +112,34 @@ describe('telegram webhook — secret validation (a)', () => {
 });
 
 describe('Telegram welcome', () => {
-  it.each(['/start', '/start  ', '/start@BrillaPrepCommunityBot'])('welcomes %s without linking or awarding points', async (command) => {
+  it.each([['true','/start'], ['true','/start  '], ['true','/start@BrillaPrepCommunityBot'], ['false','/start']])('welcomes without linking, study flag %s command %s', async (flag, command) => {
     const db = handshakeDb({});
     const send = stubTelegramFetch();
-    const env = { ...webhookEnv(db), TELEGRAM_BOT_USERNAME: 'BrillaPrepCommunityBot' };
+    const env = { ...webhookEnv(db), TELEGRAM_BOT_USERNAME: 'BrillaPrepCommunityBot', TELEGRAM_STUDY_ENABLED: flag };
     const res = await telegramWebhookApp.fetch(startRequest(command), env);
     expect(res.status).toBe(200);
     expect(send).toHaveBeenCalledTimes(1);
     const payload = JSON.parse(send.mock.calls[0][1].body);
     expect(payload.text).toContain('Welcome to BrillaPrep!');
     expect(payload.text).toContain('Settings → Notifications');
-    expect(payload.reply_markup.inline_keyboard[0][0].url).toBe('https://brillaprep.org/');
+    if (flag === 'true') {
+      expect(payload.text).toContain('/quiz');
+      expect(payload.reply_markup.inline_keyboard[0][0].web_app.url).toContain('/study-minute?');
+    } else {
+      expect(payload.text).not.toContain('/quiz');
+      expect(payload.reply_markup.inline_keyboard[0][0].url).toBe('https://brillaprep.org/');
+    }
     expect(db.calls).toHaveLength(0);
   });
 
   it('rejects malformed codes but ignores lookalikes, other bots and group links', async () => {
     const db = handshakeDb({});
     const send = stubTelegramFetch();
+    const env = { ...webhookEnv(db), TELEGRAM_STUDY_ENABLED: 'true', TELEGRAM_BOT_USERNAME: 'BrillaPrepCommunityBot' };
     for (const req of [startRequest('/starter'), startRequest('/start@otherbot'),
       startRequest('/start ' + TOKEN, -555, 'student', WEBHOOK_SECRET, 'group'),
       startRequest('/start bad')]) {
-      await telegramWebhookApp.fetch(req, webhookEnv(db));
+      await telegramWebhookApp.fetch(req, env);
     }
     expect(sentTexts(send)).toEqual([expect.stringContaining('Invalid link code')]);
     expect(db.calls).toHaveLength(0);

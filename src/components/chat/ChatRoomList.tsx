@@ -27,12 +27,10 @@ export function ChatRoomList({ type }: ChatRoomListProps) {
           {type === 'all'
             ? 'No conversations yet'
             : type === 'public'
-            ? 'No public rooms found'
-            : 'No rooms found'}
+              ? 'No public rooms found'
+              : 'No rooms found'}
         </p>
-        <p className="text-neutral-400 text-xs mt-1">
-          Start a conversation or join a room
-        </p>
+        <p className="text-neutral-400 text-xs mt-1">Start a conversation or join a room</p>
       </div>
     );
   }
@@ -74,7 +72,7 @@ function ChatRoomItem({ room, onClick }: ChatRoomItemProps) {
 
   const getSubtext = () => {
     if (room.lastMessage) {
-      const senderName = room.lastMessage.sender?.name || 'Someone';
+      const senderName = room.lastMessage.sender?.name || room.lastMessage.senderName || 'Someone';
       const content = room.lastMessage.content;
       return `${senderName}: ${content.length > 30 ? content.slice(0, 30) + '...' : content}`;
     }
@@ -96,9 +94,7 @@ function ChatRoomItem({ room, onClick }: ChatRoomItemProps) {
         );
       }
       return (
-        <span className="text-white font-semibold">
-          {room.otherUser.name.charAt(0).toUpperCase()}
-        </span>
+        <span className="text-white font-semibold">{room.otherUser.name.charAt(0).toUpperCase()}</span>
       );
     }
     return getRoomIcon();
@@ -109,14 +105,14 @@ function ChatRoomItem({ room, onClick }: ChatRoomItemProps) {
       onClick={onClick}
       className={cn(
         'w-full flex items-center gap-3 p-3 hover:bg-neutral-50 transition-colors text-left',
-        room.unreadCount && room.unreadCount > 0 ? 'bg-primary/5' : ''
+        room.unreadCount && room.unreadCount > 0 ? 'bg-primary/5' : '',
       )}
     >
       {/* Avatar */}
       <div
         className={cn(
           'w-12 h-12 rounded-full flex items-center justify-center shrink-0',
-          room.type === 'dm' ? 'bg-primary' : 'bg-neutral-100'
+          room.type === 'dm' ? 'bg-primary' : 'bg-neutral-100',
         )}
       >
         {getAvatarContent()}
@@ -125,10 +121,12 @@ function ChatRoomItem({ room, onClick }: ChatRoomItemProps) {
       {/* Content */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-2">
-          <h4 className={cn(
-            'font-medium text-sm truncate',
-            room.unreadCount && room.unreadCount > 0 ? 'text-neutral-900' : 'text-neutral-700'
-          )}>
+          <h4
+            className={cn(
+              'font-medium text-sm truncate',
+              room.unreadCount && room.unreadCount > 0 ? 'text-neutral-900' : 'text-neutral-700',
+            )}
+          >
             {getRoomName()}
           </h4>
           {room.lastMessage && (
@@ -137,10 +135,14 @@ function ChatRoomItem({ room, onClick }: ChatRoomItemProps) {
             </span>
           )}
         </div>
-        <p className={cn(
-          'text-xs truncate mt-0.5',
-          room.unreadCount && room.unreadCount > 0 ? 'text-neutral-600 font-medium' : 'text-neutral-500'
-        )}>
+        <p
+          className={cn(
+            'text-xs truncate mt-0.5',
+            room.unreadCount && room.unreadCount > 0
+              ? 'text-neutral-600 font-medium'
+              : 'text-neutral-500',
+          )}
+        >
           {getSubtext()}
         </p>
       </div>

@@ -1,3 +1,4 @@
+import {Discuss} from '@/components/chat/Discuss';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Trophy,
@@ -17,6 +18,7 @@ import {readingEnabled,validId} from '@/components/library/readingPlan';
 import { UpgradeChoice } from '@/growth/UpgradeChoice';
 
 interface PracticeResult {
+  attemptId?:string;
   questionId: string;
   isCorrect: boolean;
   answer: string;
@@ -206,6 +208,8 @@ export default function ExamModeResults() {
             </div>
           </div>
 
+          {results.some(r=>r.attemptId)&&<div className="mb-4 text-white"><h3>Discuss a topic without sharing your score</h3>
+            {results.map((r,i)=>r.attemptId&&<Discuss key={r.attemptId} kind="practice" id={r.attemptId} label={'Discuss Q'+(i+1)}/>)}</div>}
           {/* Question Review Summary */}
           <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-6 border border-white/10 mb-8 animate-in slide-in-from-bottom duration-500 delay-550">
             <h3 className="font-semibold text-white mb-4 flex items-center gap-2">

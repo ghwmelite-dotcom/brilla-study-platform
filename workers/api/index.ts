@@ -81,7 +81,8 @@ import {
   finalizeEmailVerification,
 } from './email-verification-reward';
 import { raceApp, runRaceCycleMaintenance } from './race';
-import { telegramWebhookApp } from './telegram';
+import { telegramWebhookApp, telegramApi } from './telegram';
+import { stageStudyPost } from './telegram-study-schedule';
 import { runTelegramRaceAlerts } from './race-alerts';
 import { runWeeklyParentDigests } from './weekly-digests';
 import { prepareAttemptProgress } from './attempt-progress';
@@ -146,6 +147,8 @@ export interface Env {
   RACE_TARGET_POINTS?: string; // Growth loop: weekly race target (default 1000)
   // Telegram community (optional; alerts no-op when unset). Mirrors TelegramEnv.
   TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_STUDY_ENABLED?: string;
+  TELEGRAM_DAILY_ENABLED?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
   TELEGRAM_PLATFORM_CHANNEL_ID?: string;
   TELEGRAM_COMMUNITY_URL?: string;
@@ -13487,6 +13490,18 @@ export default {
         runGrowthWatch(env.DB, env.PAYMENT_WATCH, event.scheduledTime, notify),
       ]);
       for (const result of results) if (result.status === 'rejected') throw result.reason;
+      // Both monitors finish first. No new trigger or payment job changes.
+      if (env.TELEGRAM_DAILY_ENABLED === 'true' && env.TELEGRAM_STUDY_ENABLED === 'true' &&
+          env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_PLATFORM_CHANNEL_ID === '@brillaprepchannel') {
+        ctx.waitUntil(stageStudyPost(env.DB, event.scheduledTime, async ({ text, reply_markup }) => {
+          const sent = await telegramApi(env, 'sendMessage', {
+            chat_id: env.TELEGRAM_PLATFORM_CHANNEL_ID, text, reply_markup,
+          });
+          return sent.ok && (sent.result as { ok?: boolean } | null)?.ok === true;
+        }).then(state => {
+          if (state === 'review') console.warn('Daily study post requires review');
+        }).catch(() => console.error('Daily study post failed')));
+      }
       return;
     }
     console.log(`Scheduled cleanup triggered at ${new Date().toISOString()}`);

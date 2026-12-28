@@ -1,3 +1,7 @@
+import { useAuthStore } from '@/stores/authStore';
+import { fetchWithAuth, getApiUrl } from '@/lib/api';
+import { chatRequest } from '@/stores/chatStore';
+import { Bookmark } from 'lucide-react';
 import { useState } from 'react';
 import { Reply, Smile, Trash2, Flag } from 'lucide-react';
 import { useChatStore } from '@/stores/chatStore';
@@ -14,17 +18,14 @@ const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
 export function ChatMessage({ message, isOwnMessage, showAvatar }: ChatMessageProps) {
   const { setReplyingTo, addReaction, removeReaction, deleteMessage } = useChatStore();
+  const teacher = useAuthStore((s) => s.user?.role === 'teacher');
+  const [reported, report] = useState(false);
   const [showActions, setShowActions] = useState(false);
   const [showReactions, setShowReactions] = useState(false);
 
   if (message.isDeleted) {
     return (
-      <div
-        className={cn(
-          'flex items-center gap-3',
-          isOwnMessage ? 'flex-row-reverse' : 'flex-row'
-        )}
-      >
+      <div className={cn('flex items-center gap-3', isOwnMessage ? 'flex-row-reverse' : 'flex-row')}>
         {showAvatar && !isOwnMessage && <div className="w-8 h-8" />}
         <div className="px-4 py-2 bg-neutral-100 rounded-lg text-neutral-400 text-sm italic">
           This message was deleted
@@ -48,7 +49,7 @@ export function ChatMessage({ message, isOwnMessage, showAvatar }: ChatMessagePr
       className={cn(
         'group flex gap-2',
         isOwnMessage ? 'flex-row-reverse' : 'flex-row',
-        !showAvatar && !isOwnMessage && 'ml-10'
+        !showAvatar && !isOwnMessage && 'ml-10',
       )}
       onMouseEnter={() => setShowActions(true)}
       onMouseLeave={() => {
@@ -80,6 +81,12 @@ export function ChatMessage({ message, isOwnMessage, showAvatar }: ChatMessagePr
           <p className="text-xs text-neutral-500 mb-1 ml-1">{message.sender?.name}</p>
         )}
 
+        {message.pinned && <p className="text-xs font-semibold">Pinned by an academic reviewer</p>}
+        {message.expert && (
+          <p className="text-xs font-semibold text-primary">Assigned academic expert</p>
+        )}
+        {message.verified && <p className="text-xs font-semibold text-primary">Expert-verified reply</p>}
+        {message.requested && !message.verified && <p className="text-xs">Expert review requested</p>}
         {/* Reply preview */}
         {message.replyTo && (
           <div
@@ -87,7 +94,7 @@ export function ChatMessage({ message, isOwnMessage, showAvatar }: ChatMessagePr
               'mb-1 px-3 py-1.5 rounded-lg text-xs border-l-2',
               isOwnMessage
                 ? 'bg-white/20 border-white/50 text-white/80'
-                : 'bg-neutral-100 border-neutral-300 text-neutral-600'
+                : 'bg-neutral-100 border-neutral-300 text-neutral-600',
             )}
           >
             <p className="font-medium">{message.replyTo.senderName}</p>
@@ -101,23 +108,121 @@ export function ChatMessage({ message, isOwnMessage, showAvatar }: ChatMessagePr
             'px-4 py-2 rounded-2xl relative',
             isOwnMessage
               ? 'bg-primary text-white rounded-tr-sm'
-              : 'bg-neutral-100 text-neutral-900 rounded-tl-sm'
+              : 'bg-neutral-100 text-neutral-900 rounded-tl-sm',
           )}
         >
           <p className="text-sm whitespace-pre-wrap break-words">{message.content}</p>
 
+          {message.mime && (
+            <button
+              className="underline py-2"
+              onClick={async () => {
+                try {
+                  const res = await fetchWithAuth(getApiUrl('/chat/files/' + message.id));
+                  if (!res.ok) throw Error();
+                  const url = URL.createObjectURL(await res.blob());
+                  const a = document.createElement('a');
+                  a.download = 'study-note.' + (message.mime?.split('/')[1] || 'bin');
+                  a.href = url;
+                  a.click();
+                  window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+                } catch {
+                  useChatStore.setState({ connectionError: 'Could not download this attachment.' });
+                }
+              }}
+            >
+              Download {message.mime === 'audio/webm' ? 'voice note' : message.mime}
+            </button>
+          )}
           {/* Time and edited indicator */}
-          <p
-            className={cn(
-              'text-[10px] mt-1',
-              isOwnMessage ? 'text-white/70' : 'text-neutral-400'
-            )}
-          >
-            {formatTime(message.createdAt)}
+          <p className={cn('text-[10px] mt-1', isOwnMessage ? 'text-white/70' : 'text-neutral-400')}>
+            {formatTime(message.createdAt)} {isOwnMessage && (message.delivered ? 'Delivered' : 'Sent')}
             {message.isEdited && ' (edited)'}
           </p>
         </div>
 
+        <button
+          aria-label={message.saved ? 'Remove bookmark' : 'Bookmark message'}
+          aria-pressed={!!message.saved}
+          className="p-2"
+          onClick={async () => {
+            try {
+              await chatRequest('/messages/' + message.id + '/save', 'POST', { save: !message.saved });
+              await useChatStore.getState().fetchMessages(message.roomId);
+            } catch {
+              useChatStore.setState({ connectionError: 'Could not update bookmark.' });
+            }
+          }}
+        >
+          <Bookmark size={16} fill={message.saved ? 'currentColor' : 'none'} />
+        </button>
+        <button
+          aria-expanded={showActions}
+          onClick={() => setShowActions(!showActions)}
+          className="p-2 underline text-xs"
+        >
+          Actions
+        </button>
+        {teacher && !message.isDeleted && (
+          <button
+            className="p-2 text-xs"
+            onClick={async () => {
+              try {
+                await chatRequest('/rooms/' + message.roomId + '/pin', 'POST', {
+                  message: message.id,
+                  pin: !message.pinned,
+                });
+                await useChatStore.getState().fetchMessages(message.roomId);
+              } catch {
+                useChatStore.setState({
+                  connectionError: 'Pinning requires an assigned reviewer or director.',
+                });
+              }
+            }}
+          >
+            {message.pinned ? 'Unpin' : 'Pin'}
+          </button>
+        )}
+        {reported && <span role="status">Reported for review</span>}
+        {!isOwnMessage && showActions && (
+          <button
+            className="p-2 text-xs"
+            onClick={async () => {
+              if (!window.confirm('Block private messaging with this person?')) return;
+              try {
+                await chatRequest('/blocked/' + message.senderId, 'POST', {});
+                useChatStore.getState().setActiveRoom(null);
+                void useChatStore.getState().fetchRooms();
+              } catch {
+                useChatStore.setState({ connectionError: 'Could not block this person.' });
+              }
+            }}
+          >
+            Block DMs
+          </button>
+        )}
+        {message.roomId.startsWith('subject:') &&
+          message.contentType === 'text' &&
+          !message.verified &&
+          (teacher ? !isOwnMessage : !message.requested) && (
+            <button
+              className="p-2 text-xs underline"
+              onClick={async () => {
+                if (teacher && !confirm('Verify this academic reply for the subject?')) return;
+                try {
+                  await chatRequest('/messages/' + message.id + '/review', 'POST', { verify: teacher });
+                  await useChatStore.getState().fetchMessages(message.roomId);
+                } catch {
+                  useChatStore.setState({
+                    connectionError:
+                      'Review unavailable. Verification requires an assigned reviewer or director.',
+                  });
+                }
+              }}
+            >
+              {teacher ? 'Verify reply' : 'Ask an expert'}
+            </button>
+          )}
         {/* Reactions */}
         {message.reactions && message.reactions.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-1">
@@ -129,7 +234,7 @@ export function ChatMessage({ message, isOwnMessage, showAvatar }: ChatMessagePr
                   'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs',
                   reaction.hasReacted
                     ? 'bg-primary/10 text-primary border border-primary/30'
-                    : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
+                    : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200',
                 )}
               >
                 <span>{reaction.emoji}</span>
@@ -145,7 +250,7 @@ export function ChatMessage({ message, isOwnMessage, showAvatar }: ChatMessagePr
         <div
           className={cn(
             'flex items-center gap-0.5 self-center',
-            isOwnMessage ? 'flex-row-reverse' : 'flex-row'
+            isOwnMessage ? 'flex-row-reverse' : 'flex-row',
           )}
         >
           {/* Quick reaction */}
@@ -161,7 +266,7 @@ export function ChatMessage({ message, isOwnMessage, showAvatar }: ChatMessagePr
               <div
                 className={cn(
                   'absolute bottom-full mb-1 flex gap-1 p-2 bg-white rounded-full shadow-lg border border-neutral-200',
-                  isOwnMessage ? 'right-0' : 'left-0'
+                  isOwnMessage ? 'right-0' : 'left-0',
                 )}
               >
                 {QUICK_REACTIONS.map((emoji) => (
@@ -196,7 +301,24 @@ export function ChatMessage({ message, isOwnMessage, showAvatar }: ChatMessagePr
           )}
 
           {!isOwnMessage && (
-            <button className="p-1.5 hover:bg-neutral-100 rounded-full transition-colors">
+            <button
+              aria-label="Report message"
+              disabled={reported}
+              onClick={async () => {
+                if (!window.confirm('Send this message to the moderation team for review?')) return;
+                try {
+                  await chatRequest('/messages/' + message.id + '/report', 'POST', {
+                    reason: 'inappropriate',
+                  });
+                  report(true);
+                } catch {
+                  useChatStore.setState({
+                    connectionError: 'Could not report this message. It may already be under review.',
+                  });
+                }
+              }}
+              className="p-2 hover:bg-neutral-100 rounded-full"
+            >
               <Flag className="w-4 h-4 text-neutral-400" />
             </button>
           )}

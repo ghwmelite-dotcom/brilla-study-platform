@@ -1,3 +1,4 @@
+import {Discuss} from '@/components/chat/Discuss';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -374,6 +375,7 @@ export default function PaperResults() {
                       </div>
                     )}
 
+                    <Discuss kind="paper" id={answer.id} label="Discuss this topic"/>
                     {answer.explanation && (
                       <div>
                         <p className="text-xs font-medium text-neutral-500 mb-1">Explanation</p>

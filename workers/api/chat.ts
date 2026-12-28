@@ -1,21 +1,30 @@
+import {squads} from './community-squads';
+import {learning} from './community-learning';
+import {safety,safeText} from './community-safety';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { getDemoDataFlags } from './demoUtils';
 import { requireAuth } from './auth-middleware';
 import { parseLimit } from './http';
 
-// Types for Cloudflare bindings
-interface Env {
-  DB: D1Database;
-  JWT_SECRET: string;
-}
-
-// Types
-// Create Hono app
-const chatApp = new Hono<{ Bindings: Env }>();
-
+import { transport, socketApp, notifyRoom, fileType, type CommunityContext } from './community-transport';
+const chatApp = new Hono<CommunityContext>();
+chatApp.route('/',socketApp);
 // All chat routes require a verified JWT (sets userId/userRole on context).
 chatApp.use('*', requireAuth);
+chatApp.use('/rooms/:id/*',async(c,next)=>{
+  const id=c.req.param('id');
+  if(id==='browse'||c.req.path.endsWith('/messages'))return next();
+  const allowed=await c.env.DB.prepare(`SELECT r.id FROM chat_rooms r WHERE r.id=? AND r.is_archived=0 AND
+    ((r.type IN ('public','subject') AND ?=1) OR EXISTS(SELECT 1 FROM chat_room_members WHERE room_id=r.id AND user_id=?))
+    AND NOT EXISTS(SELECT 1 FROM chat_moderation_actions WHERE user_id=? AND (room_id=r.id OR room_id IS NULL) AND is_active=1 AND action_type='ban' AND (expires_at IS NULL OR datetime(expires_at)>CURRENT_TIMESTAMP))`).bind(id,Number(c.req.path.endsWith('/join')||c.req.path.endsWith('/'+id)),c.get('userId'),c.get('userId')).first();
+  if(!allowed)return c.json({success:false,error:'Room unavailable'},403);
+  await next();
+});
+chatApp.route('/',transport);
+chatApp.route('/',safety);
+chatApp.route('/',learning);
+chatApp.route('/',squads);
 
 // Helper functions
 function getUserId(c: Context): string | undefined {
@@ -51,7 +60,7 @@ chatApp.get('/rooms', async (c) => {
     //   5. join            crm.user_id = ?    -> userId
     const rooms = await c.env.DB.prepare(`
       SELECT
-        cr.id, cr.name, cr.description, cr.type, cr.subject_id, cr.avatar_url,
+        cr.id, cr.name, cr.description, cr.type, cr.subject_id, cr.exam_type_id, cr.avatar_url,
         cr.is_archived, cr.max_members, cr.created_by, cr.created_at, cr.updated_at,
         crm.role as my_role, crm.last_read_at,
         (SELECT COUNT(*) FROM chat_room_members WHERE room_id = cr.id) as member_count,
@@ -74,8 +83,9 @@ chatApp.get('/rooms', async (c) => {
       FROM chat_rooms cr
       INNER JOIN chat_room_members crm ON cr.id = crm.room_id AND crm.user_id = ?
       WHERE cr.is_archived = 0
+        AND (cr.type<>'dm' OR NOT EXISTS(SELECT 1 FROM chat_room_members m JOIN chat_user_blocks b
+          ON (b.blocked_id=m.user_id AND b.blocker_id=crm.user_id) OR (b.blocker_id=m.user_id AND b.blocked_id=crm.user_id) WHERE m.room_id=cr.id))
       ORDER BY cr.updated_at DESC
-      LIMIT 100
     `).bind(userId, userId, userId, userId, userId).all();
 
     // Reshape flat rows into the existing response shape (client contract unchanged).
@@ -95,7 +105,7 @@ chatApp.get('/rooms', async (c) => {
         name: room.name,
         description: room.description,
         type: room.type,
-        subjectId: room.subject_id,
+        subjectId: room.subject_id,examTypeId:room.exam_type_id,
         avatarUrl: room.avatar_url,
         isArchived: !!room.is_archived,
         maxMembers: room.max_members,
@@ -134,6 +144,7 @@ chatApp.get('/rooms/browse', async (c) => {
 
     const type = c.req.query('type') || 'public';
     const subjectId = c.req.query('subjectId');
+    if(!['public','subject'].includes(type))return c.json({success:false},403);
 
     let query = `
       SELECT
@@ -199,7 +210,7 @@ chatApp.get('/rooms/:id', async (c) => {
     }
 
     // Check if user is a member (required for private rooms)
-    if (room.type === 'private' && !room.my_role) {
+    if (['private','dm'].includes(String(room.type)) && !room.my_role) {
       return c.json({ success: false, error: 'Access denied' }, 403);
     }
 
@@ -259,6 +270,8 @@ chatApp.post('/rooms', async (c) => {
     const body = await c.req.json();
     const { name, description, type, subjectId, memberIds } = body;
 
+    if(type==='subject'||subjectId||memberIds?.length||type==='private'||c.get('userRole')!=='admin')return c.json({success:false,error:'Join a moderated subject instead.'},403);
+    if(typeof name!=='string'||name.length>80||!await safeText(c.env.DB,name+' '+(description||'')))return c.json({success:false,error:'Invalid room details'},400);
     if (!type || !['public', 'private', 'subject'].includes(type)) {
       return c.json({ success: false, error: 'Valid room type is required' }, 400);
     }
@@ -405,6 +418,10 @@ chatApp.post('/rooms/:id/leave', async (c) => {
     // Check membership
     const membership = await c.env.DB.prepare(`
       SELECT * FROM chat_room_members WHERE room_id = ? AND user_id = ?
+        AND EXISTS(SELECT 1 FROM chat_rooms r WHERE r.id=chat_room_members.room_id AND r.is_archived=0
+          AND (r.type<>'dm' OR NOT EXISTS(SELECT 1 FROM chat_room_members m JOIN chat_user_blocks b
+            ON (b.blocked_id=m.user_id AND b.blocker_id=chat_room_members.user_id) OR (b.blocker_id=m.user_id AND b.blocked_id=chat_room_members.user_id) WHERE m.room_id=r.id)))
+        AND NOT EXISTS(SELECT 1 FROM chat_moderation_actions a WHERE a.user_id=chat_room_members.user_id AND (a.room_id=chat_room_members.room_id OR a.room_id IS NULL) AND a.is_active=1 AND a.action_type='ban' AND (a.expires_at IS NULL OR datetime(a.expires_at)>CURRENT_TIMESTAMP))
     `).bind(roomId, userId).first();
 
     if (!membership) {
@@ -548,38 +565,7 @@ chatApp.post('/dm', async (c) => {
         },
       });
     }
-
-    // Create new DM room
-    const roomId = generateId('dm');
-
-    await c.env.DB.prepare(`
-      INSERT INTO chat_rooms (id, type, created_by, created_at, updated_at)
-      VALUES (?, 'dm', ?, datetime('now'), datetime('now'))
-    `).bind(roomId, userId).run();
-
-    // Add both users as members
-    await c.env.DB.prepare(`
-      INSERT INTO chat_room_members (id, room_id, user_id, role, joined_at, last_read_at)
-      VALUES (?, ?, ?, 'member', datetime('now'), datetime('now'))
-    `).bind(generateId('member'), roomId, userId).run();
-
-    await c.env.DB.prepare(`
-      INSERT INTO chat_room_members (id, room_id, user_id, role, joined_at, last_read_at)
-      VALUES (?, ?, ?, 'member', datetime('now'), datetime('now'))
-    `).bind(generateId('member'), roomId, targetUserId).run();
-
-    return c.json({
-      success: true,
-      data: {
-        roomId,
-        isNew: true,
-        otherUser: {
-          id: targetUser.id,
-          name: targetUser.name,
-          avatarUrl: targetUser.avatar_url,
-        },
-      },
-    });
+    return c.json({success:false,error:'New private chats are disabled. Use a moderated subject room.'},403);
   } catch (error) {
     console.error('Error creating DM:', error);
     return c.json({ success: false, error: 'Failed to create DM' }, 500);
@@ -674,6 +660,10 @@ chatApp.get('/rooms/:id/messages', async (c) => {
     // Verify membership
     const membership = await c.env.DB.prepare(`
       SELECT * FROM chat_room_members WHERE room_id = ? AND user_id = ?
+        AND EXISTS(SELECT 1 FROM chat_rooms r WHERE r.id=chat_room_members.room_id AND r.is_archived=0
+          AND (r.type<>'dm' OR NOT EXISTS(SELECT 1 FROM chat_room_members m JOIN chat_user_blocks b
+            ON (b.blocked_id=m.user_id AND b.blocker_id=chat_room_members.user_id) OR (b.blocker_id=m.user_id AND b.blocked_id=chat_room_members.user_id) WHERE m.room_id=r.id)))
+        AND NOT EXISTS(SELECT 1 FROM chat_moderation_actions a WHERE a.user_id=chat_room_members.user_id AND (a.room_id=chat_room_members.room_id OR a.room_id IS NULL) AND a.is_active=1 AND a.action_type='ban' AND (a.expires_at IS NULL OR datetime(a.expires_at)>CURRENT_TIMESTAMP))
     `).bind(roomId, userId).first();
 
     if (!membership) {
@@ -687,6 +677,13 @@ chatApp.get('/rooms/:id/messages', async (c) => {
       SELECT
         cm.id, cm.room_id, cm.sender_id, cm.content, cm.content_type,
         cm.file_url, cm.file_name, cm.file_size, cm.reply_to_id,
+        EXISTS(SELECT 1 FROM community_marks WHERE member=? AND message=cm.id) AS saved,
+        EXISTS(SELECT 1 FROM community_pins p JOIN studio_access a ON p.staff=a.staff JOIN chat_rooms r ON r.subject_id=a.subject WHERE p.room=cm.room_id AND r.id=p.room AND p.message=cm.id AND cm.is_deleted=0 AND a.duty IN ('reviewer','director')) AS pinned,
+        (SELECT mime FROM community_files WHERE message=cm.id) AS mime,
+        EXISTS(SELECT 1 FROM community_receipts WHERE message=cm.id) AS delivered,
+        EXISTS(SELECT 1 FROM community_reviews v JOIN studio_access a ON v.staff=a.staff JOIN chat_rooms r ON r.subject_id=a.subject WHERE r.id=cm.room_id AND v.message=cm.id AND a.duty IN ('reviewer','director')) AS verified,
+        EXISTS(SELECT 1 FROM community_requests WHERE message=cm.id) AS requested,
+        EXISTS(SELECT 1 FROM studio_access a JOIN chat_rooms r ON r.subject_id=a.subject WHERE r.id=cm.room_id AND a.staff=cm.sender_id) AS expert,
         cm.is_edited, cm.is_deleted, cm.created_at, cm.updated_at,
         u.name as sender_name, u.avatar_url as sender_avatar
       FROM chat_messages cm
@@ -694,14 +691,18 @@ chatApp.get('/rooms/:id/messages', async (c) => {
       WHERE cm.room_id = ?
     `;
 
-    const params: (string | number)[] = [roomId];
+    const params: (string | number)[] = [userId,roomId];
 
+    const term=c.req.query('find')?.trim().slice(0,120);
+    if(term){query+=' AND cm.is_deleted=0 AND instr(lower(cm.content),lower(?))>0';params.push(term)}
+    if(c.req.query('saved')==='1'){query+=' AND cm.is_deleted=0 AND EXISTS(SELECT 1 FROM community_marks b WHERE b.message=cm.id AND b.member=?)';params.push(userId)}
+    if(c.req.query('pinned')==='1')query+=' AND pinned=1';
     if (before) {
       query += ' AND cm.created_at < ?';
       params.push(before);
     }
 
-    query += ' ORDER BY cm.created_at DESC LIMIT ?';
+    query += ' ORDER BY cm.created_at DESC,cm.rowid DESC LIMIT ?';
     params.push(limit);
 
     const messages = await c.env.DB.prepare(query).bind(...params).all();
@@ -745,8 +746,8 @@ chatApp.get('/rooms/:id/messages', async (c) => {
         SELECT cm.id, cm.content, u.name as sender_name
         FROM chat_messages cm
         LEFT JOIN users u ON cm.sender_id = u.id
-        WHERE cm.id IN (${replyPlaceholders})
-      `).bind(...replyToIds).all();
+        WHERE cm.room_id=? AND cm.is_deleted=0 AND cm.id IN (${replyPlaceholders})
+      `).bind(roomId,...replyToIds).all();
 
       for (const r of replies.results as Record<string, unknown>[]) {
         repliesById.set(r.id as string, r);
@@ -777,6 +778,8 @@ chatApp.get('/rooms/:id/messages', async (c) => {
           senderId: msg.sender_id,
           content: msg.is_deleted ? '[Message deleted]' : msg.content,
           contentType: msg.content_type,
+          mime:msg.is_deleted?null:msg.mime,
+          delivered:!!msg.delivered,pinned:!!msg.pinned,saved:!!msg.saved,verified:!!msg.verified,requested:!!msg.requested,expert:!!msg.expert,
           fileUrl: msg.file_url,
           fileName: msg.file_name,
           fileSize: msg.file_size,
@@ -794,7 +797,7 @@ chatApp.get('/rooms/:id/messages', async (c) => {
             emoji: r.emoji,
             count: r.count,
             userIds: (r.user_ids as string)?.split(',') || [],
-            hasReacted: (r.user_ids as string)?.includes(userId),
+            hasReacted: (r.user_ids as string)?.split(',').includes(userId),
           })),
         };
       });
@@ -827,12 +830,17 @@ chatApp.post('/rooms/:id/messages', async (c) => {
     // Verify membership
     const membership = await c.env.DB.prepare(`
       SELECT * FROM chat_room_members WHERE room_id = ? AND user_id = ?
+        AND EXISTS(SELECT 1 FROM chat_rooms r WHERE r.id=chat_room_members.room_id AND r.is_archived=0
+          AND (r.type<>'dm' OR NOT EXISTS(SELECT 1 FROM chat_room_members m JOIN chat_user_blocks b
+            ON (b.blocked_id=m.user_id AND b.blocker_id=chat_room_members.user_id) OR (b.blocker_id=m.user_id AND b.blocked_id=chat_room_members.user_id) WHERE m.room_id=r.id)))
+        AND NOT EXISTS(SELECT 1 FROM chat_moderation_actions a WHERE a.user_id=chat_room_members.user_id AND (a.room_id=chat_room_members.room_id OR a.room_id IS NULL) AND a.is_active=1 AND a.action_type='ban' AND (a.expires_at IS NULL OR datetime(a.expires_at)>CURRENT_TIMESTAMP))
     `).bind(roomId, userId).first();
 
     if (!membership) {
       return c.json({ success: false, error: 'Not a member of this room' }, 403);
     }
 
+    if (membership.is_muted && !membership.muted_until) return c.json({success:false,error:'Room muted'},403);
     if (membership.is_muted) {
       // Check if mute has expired
       if (membership.muted_until && new Date(membership.muted_until as string) > new Date()) {
@@ -840,62 +848,46 @@ chatApp.post('/rooms/:id/messages', async (c) => {
       }
     }
 
-    const body = await c.req.json();
-    const { content, contentType = 'text', replyToId, fileUrl, fileName, fileSize } = body;
-
-    if (!content?.trim() && contentType === 'text') {
-      return c.json({ success: false, error: 'Message content is required' }, 400);
+    const form=c.req.header('Content-Type')?.startsWith('multipart/form-data') ? await c.req.formData() : null;
+    const body=form?Object.fromEntries(form.entries()):await c.req.json();
+    const {content='',replyToId,clientId}=body;
+    const file=form?.get('attachment');
+    if(typeof content!=='string'||content.length>2000||(!content.trim()&&!file)||
+       (clientId!==undefined&&!/^[a-f0-9-]{36}$/.test(clientId))||
+       (replyToId && typeof replyToId!=='string')) return c.json({success:false,error:'Invalid message'},400);
+    const messageId=clientId?'msg:'+userId+':'+clientId:generateId('msg');
+    const db=c.env.DB;
+    const saved=await db.prepare('SELECT room_id FROM chat_messages WHERE id=? AND sender_id=?').bind(messageId,userId).first();
+    if(saved) return saved.room_id===roomId?c.json({success:true,data:{id:messageId}}):c.json({success:false},409);
+    if(replyToId && !await db.prepare('SELECT id FROM chat_messages WHERE room_id=? AND id=? AND is_deleted=0').bind(roomId,replyToId).first())
+      return c.json({success:false,error:'Reply unavailable'},400);
+    if(!await safeText(db,content))return c.json({success:false,error:'Remove links, personal details or restricted words.'},400);
+    if(await db.prepare(`SELECT 1 FROM chat_moderation_actions WHERE user_id=? AND (room_id=? OR room_id IS NULL) AND action_type='mute' AND is_active=1 AND (expires_at IS NULL OR datetime(expires_at)>CURRENT_TIMESTAMP)`).bind(userId,roomId).first())return c.json({success:false,error:'Room muted'},403);
+    if(await db.prepare("SELECT 1 FROM chat_messages WHERE sender_id=? AND created_at>=datetime('now','-1 minute') LIMIT 1 OFFSET 14").bind(userId).first())return c.json({success:false,error:'Please wait a minute before posting again.'},429);
+    const demo=getDemoDataFlags(userId);
+    let mime:string|null=null;
+    const key='community/'+crypto.randomUUID();
+    if(file){
+      if(!c.env.COMMUNITY_FILES||!(file instanceof File)||file.size>3*1024*1024) return c.json({success:false,error:'File unavailable or too large'},413);
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      mime=fileType(bytes);
+      if(!mime) return c.json({success:false,error:'Use a JPEG, PNG, PDF or recorded WebM note'},415);
+      await c.env.COMMUNITY_FILES.put(key,bytes);
     }
-
-    const messageId = generateId('msg');
-    const demoFlags = getDemoDataFlags(userId);
-
-    await c.env.DB.prepare(`
-      INSERT INTO chat_messages (id, room_id, sender_id, content, content_type, file_url, file_name, file_size, reply_to_id, is_demo_data, expires_at, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
-    `).bind(
-      messageId, roomId, userId, content?.trim() || '',
-      contentType, fileUrl || null, fileName || null, fileSize || null,
-      replyToId || null, demoFlags.is_demo_data, demoFlags.expires_at
-    ).run();
-
-    // Update room timestamp
-    await c.env.DB.prepare(`
-      UPDATE chat_rooms SET updated_at = datetime('now') WHERE id = ?
-    `).bind(roomId).run();
-
-    // Update sender's last read
-    await c.env.DB.prepare(`
-      UPDATE chat_room_members SET last_read_at = datetime('now') WHERE room_id = ? AND user_id = ?
-    `).bind(roomId, userId).run();
-
-    // Get sender info
-    const sender = await c.env.DB.prepare(`
-      SELECT id, name, avatar_url FROM users WHERE id = ?
-    `).bind(userId).first();
-
-    return c.json({
-      success: true,
-      data: {
-        id: messageId,
-        roomId,
-        senderId: userId,
-        content: content?.trim() || '',
-        contentType,
-        fileUrl,
-        fileName,
-        fileSize,
-        replyToId,
-        isEdited: false,
-        isDeleted: false,
-        createdAt: new Date().toISOString(),
-        sender: {
-          id: sender?.id,
-          name: sender?.name,
-          avatarUrl: sender?.avatar_url,
-        },
-      },
-    });
+    const statements=[db.prepare(`INSERT INTO chat_messages
+      (id,room_id,sender_id,content,content_type,reply_to_id,is_demo_data,expires_at)
+      VALUES(?,?,?,?,?,?,?,?)`).bind(messageId,roomId,userId,content.trim(),mime?(mime.startsWith('image')?'image':'file'):'text',replyToId||null,demo.is_demo_data,demo.expires_at),
+      db.prepare('UPDATE chat_rooms SET updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(roomId),
+      db.prepare('UPDATE chat_room_members SET last_read_at=CURRENT_TIMESTAMP WHERE room_id=? AND user_id=?').bind(roomId,userId)];
+    if(mime) statements.push(db.prepare('INSERT INTO community_files VALUES(?,?,?)').bind(messageId,mime,key));
+    try {await db.batch(statements);}
+    catch(error){
+      const existing=await db.prepare('SELECT id FROM chat_messages WHERE id=? AND sender_id=? AND room_id=?').bind(messageId,userId,roomId).first();
+      if(mime&&!await db.prepare('SELECT message FROM community_files WHERE object_key=?').bind(key).first()) await c.env.COMMUNITY_FILES?.delete(key);
+      if(!existing) throw error;
+    }
+    await notifyRoom(c.env,roomId);
+    return c.json({success:true,data:{id:messageId}});
   } catch (error) {
     console.error('Error sending message:', error);
     return c.json({ success: false, error: 'Failed to send message' }, 500);
@@ -913,7 +905,7 @@ chatApp.put('/messages/:id', async (c) => {
     }
 
     const message = await c.env.DB.prepare(`
-      SELECT * FROM chat_messages WHERE id = ? AND sender_id = ? AND is_deleted = 0
+      SELECT * FROM chat_messages WHERE id = ? AND sender_id = ? AND is_deleted = 0 AND EXISTS(SELECT 1 FROM chat_room_members a WHERE a.user_id=chat_messages.sender_id AND a.room_id=chat_messages.room_id AND a.is_muted=0)
     `).bind(messageId, userId).first();
 
     if (!message) {
@@ -923,13 +915,15 @@ chatApp.put('/messages/:id', async (c) => {
     const body = await c.req.json();
     const { content } = body;
 
-    if (!content?.trim()) {
+    if (typeof content!=='string'||content.length>2000||!await safeText(c.env.DB,content)||!content.trim()) {
       return c.json({ success: false, error: 'Message content is required' }, 400);
     }
 
-    await c.env.DB.prepare(`
-      UPDATE chat_messages SET content = ?, is_edited = 1, updated_at = datetime('now') WHERE id = ?
+    const edited=await c.env.DB.prepare(`
+      UPDATE chat_messages SET content = ?, is_edited = 1, updated_at = datetime('now') WHERE id = ? AND NOT EXISTS(SELECT 1 FROM community_reviews WHERE message=chat_messages.id)
     `).bind(content.trim(), messageId).run();
+    if(!edited.meta.changes)return c.json({success:false,error:'Reviewed messages cannot be edited.'},409);
+    await notifyRoom(c.env,String(message.room_id));
 
     return c.json({ success: true, message: 'Message updated' });
   } catch (error) {
@@ -972,6 +966,7 @@ chatApp.delete('/messages/:id', async (c) => {
       UPDATE chat_messages SET is_deleted = 1, deleted_by = ?, updated_at = datetime('now') WHERE id = ?
     `).bind(userId, messageId).run();
 
+    await notifyRoom(c.env,String(message.room_id));
     return c.json({ success: true, message: 'Message deleted' });
   } catch (error) {
     console.error('Error deleting message:', error);
@@ -1223,6 +1218,7 @@ chatApp.post('/rooms/:id/typing', async (c) => {
       return c.json({ success: false, error: 'Authentication required' }, 401);
     }
 
+    if(!await c.env.DB.prepare('SELECT 1 FROM chat_room_members WHERE room_id=? AND user_id=?').bind(roomId,userId).first())return c.json({success:false},403);
     // Set typing indicator with 5 second expiry
     await c.env.DB.prepare(`
       INSERT INTO chat_typing_indicators (id, room_id, user_id, started_at, expires_at)
@@ -1293,6 +1289,10 @@ chatApp.get('/rooms/:id/poll', async (c) => {
     // Verify membership
     const membership = await c.env.DB.prepare(`
       SELECT * FROM chat_room_members WHERE room_id = ? AND user_id = ?
+        AND EXISTS(SELECT 1 FROM chat_rooms r WHERE r.id=chat_room_members.room_id AND r.is_archived=0
+          AND (r.type<>'dm' OR NOT EXISTS(SELECT 1 FROM chat_room_members m JOIN chat_user_blocks b
+            ON (b.blocked_id=m.user_id AND b.blocker_id=chat_room_members.user_id) OR (b.blocker_id=m.user_id AND b.blocked_id=chat_room_members.user_id) WHERE m.room_id=r.id)))
+        AND NOT EXISTS(SELECT 1 FROM chat_moderation_actions a WHERE a.user_id=chat_room_members.user_id AND (a.room_id=chat_room_members.room_id OR a.room_id IS NULL) AND a.is_active=1 AND a.action_type='ban' AND (a.expires_at IS NULL OR datetime(a.expires_at)>CURRENT_TIMESTAMP))
     `).bind(roomId, userId).first();
 
     if (!membership) {

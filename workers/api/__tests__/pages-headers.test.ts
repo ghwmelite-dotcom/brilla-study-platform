@@ -89,9 +89,16 @@ describe('Pages CSP Cloudflare Web Analytics policy', () => {
     ]);
     expect(connectSrc).toEqual([
       "'self'",
+      PRODUCTION_API_ORIGIN.replace('https:', 'wss:'),
       PRODUCTION_API_ORIGIN,
       'https://challenges.cloudflare.com',
     ]);
+  });
+
+  it('keeps staging sockets on the staging API only', () => {
+    const { output } = configurePagesHeaders(String(csp), STAGING_API_ORIGIN + '/api', 'staging');
+    expect(output).toContain(STAGING_API_ORIGIN.replace('https:', 'wss:'));
+    expect(output).not.toContain(PRODUCTION_API_ORIGIN.replace('https:', 'wss:'));
   });
 
   it('does not weaken script or connection policy with broad allowances', () => {
