@@ -733,7 +733,7 @@ export function dayIndex(time = Date.now()) {
   return ((days % daily.length) + daily.length) % daily.length;
 }
 export function studyText(value: string) {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 export function studyHeading(i: number) {
