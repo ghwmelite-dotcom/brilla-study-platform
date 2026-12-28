@@ -44,6 +44,7 @@ interface AttemptResult {
   id: string;
   paper_id: string;
   paper_title: string;
+  paper_series?: string | null;
   subject_name: string;
   paper_type_name: string;
   year: number;
@@ -159,6 +160,8 @@ export default function PaperResults() {
     );
   }
 
+  const mock = attempt.paper_series === 'studio_mock';
+  const catalogue = mock ? '/mock-exams' : '/past-papers';
   const correctCount = answers.filter((a) => a.is_correct).length;
   const incorrectCount = answers.filter((a) => !a.is_correct && a.answer_text).length;
 
@@ -168,11 +171,11 @@ export default function PaperResults() {
       <div className="bg-white border-b border-neutral-200">
         <div className="max-w-4xl mx-auto px-4 py-6">
           <button
-            onClick={() => navigate('/past-papers')}
+            onClick={() => navigate(catalogue)}
             className="flex items-center gap-2 text-neutral-600 hover:text-neutral-900 mb-4"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to Past Papers
+            {mock ? 'Back to Mock Exams' : 'Back to Past Papers'}
           </button>
 
           <div className="flex items-start justify-between">
@@ -426,11 +429,11 @@ export default function PaperResults() {
         {/* Actions */}
         <div className="flex justify-center gap-4 mt-8">
           <button
-            onClick={() => navigate('/past-papers')}
+            onClick={() => navigate(catalogue)}
             className="px-6 py-3 border border-neutral-300 text-neutral-700 rounded-xl hover:bg-neutral-50 font-medium"
           >
             <BookOpen className="w-4 h-4 inline mr-2" />
-            Try Another Paper
+            {mock ? 'Try Another Mock' : 'Try Another Paper'}
           </button>
         </div>
       </div>

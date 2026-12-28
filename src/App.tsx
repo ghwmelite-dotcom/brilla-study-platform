@@ -33,6 +33,7 @@ const PastPapersPage = lazyWithRetry(() => import('@/pages/PastPapers').then(m =
 const TakePaper = lazyWithRetry(() => import('@/pages/TakePaper'));
 const PaperResults = lazyWithRetry(() => import('@/pages/PaperResults'));
 const EssayPracticePage = lazyWithRetry(() => import('@/pages/EssayPractice').then(m => ({ default: m.EssayPracticePage })));
+const StudioPage = lazyWithRetry(() => import('@/pages/Studio'));
 const ContentManagementPage = lazyWithRetry(() => import('@/pages/ContentManagement').then(m => ({ default: m.ContentManagementPage })));
 const MockExamsPage = lazyWithRetry(() => import('@/pages/MockExams').then(m => ({ default: m.MockExamsPage })));
 const SubjectCatalogPage = lazyWithRetry(() => import('@/pages/SubjectCatalog').then(m => ({ default: m.SubjectCatalogPage })));
@@ -730,6 +731,11 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="academic-studio" element={
+            <ProtectedRoute allowedRoles={['teacher','admin']}>
+              <LazyPage><StudioPage /></LazyPage>
+            </ProtectedRoute>
+          } />
           <Route
             path="content"
             element={

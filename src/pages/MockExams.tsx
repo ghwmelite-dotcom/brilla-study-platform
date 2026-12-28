@@ -353,6 +353,24 @@ interface ExamHistoryItem {
 
 type TabType = 'available' | 'history' | 'scheduled';
 
+interface StudioMock {id:string;title:string;subject:string;time_allowed:number;total_questions:number}
+function StudioMocks({exam,start}:{exam:string;start:(id:string)=>void}){
+  const [papers,setPapers]=useState<StudioMock[]>([]);
+  useEffect(()=>{
+    let active=true;
+    api.get<StudioMock[]>('/studio-mocks?exam='+encodeURIComponent(exam))
+      .then(r=>{if(active&&r.success&&r.data)setPapers(r.data)})
+      .catch(()=>{/* existing exams remain available */});
+    return ()=>{active=false};
+  },[exam]);
+  return papers.length ? <section>
+    <h2 className="font-display text-xl font-bold">Reviewed mock papers</h2>
+    {papers.map(p=><button key={p.id} className="w-full min-h-12 text-left p-4 border-b hover:underline" onClick={()=>start(p.id)}>
+      <strong>{p.subject} · {p.title}</strong> — {p.total_questions} questions · {p.time_allowed} minutes
+    </button>)}
+  </section> : null;
+}
+
 export function MockExamsPage() {
   const navigate = useNavigate();
   const { currentExamType } = useExamStore();
@@ -483,6 +501,7 @@ export function MockExamsPage() {
       {/* Available Exams Tab */}
       {activeTab === 'available' && (
         <div className="space-y-6">
+          <StudioMocks key={currentExamType} exam={currentExamType} start={handleStartExam}/>
           {/* Quick Stats */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <Card className="p-4 bg-gradient-to-br from-teal-50 to-emerald-50 border-teal-200">

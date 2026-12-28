@@ -13,6 +13,7 @@ import { growthReport, recordVisit } from './growth';
 import { activationReport, recordStep } from './activation';
 import { recentErrors, revisionSummary, lastStudy } from './revision';
 import { requireAuth, requireAdmin, constantTimeEqual } from './auth-middleware';
+import { studio } from './studio';
 import { parseBoundedJsonBody, parseLimit, parseJsonBody } from './http';
 import type { JWTPayload } from 'hono/utils/jwt/types';
 import { callTextModel, getChatModel, getGenerationModel, getMarkingModel, getTtsModel, getVisionModel, unwrapAiText } from './ai-models';
@@ -985,6 +986,15 @@ const protectedApp = new Hono<AppEnv>();
 // Authentication middleware for protected routes: verified JWT + fresh DB
 // role/status/is_active re-check (shared middleware, sets userId/userRole/user).
 protectedApp.use('*', requireAuth);
+protectedApp.route('/studio', studio);
+protectedApp.get('/studio-mocks', async c => {
+  const { results } = await c.env.DB.prepare(`SELECT pp.id, pp.title, pp.total_questions, pp.time_allowed, s.name subject
+    FROM past_papers pp JOIN subjects s ON pp.subject_id=s.id AND s.is_active=1
+    JOIN exam_types et ON et.id=pp.exam_type_id
+    WHERE pp.series='studio_mock' AND pp.is_complete=1 AND et.slug=? ORDER BY pp.created_at DESC`)
+    .bind(c.req.query('exam') || '').all();
+  return c.json({success:true,data:results});
+});
 protectedApp.get('/growth/library-preview/:id',publicReadRateLimit,async c=>{
   c.header('Cache-Control','private, no-store');
   if(c.env.P1212_LIBRARY!=='true'||!c.env.LIBRARY_BUCKET)return c.json({success:false},404);
@@ -3400,7 +3410,7 @@ publicApp.get('/papers', async (c) => {
       JOIN subjects s ON pp.subject_id = s.id AND s.is_active = 1
       JOIN paper_types pt ON pp.paper_type_id = pt.id
       JOIN exam_types et ON pp.exam_type_id = et.id
-      WHERE 1=1
+      WHERE coalesce(pp.series,'') <> 'studio_mock'
     `;
     const params: (string | number)[] = [];
 
@@ -3444,7 +3454,7 @@ publicApp.get('/papers/years', async (c) => {
       FROM past_papers pp
       JOIN exam_types et ON pp.exam_type_id = et.id
       JOIN subjects s ON pp.subject_id = s.id AND s.is_active = 1
-      WHERE 1=1
+      WHERE coalesce(pp.series,'') <> 'studio_mock'
     `;
     const params: string[] = [];
 
@@ -6603,7 +6613,7 @@ protectedApp.get('/papers/attempts/:attemptId/results', async (c) => {
 
   try {
     const attempt = await c.env.DB.prepare(`
-      SELECT pa.*, pa.percentage AS percentage_score, pp.title as paper_title,
+      SELECT pa.*, pa.percentage AS percentage_score, pp.title as paper_title, pp.series as paper_series,
              pp.year, s.name as subject_name, pt.name as paper_type_name
       FROM paper_attempts pa
       JOIN past_papers pp ON pa.paper_id = pp.id

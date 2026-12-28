@@ -1,12 +1,9 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  Upload,
   FileText,
   Folder,
-  Plus,
   Search,
-  Edit,
-  Trash2,
   Eye,
   CheckCircle2,
   XCircle,
@@ -16,9 +13,8 @@ import {
   Layers,
   Loader2,
 } from 'lucide-react';
-import { Card, Button, Badge } from '@/components/common';
+import { Card, Badge } from '@/components/common';
 import { useAuthStore } from '@/stores/authStore';
-import { cn } from '@/utils';
 import { api } from '@/lib/api';
 
 // Types
@@ -74,170 +70,11 @@ function StatusBadge({ status }: { status: string }) {
   return <Badge variant={variant}>{label}</Badge>;
 }
 
-// Upload Modal
-function UploadModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
-  const [uploadType, setUploadType] = useState<ContentType>('topic');
-  const [dragActive, setDragActive] = useState(false);
-
-  if (!isOpen) return null;
-
-  const contentTypes = [
-    { id: 'topic', label: 'Topic/Lesson', icon: BookOpen, description: 'Educational content with theory and examples' },
-    { id: 'question', label: 'Questions', icon: FileQuestion, description: 'Practice questions with answers' },
-    { id: 'essay', label: 'Essay Question', icon: FileText, description: 'Essay prompts with model answers' },
-    { id: 'paper', label: 'Past Paper', icon: Layers, description: 'Complete exam papers' },
-    { id: 'resource', label: 'Resource', icon: Folder, description: 'PDFs, images, or other files' },
-  ];
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={onClose}
-      />
-
-      {/* Modal */}
-      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden">
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200">
-          <h2 className="text-xl font-semibold text-slate-900">Upload Content</h2>
-          <p className="text-sm text-slate-500">Add new study materials to the platform</p>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 space-y-6 max-h-[60vh] overflow-y-auto">
-          {/* Content Type Selection */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-3">
-              Content Type
-            </label>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              {contentTypes.map((type) => (
-                <button
-                  key={type.id}
-                  onClick={() => setUploadType(type.id as ContentType)}
-                  className={cn(
-                    'p-4 rounded-xl border-2 text-left transition-all',
-                    uploadType === type.id
-                      ? 'border-primary bg-primary/5'
-                      : 'border-slate-200 hover:border-slate-300'
-                  )}
-                >
-                  <type.icon className={cn(
-                    'w-6 h-6 mb-2',
-                    uploadType === type.id ? 'text-primary' : 'text-slate-400'
-                  )} />
-                  <p className="font-medium text-slate-900 text-sm">{type.label}</p>
-                  <p className="text-xs text-slate-500 mt-1">{type.description}</p>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Form Fields */}
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Title
-              </label>
-              <input
-                type="text"
-                className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                placeholder="Enter content title"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Subject
-                </label>
-                <select className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary">
-                  <option value="">Select subject</option>
-                  <option value="mathematics">Mathematics</option>
-                  <option value="physics">Physics</option>
-                  <option value="chemistry">Chemistry</option>
-                  <option value="biology">Biology</option>
-                  <option value="english">English</option>
-                  <option value="geography">Geography</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Exam Type
-                </label>
-                <select className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary">
-                  <option value="">Select exam</option>
-                  <option value="nsmq">NSMQ</option>
-                  <option value="wassce">WASSCE</option>
-                  <option value="bece">BECE</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Description
-              </label>
-              <textarea
-                className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                rows={3}
-                placeholder="Brief description of the content"
-              />
-            </div>
-
-            {/* File Upload */}
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Upload Files (optional)
-              </label>
-              <div
-                className={cn(
-                  'border-2 border-dashed rounded-xl p-8 text-center transition-colors',
-                  dragActive ? 'border-primary bg-primary/5' : 'border-slate-200'
-                )}
-                onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
-                onDragLeave={() => setDragActive(false)}
-                onDrop={(e) => { e.preventDefault(); setDragActive(false); }}
-              >
-                <Upload className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-                <p className="text-slate-600 mb-1">
-                  Drag and drop files here, or{' '}
-                  <button className="text-primary font-medium hover:underline">browse</button>
-                </p>
-                <p className="text-xs text-slate-400">
-                  Supports PDF, DOCX, images, and videos up to 50MB
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-3">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="outline">
-            Save as Draft
-          </Button>
-          <Button variant="primary">
-            <Upload className="w-4 h-4 mr-2" />
-            Publish
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function ContentManagementPage() {
   const { user } = useAuthStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<ContentType>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 
   // Content state
   const [content, setContent] = useState<ContentItem[]>([]);
@@ -313,13 +150,10 @@ export function ContentManagementPage() {
             Content Management
           </h1>
           <p className="text-slate-500">
-            Upload and manage study materials, questions, and past papers
+            Inspect the catalogue or open the Studio to prepare questions and papers.
           </p>
         </div>
-        <Button variant="primary" onClick={() => setIsUploadModalOpen(true)}>
-          <Plus className="w-4 h-4 mr-2" />
-          Add Content
-        </Button>
+        <Link className="min-h-12 px-4 py-3 rounded-lg bg-primary-700 text-white" to="/academic-studio">Academic Management Studio</Link>
       </div>
 
       {/* Stats */}
@@ -464,15 +298,7 @@ export function ContentManagementPage() {
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center justify-end gap-2">
-                      <Button variant="ghost" size="sm">
-                        <Eye className="w-4 h-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm">
-                        <Edit className="w-4 h-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700">
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
+                      <Link className="min-h-12 py-3 text-primary-700 underline" to="/academic-studio">Open Studio</Link>
                     </div>
                   </td>
                 </tr>
@@ -485,21 +311,13 @@ export function ContentManagementPage() {
               <FileText className="w-12 h-12 text-slate-300 mx-auto mb-4" />
               <h3 className="text-lg font-semibold text-slate-900 mb-2">No content found</h3>
               <p className="text-slate-500 mb-4">Try adjusting your search or filter criteria.</p>
-              <Button variant="primary" onClick={() => setIsUploadModalOpen(true)}>
-                <Plus className="w-4 h-4 mr-2" />
-                Add Content
-              </Button>
+              <Link className="text-primary-700 underline" to="/academic-studio">Open Studio</Link>
             </div>
           )}
         </div>
         )}
       </Card>
 
-      {/* Upload Modal */}
-      <UploadModal
-        isOpen={isUploadModalOpen}
-        onClose={() => setIsUploadModalOpen(false)}
-      />
     </div>
   );
 }
