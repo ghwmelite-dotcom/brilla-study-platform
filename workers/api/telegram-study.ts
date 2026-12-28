@@ -7,11 +7,11 @@ export const studyMenu = {
 };
 
 // Preserve replies from the original keyboards as well as readable dated buttons.
-export function studyReply(command: string) {
+export function studyReply(command: string, today = dayIndex()) {
   const old = /^\/check_(\d+)_([ABC])$/.exec(command);
   const choice = /^([ABC]) · Day ([1-9]\d?)$/.exec(command);
   const answer = old?.[2] ?? choice?.[1];
-  const i = old ? exerciseIndex(old[1]) : choice ? exerciseIndex(String(Number(choice[2]) - 1)) : dayIndex();
+  const i = old ? exerciseIndex(old[1]) : choice ? exerciseIndex(String(Number(choice[2]) - 1)) : today;
   if (i === undefined) return null;
   const d = daily[i];
   const app = {
@@ -25,7 +25,7 @@ export function studyReply(command: string) {
     return {
       parse_mode: 'HTML',
       text: `<b>${result}</b>\n\n${studyHeading(i)}\n\n<b>Answer ${key} · ${studyText(d.options[d.key])}</b>\n${studyText(d.why)}`,
-      reply_markup: { inline_keyboard: [[{ ...app, style: 'success', text: 'Review this question' }]] },
+      reply_markup: { inline_keyboard: [[{ ...app, style: 'success', text: 'Review this question' }], [{text:'Discuss this topic',url:'https://brillaprep.org/community?minute='+i}]] },
     };
   }
   if (command === '/quiz')

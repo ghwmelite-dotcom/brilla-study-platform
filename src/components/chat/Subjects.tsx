@@ -1,3 +1,5 @@
+import {daily, exerciseIndex} from '../../../shared/community-daily';
+import {roomNames} from '../../../shared/minute';
 import { useState, useEffect } from 'react';
 import { chatRequest, useChatStore } from '@/stores/chatStore';
 import { useExamStore } from '@/stores/examStore';
@@ -17,6 +19,7 @@ export function Subjects({
   embedded?: boolean;
   discussion?: { subject: string; title: string };
 }) {
+  const minute=embedded ? exerciseIndex(new URLSearchParams(location.search).get('minute')) : undefined;
   const [subjects, setSubjects] = useState<Subject[]>();
   const [error, fail] = useState('');
   const [busy, joining] = useState(false);
@@ -65,9 +68,15 @@ export function Subjects({
       joining(false);
     }
   }
+  if(minute!==undefined){
+    const item=daily[minute];
+    const match=roomNames(minute).map(name=>subjects?.find(s=>s.exam.toUpperCase()===item.exam && s.name.trim().toLowerCase()===name.toLowerCase())).find(Boolean);
+    discussion=match?{subject:match.id,title:item.topic}:undefined;
+  }
   const target = subjects?.find((s) => s.id === discussion?.subject);
   return (
     <section aria-label="Subject communities" className="p-4 bg-white rounded-xl">
+      {minute!==undefined && subjects && !target && <p>Choose the closest {daily[minute].exam} room for {daily[minute].topic} below.</p>}
       {target && typeof discussion?.title === 'string' && (
         <div className="mb-4 border-l-4 border-primary pl-3">
           <strong>{discussion.title}</strong>

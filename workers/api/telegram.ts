@@ -1,3 +1,5 @@
+import { plan, studentForChat, saveMinute } from './minute';
+import {exerciseIndex} from '../../shared/community-daily';
 import { studyMenu, studyReply } from './telegram-study';
 import { Hono } from 'hono';
 import { constantTimeEqual } from './auth-middleware';
@@ -14,6 +16,7 @@ export interface TelegramEnv {
   DB: D1Database;
   ENVIRONMENT?: string;
   TELEGRAM_STUDY_ENABLED?: string;
+  P17_ENABLED?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
   TELEGRAM_PLATFORM_CHANNEL_ID?: string;
@@ -89,7 +92,23 @@ telegramWebhookApp.post('/webhook', async (c) => {
     return c.json({ ok: true });
   }
   if (!start?.[2]) {
-    const exercise = study ? studyReply(start ? '/study' : command) : null;
+    const action = start ? '/study' : command;
+    let exercise = study ? studyReply(action) : null;
+    if (exercise && c.env.P17_ENABLED === 'true' && String(msg.from?.id) === chatId && !msg.from?.is_bot) {
+      try {
+        const id = await studentForChat(c.env.DB,chatId);
+        if(id){
+          const state=await plan(c.env.DB,id);
+          const answer=/^([ABC]) · Day ([1-9]\d?)$/.exec(command);
+          const old=/^\/check_(\d+)_([ABC])$/.exec(command);
+          if(state && (answer||old)){
+            const index=exerciseIndex(old?.[1]??String(Number(answer?.[2])-1));
+            const points=index===undefined?0:await saveMinute(c.env.DB,id,index,'ABC'.indexOf(old?.[2]??answer?.[1]??''),'bot');
+            exercise.text+=points?'\n\nSaved · +'+points+' XP':'\n\nPractice only · no extra XP.';
+          } else if(state) exercise=studyReply(action,state.index);
+        }
+      } catch { if(exercise) exercise.text+='\n\nSync unavailable. Check your dashboard.'; }
+    }
     if (start || exercise) {
       const notifications = 'To connect notifications, open Settings → Notifications in BrillaPrep and use your personal Telegram link.';
       if (start && study && c.env.ENVIRONMENT === 'production' &&

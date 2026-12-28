@@ -1,3 +1,4 @@
+import { miniChat, studentForChat, plan, saveMinute, summary, preferences, minuteReport, reminders } from './minute';
 import { libraryEvent, libraryReport, preview as libraryPreview } from './libraryInsights';
 import { Hono } from 'hono';
 import { matchesWrittenAnswer } from './written-answer';
@@ -81,7 +82,7 @@ import {
   finalizeEmailVerification,
 } from './email-verification-reward';
 import { raceApp, runRaceCycleMaintenance } from './race';
-import { telegramWebhookApp, telegramApi } from './telegram';
+import { telegramWebhookApp, telegramApi, notifyUser } from './telegram';
 import { stageStudyPost } from './telegram-study-schedule';
 import { runTelegramRaceAlerts } from './race-alerts';
 import { runWeeklyParentDigests } from './weekly-digests';
@@ -148,6 +149,7 @@ export interface Env {
   // Telegram community (optional; alerts no-op when unset). Mirrors TelegramEnv.
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_STUDY_ENABLED?: string;
+  P17_ENABLED?: string;
   TELEGRAM_DAILY_ENABLED?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
   TELEGRAM_PLATFORM_CHANNEL_ID?: string;
@@ -990,6 +992,28 @@ const protectedApp = new Hono<AppEnv>();
 // role/status/is_active re-check (shared middleware, sets userId/userRole/user).
 protectedApp.use('*', requireAuth);
 protectedApp.route('/studio', studio);
+publicApp.post('/minute/mini', async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.env.P17_ENABLED!=='true')return c.json({success:false},404);
+  const body=await c.req.json().catch(()=>null);
+  const chat=await miniChat(body?.init,c.env.TELEGRAM_BOT_TOKEN);
+  const id=chat && await studentForChat(c.env.DB,chat);
+  if(!id)return c.json({success:false},403);
+  if(body.choice!==undefined)await saveMinute(c.env.DB,id,body.index,body.choice,'mini');
+  const state=await plan(c.env.DB,id);
+  return c.json({success:!!state,data:state&&{index:state.index,done:state.done,xp:state.xp,streak:state.streak}});
+});
+protectedApp.post('/minute',async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.env.P17_ENABLED!=='true')return c.json({success:false},404);
+  const db=c.env.DB,id=c.get('userId');
+  if(c.get('userRole')!=='student'||!await plan(db,id))return c.json({success:false},403);
+  const body=await c.req.json().catch(()=>null);
+  if(!body)return c.json({success:false},400);
+  if(body.preferences!==undefined&&!await preferences(db,id,body.preferences))return c.json({success:false},400);
+  if(body.choice!==undefined)await saveMinute(db,id,body.index,body.choice,'web');
+  return c.json({success:true,data:await summary(db,id)});
+});
 protectedApp.get('/studio-mocks', async c => {
   const { results } = await c.env.DB.prepare(`SELECT pp.id, pp.title, pp.total_questions, pp.time_allowed, s.name subject
     FROM past_papers pp JOIN subjects s ON pp.subject_id=s.id AND s.is_active=1
@@ -8296,6 +8320,11 @@ adminApp.get('/growth/insights',async c=>{
   if(c.env.P106_INSIGHTS!=='true')return c.json({success:false},404);
   return c.json({success:true,data:await insights(c.env.DB)});
 });
+adminApp.get('/growth/minute',async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.env.P17_ENABLED!=='true')return c.json({success:false},404);
+  return c.json({success:true,data:await minuteReport(c.env.DB)});
+});
 adminApp.get('/growth/activation', async c=>{
   c.header('Cache-Control','private, no-store');
   return c.json({success:true,data:await activationReport(c.env.DB)});
@@ -13476,6 +13505,10 @@ export default {
 
   // Scheduled handler for Cron triggers
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    if(event.cron==='*/5 18 * * *' && env.P17_ENABLED==='true' && env.ENVIRONMENT==='production' && env.TELEGRAM_BOT_TOKEN){
+      ctx.waitUntil(reminders(env.DB,event.scheduledTime,(id,text)=>notifyUser(env.DB,env,id,text)));
+      return;
+    }
     // Fail closed: only the original two schedules can run mutating jobs.
     if (event.cron !== '0 */6 * * *' && event.cron !== '0 6 * * 1') {
       if (event.cron !== '*/5 * * * *' || env.ENVIRONMENT !== 'production') return;
