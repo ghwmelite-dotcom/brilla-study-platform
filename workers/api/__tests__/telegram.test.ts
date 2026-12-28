@@ -33,13 +33,13 @@ function sentTexts(fetchMock: ReturnType<typeof vi.fn>): string[] {
     .map(([, init]) => JSON.parse((init as RequestInit).body as string).text as string);
 }
 
-function startRequest(text: string, chatId = 555, username = 'student1', secret = WEBHOOK_SECRET) {
+function startRequest(text: string, chatId = 555, username = 'student1', secret = WEBHOOK_SECRET, type = 'private') {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (secret) headers['X-Telegram-Bot-Api-Secret-Token'] = secret;
   return new Request('http://x/webhook', {
     method: 'POST',
     headers,
-    body: JSON.stringify({ message: { text, chat: { id: chatId }, from: { username } } }),
+    body: JSON.stringify({ message: { text, chat: { id: chatId, type }, from: { username } } }),
   });
 }
 
@@ -108,6 +108,34 @@ describe('telegram webhook — secret validation (a)', () => {
       webhookEnv(createMockD1([])),
     );
     expect(res.status).toBe(200);
+  });
+});
+
+describe('Telegram welcome', () => {
+  it.each(['/start', '/start  ', '/start@BrillaPrepCommunityBot'])('welcomes %s without linking or awarding points', async (command) => {
+    const db = handshakeDb({});
+    const send = stubTelegramFetch();
+    const env = { ...webhookEnv(db), TELEGRAM_BOT_USERNAME: 'BrillaPrepCommunityBot' };
+    const res = await telegramWebhookApp.fetch(startRequest(command), env);
+    expect(res.status).toBe(200);
+    expect(send).toHaveBeenCalledTimes(1);
+    const payload = JSON.parse(send.mock.calls[0][1].body);
+    expect(payload.text).toContain('Welcome to BrillaPrep!');
+    expect(payload.text).toContain('Settings → Notifications');
+    expect(payload.reply_markup.inline_keyboard[0][0].url).toBe('https://brillaprep.org/');
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it('rejects malformed codes but ignores lookalikes, other bots and group links', async () => {
+    const db = handshakeDb({});
+    const send = stubTelegramFetch();
+    for (const req of [startRequest('/starter'), startRequest('/start@otherbot'),
+      startRequest('/start ' + TOKEN, -555, 'student', WEBHOOK_SECRET, 'group'),
+      startRequest('/start bad')]) {
+      await telegramWebhookApp.fetch(req, webhookEnv(db));
+    }
+    expect(sentTexts(send)).toEqual([expect.stringContaining('Invalid link code')]);
+    expect(db.calls).toHaveLength(0);
   });
 });
 

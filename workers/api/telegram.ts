@@ -61,9 +61,21 @@ telegramWebhookApp.post('/webhook', async (c) => {
   const msg = update?.message;
   const text: string = msg?.text ?? '';
   const chatId = msg?.chat?.id != null ? String(msg.chat.id) : null;
-  if (!msg || !chatId || !text.startsWith('/start')) return c.json({ ok: true });
-
-  const token = text.slice(6).trim();
+  if (!chatId || msg?.chat?.type !== 'private' || typeof text !== 'string') return c.json({ ok: true });
+  const start = /^\/start(?:@(\w+))?(?:\s+([\s\S]+))?$/.exec(text.trim());
+  if (!start || (start[1] && start[1].toLowerCase() !== c.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, '').toLowerCase())) {
+    return c.json({ ok: true });
+  }
+  const token = start[2];
+  if (!token) {
+    await telegramApi(c.env, 'sendMessage', {
+      chat_id: chatId,
+      text: 'Welcome to BrillaPrep! Choose a topic to practise for BECE or WASSCE.\n\n' +
+        'Want study notifications here? Open Settings → Notifications in BrillaPrep and tap your personal Telegram link.',
+      reply_markup: { inline_keyboard: [[{ text: 'Open BrillaPrep', url: 'https://brillaprep.org/' }]] },
+    });
+    return c.json({ ok: true });
+  }
   const reply = (t: string) => telegramApi(c.env, 'sendMessage', { chat_id: chatId, text: t });
   if (!/^[A-Za-z0-9_-]{22}$/.test(token)) {
     await reply('Invalid link code. Generate a new one from Settings → Notifications in BrillaPrep.');
