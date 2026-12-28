@@ -1,31 +1,47 @@
-import { daily, dayIndex, exerciseIndex, lesson } from '../../shared/community-daily';
-// Stateless answers carry the exercise number so delayed replies still work.
+import { daily, dayIndex, exerciseIndex, lesson, studyHeading, studyText } from '../../shared/community-daily';
+
+export const studyMenu = {
+  type: 'web_app',
+  text: 'Study Minute',
+  web_app: { url: 'https://brillaprep.org/study-minute?src=telegram-menu' },
+};
+
+// Preserve replies from the original keyboards as well as readable dated buttons.
 export function studyReply(command: string) {
-  const answer = /^\/check_(\d+)_([ABC])$/.exec(command);
-  const i = answer ? exerciseIndex(answer[1]) : dayIndex();
+  const old = /^\/check_(\d+)_([ABC])$/.exec(command);
+  const choice = /^([ABC]) · Day ([1-9]\d?)$/.exec(command);
+  const answer = old?.[2] ?? choice?.[1];
+  const i = old ? exerciseIndex(old[1]) : choice ? exerciseIndex(String(Number(choice[2]) - 1)) : dayIndex();
   if (i === undefined) return null;
   const d = daily[i];
   const app = {
     text: 'Open Study Minute',
+    style: 'primary',
     web_app: { url: 'https://brillaprep.org/study-minute?q=' + i + '&src=telegram-bot' },
   };
-  if (answer)
+  if (answer) {
+    const key = 'ABC'[d.key];
+    const result = answer === key ? 'Correct. Well done!' : `You chose ${answer}. Let’s work it out.`;
     return {
-      text: (answer[2] === 'ABC'[d.key] ? 'Correct. ' : 'Take another look. ') + d.why,
-      reply_markup: { inline_keyboard: [[app]] },
+      parse_mode: 'HTML',
+      text: `<b>${result}</b>\n\n${studyHeading(i)}\n\n<b>Answer ${key} · ${studyText(d.options[d.key])}</b>\n${studyText(d.why)}`,
+      reply_markup: { inline_keyboard: [[{ ...app, style: 'success', text: 'Review this question' }]] },
     };
+  }
   if (command === '/quiz')
     return {
-      text: lesson(i),
+      parse_mode: 'HTML',
+      text: lesson(i) + '\n\n<i>Choose A, B or C below.</i>',
       reply_markup: {
-        keyboard: [Array.from('ABC', (v) => ({ text: '/check_' + i + '_' + v }))],
+        keyboard: [Array.from('ABC', v => ({ text: v + ' · Day ' + (i + 1), style: 'primary' }))],
         resize_keyboard: true,
         one_time_keyboard: true,
       },
     };
   if (command === '/study')
     return {
-      text: 'Your free daily exercise. Use /quiz to answer here.',
+      parse_mode: 'HTML',
+      text: studyHeading(i) + '\n\nTap below for today’s question or send /quiz to answer here.',
       reply_markup: {
         inline_keyboard: [
           [app],
