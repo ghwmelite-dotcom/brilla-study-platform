@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate,useParams } from 'react-router-dom';
+import {api} from '@/lib/api';
+import {readingEnabled,original,liteEnabled} from '@/components/library/readingPlan';
+import {RevisionNotes} from '@/components/library/ReaderTools';
 import {
   BookOpen,
   TrendingUp,
   Clock,
   FolderOpen,
   Plus,
-  ChevronRight,
 } from 'lucide-react';
 import { useLibraryStore } from '@/stores/libraryStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -15,9 +17,28 @@ import type { LibraryResource } from '@/types';
 
 export function LibraryPage() {
   const navigate = useNavigate();
+  const [lite,toggle]=useState(()=>{
+    if(!liteEnabled)return false;
+    try{return localStorage.getItem('brilla:library-lite')==='1'}catch{return false}
+  });
   const { user } = useAuthStore();
+  const {resourceId}=useParams();
+  const target=readingEnabled&&resourceId&&original.test(resourceId)?resourceId:null;
+  const [direct,resolve]=useState<{owner:string;id:string;card?:LibraryResource}>();
+  const owner=user?.id;
+  const resolved=direct&&direct.owner===owner&&direct.id===target?direct:undefined;
+  useEffect(()=>{
+    resolve(undefined);
+    if(!target||!owner)return;
+    let active=true;
+    void api.get<LibraryResource>('/library/resources/'+target).then(r=>{
+      if(active)resolve({owner,id:target,card:r.success&&r.data?.id===target?r.data:undefined});
+    }).catch(()=>{if(active)resolve({owner,id:target})});
+    return ()=>{active=false};
+  },[owner,target]);
   const {
     resources,
+    page, pageSize, totalResources, hasMore, error,
     featuredResources,
     collections,
     recentlyViewed,
@@ -40,12 +61,13 @@ export function LibraryPage() {
   const [resourceToEdit, setResourceToEdit] = useState<LibraryResource | null>(null);
 
   useEffect(() => {
+    if(target)return;
     loadResources();
-    loadFeatured();
+    if(!lite)loadFeatured();
     if (user) {
       loadCollections();
     }
-  }, [loadResources, loadFeatured, loadCollections, user]);
+  }, [loadResources, loadFeatured, loadCollections, user,target,lite]);
 
   const handleResourceSelect = (resource: LibraryResource) => {
     selectResource(resource);
@@ -53,6 +75,7 @@ export function LibraryPage() {
   };
 
   const handleCloseViewer = () => {
+    if(target)navigate('/library',{replace:true});
     setIsViewerOpen(false);
     selectResource(null);
   };
@@ -111,18 +134,22 @@ export function LibraryPage() {
         )}
       </div>
 
+      {target&&!resolved?.card&&<p role="status">{!owner?'Sign in to read this lesson.':resolved?'This lesson is unavailable for your account.':'Opening your lesson…'}</p>}
       {/* Featured Section */}
-      {featuredResources.length > 0 && (
+      {liteEnabled&&<>
+        <label className="flex min-h-12 items-center gap-3"><input type="checkbox" checked={lite} onChange={e=>{
+          toggle(e.target.checked);
+          try{localStorage.setItem('brilla:library-lite',e.target.checked?'1':'0')}catch{/* tab only */}
+        }}/>Data saver · skip featured resources and thumbnails</label>
+        <RevisionNotes/>
+      </>}
+      {!target&&!lite&&featuredResources.length > 0 && (
         <section>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-primary" />
               Featured Resources
             </h2>
-            <button className="text-sm text-primary hover:text-primary-dark flex items-center gap-1">
-              View all
-              <ChevronRight className="w-4 h-4" />
-            </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {featuredResources.slice(0, 4).map((resource) => (
@@ -136,6 +163,7 @@ export function LibraryPage() {
         </section>
       )}
 
+      {target?<button className="min-h-12 underline" onClick={handleCloseViewer}>Back to library</button>:<>
       {/* Tabs */}
       <div className="border-b border-neutral-200">
         <div className="flex gap-6">
@@ -214,10 +242,23 @@ export function LibraryPage() {
                 </div>
               ))}
             </div>
+          ) : error && !resources.length ? (
+            <p role="alert">{error} <button className="min-h-12 underline" onClick={()=>loadResources(undefined,page)}>Retry</button></p>
           ) : resources.length > 0 ? (
+            <>
+            <nav aria-label="Library pages" className="flex flex-wrap items-center gap-2">
+              <span className="mr-auto font-semibold" aria-live="polite">
+                {(page-1)*pageSize+1}–{(page-1)*pageSize+resources.length} of {totalResources} resources
+              </span>
+              <button disabled={page<=1} className="min-h-12 px-3 disabled:opacity-50" onClick={()=>loadResources(undefined,page-1)}>Previous</button>
+              <select className="min-h-12 rounded-lg border px-2" aria-label="Library page" value={page} onChange={e=>loadResources(undefined,Number(e.target.value))}>
+                {Array.from({length:Math.ceil(totalResources/pageSize)},(_,i)=><option key={i} value={i+1}>Page {i+1}</option>)}
+              </select>
+              <button disabled={!hasMore} className="min-h-12 rounded-lg bg-emerald-800 px-4 text-white disabled:opacity-50" onClick={()=>loadResources(undefined,page+1)}>Next</button>
+            </nav>
             <div
               className={
-                viewMode === 'grid'
+                !lite&&viewMode === 'grid'
                   ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'
                   : 'space-y-3'
               }
@@ -227,10 +268,15 @@ export function LibraryPage() {
                   key={resource.id}
                   resource={resource}
                   onSelect={handleResourceSelect}
-                  compact={viewMode === 'list'}
+                  compact={lite||viewMode === 'list'}
                 />
               ))}
             </div>
+            {hasMore&&<button className="min-h-12 underline" onClick={()=>{
+              document.querySelector('nav[aria-label="Library pages"]')?.scrollIntoView({block:'center'});
+              void loadResources(undefined,page+1);
+            }}>Next page of resources</button>}
+            </>
           ) : (
             <div className="text-center py-12">
               <BookOpen className="w-12 h-12 text-neutral-300 mx-auto mb-4" />
@@ -311,6 +357,7 @@ export function LibraryPage() {
                   key={resource.id}
                   resource={resource}
                   onSelect={handleResourceSelect}
+                  compact={lite}
                 />
               ))}
             </div>
@@ -326,10 +373,11 @@ export function LibraryPage() {
         </div>
       )}
 
+      </>}
       {/* Resource Viewer Modal */}
       <ResourceViewerModal
-        resource={selectedResource}
-        isOpen={isViewerOpen}
+        resource={target?resolved?.card??null:selectedResource}
+        isOpen={target?!!resolved?.card:isViewerOpen}
         onClose={handleCloseViewer}
         onRate={handleRate}
         onDownload={handleDownload}

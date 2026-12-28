@@ -1,3 +1,5 @@
+import {Reading} from '@/components/library/Reading';
+import {readingEnabled,suggest} from '@/components/library/readingPlan';
 import { worked } from './worked';
 import {StudyReport,readinessReport} from './StudyReport';
 import { useState, useEffect } from 'react';
@@ -77,6 +79,7 @@ export default function Readiness(){
           {dayKey&&stored&&<Link className={action} to={user?'/dashboard#revision':'/register'+(ref?'?ref='+encodeURIComponent(ref):'')}>{user?'Start my revision plan':'Register to save my plan'}</Link>}
           {!readinessReport&&result.topics.map(t=><div key={t.name} className="flex justify-between border-b pb-2"><span>{t.name}</span><strong>{t.score}/{size/5}</strong></div>)}
           <details open={quick}><summary className="cursor-pointer py-3">Review answers</summary>{items.map((q,i)=><p key={q.prompt} className="py-3">{q.prompt}<br/>Your choice: {q.options[answers[i]]} · Answer: {q.options[q.key]}{quick && !daily && <span className="block text-sm text-slate-700">{worked(exam,subject,i)}</span>}</p>)}</details>
+          {readingEnabled&&<Reading gaps={suggest(exam,items.map(q=>({...q,subject})),answers)}/>}
           {stored ? <><p>Open your student dashboard on this browser within 24 hours to save your result and start Counselor Brie’s 14-day plan.</p>
           {!dayKey&&<Link className={action} to={user?'/dashboard':'/register'+(ref?'?ref='+encodeURIComponent(ref):'')}>{user?'Go to my dashboard':'Register to save my plan'}</Link>}
           {!user && <Link className="block text-primary underline" to="/login">Already registered? Sign in</Link>}</>:<p>Browser storage unavailable. Keep this page open to review your results.</p>}

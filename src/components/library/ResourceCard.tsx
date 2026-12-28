@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import {BookCover} from './BookCover';
 import {
   FileText,
   Video,
@@ -140,9 +141,7 @@ export function ResourceCard({
             onError={() => setImageError(true)}
           />
         ) : (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <Icon className="w-12 h-12 text-neutral-300" />
-          </div>
+          <BookCover resource={resource}/>
         )}
 
         {/* Overlay on hover */}
@@ -156,7 +155,7 @@ export function ResourceCard({
 
         {/* Type Badge */}
         <div className={cn('absolute top-2 left-2 px-2 py-1 rounded-full text-xs font-medium', typeColor)}>
-          {typeLabel}
+          {resource.accessLevel==='premium'?'Premium · ':''}{typeLabel}
         </div>
 
         {/* Bookmark Button */}
@@ -212,10 +211,7 @@ export function ResourceCard({
           <div className="flex items-center gap-2 mb-3">
             <span
               className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium"
-              style={{
-                backgroundColor: `${resource.subject.color}15`,
-                color: resource.subject.color,
-              }}
+              style={{backgroundColor:'var(--color-neutral-100)', color:'var(--color-neutral-800)'}}
             >
               {resource.subject.name}
             </span>
