@@ -11,6 +11,7 @@ import {
   BarChart3,
   Settings,
   BookOpen,
+  BookOpenCheck,
   MessageSquareWarning,
   Activity,
   ChevronDown,
@@ -129,6 +130,13 @@ export function AdminSidebar() {
           <NavItem to="/admin/approvals" icon={<UserCheck className="w-4 h-4" />} label="Approvals" badge={pendingCount} />
           <NavItem to="/admin/schools" icon={<School className="w-4 h-4" />} label="Pilot Schools" />
         </NavGroup>
+
+        <section aria-labelledby="academic-management">
+          <h2 id="academic-management" className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-admin-text-secondary">
+            Academic Management
+          </h2>
+          <NavItem to="/academic-studio" icon={<BookOpenCheck className="w-5 h-5" />} label="Academic Management Studio" />
+        </section>
 
         {/* Content */}
         <NavGroup label="Content" icon={<BookOpen className="w-4 h-4" />} defaultOpen={isContentSection}>
