@@ -1,6 +1,7 @@
 import {Link,useLocation} from 'react-router-dom';
 import {displayDate,timing,type Schedule} from '../../shared/calendar';
 import {QuickStart} from '../growth/QuickStart';
+import {guides} from '../../shared/guides';
 import {SubjectLinks} from '../growth/Challenge';
 import {challenges} from '../growth/pilot';
 import {useCalendar} from './useCalendar';
@@ -27,6 +28,7 @@ export default function PublicCalendar(){
  {status==='offline'&&<p role="status">Live updates unavailable. Check the linked notices before planning.</p>}
  {(selected?[selected]:schedules).map(s=><section key={s.exam} className="mb-6 border-l-4 border-amber-400 bg-white p-5">
  <Countdown schedule={s} today={today}/>
+ {import.meta.env.VITE_P101_GUIDES==='true'&&<nav aria-label={s.exam+' practice guides'} className="flex flex-wrap gap-x-5">{guides.filter(g=>g.exam.toLowerCase()===s.exam).map(g=><a className="py-3 underline" key={g.slug} href={g.path+search}>{g.subject} practice</a>)}</nav>}
  {challenges&&<SubjectLinks exam={s.exam.toUpperCase()} referral={new URLSearchParams(search).get('ref')}/>}
  {s.papers.length?s.papers.map(p=><div className="flex flex-wrap justify-between gap-2 border-t py-3" key={p.subjectId+p.title}>
  <strong className="min-w-0 break-words">{subjects.find(x=>x.id===p.subjectId)?.name} · {p.title}</strong><span>{displayDate(p.date)} · {p.date<today?'Past':timing({...s,papers:[p]},today,[p.subjectId]).label}</span></div>):

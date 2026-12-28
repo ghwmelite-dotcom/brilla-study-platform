@@ -45,4 +45,16 @@ const integrated:Item[]=[
  ['Water cycle','What is the change from liquid water to water vapour called?','Evaporation','Condensation','Freezing','Melting'],
  ['Water cycle','What process forms tiny liquid droplets in clouds from water vapour?','Condensation','Evaporation','Melting','Infiltration']
 ];
-export const extraItems:Record<string,Item[]>={Biology:biology,Chemistry:chemistry,'English Language':english,'Integrated Science':integrated};
+export const extraItems:Record<string,Item[]>={Biology:biology,Chemistry:chemistry,'English Language':english,'Integrated Science':integrated,
+ 'Agricultural Science':[
+ ['Soil','Which soil constituent improves water retention as plant residues decompose?','Humus','Gravel','Coarse sand','Rock fragments'],
+ ['Soil','Which tool is used to collect soil samples from a specified depth?','Soil auger','Secateurs','Rake','Sickle'],
+ ['Crops','Which crop forms root nodules with nitrogen-fixing bacteria?','Cowpea','Maize','Cassava','Rice'],
+ ['Crops','Which planting material is commonly used to propagate cassava?','Stem cuttings','Bulbs','Suckers','Leaf blades'],
+ ['Livestock','What is the main purpose of isolating newly purchased animals?','Reduce disease spread','Increase litter size','Change coat colour','Shorten gestation'],
+ ['Livestock','Which animal is a ruminant?','Goat','Pig','Chicken','Rabbit'],
+ ['Farm records','Where should a farmer record daily cash receipts and payments?','Cash book','Weather log','Breeding record','Field map'],
+ ['Farm records','Sales are GH₵900 and total costs are GH₵650. What is the profit?','GH₵250','GH₵1,550','GH₵650','GH₵900'],
+ ['Post-harvest','Why dry maize grain before storage?','Limit mould growth','Increase moisture','Encourage germination','Increase grain mass'],
+ ['Post-harvest','Which practice groups tomatoes by size and quality for sale?','Grading','Threshing','Winnowing','Pruning']
+ ]};

@@ -44,6 +44,8 @@ const AdminApprovals = lazyWithRetry(() => import('@/pages/AdminApprovals'));
 const UserManagement = lazyWithRetry(() => import('@/pages/UserManagement'));
 const AuditLog = lazyWithRetry(() => import('@/pages/AuditLog'));
 const AdminDashboard = lazyWithRetry(() => import('@/pages/AdminDashboard'));
+const FamilyProgress = import.meta.env.VITE_P103_REPORTS==='true' ? lazyWithRetry(() => import('./growth/ProgressReport')) : null;
+const Guide = import.meta.env.VITE_P101_GUIDES==='true' ? lazyWithRetry(() => import('./growth/Guide')) : null;
 const Sponsor = lazyWithRetry(() => import('./growth/Sponsor'));
 const Readiness = lazyWithRetry(() => import('./growth/Readiness'));
 const ExamEditor = lazyWithRetry(() => import('./calendar/Editor'));
@@ -327,6 +329,8 @@ function App() {
 
         {/* Auth routes (no layout) */}
         <Route path="/login" element={<LoginPage />} />
+        {Guide&&<Route path="/revision/:slug" element={<LazyPage><Guide /></LazyPage>} />}
+        {FamilyProgress&&<Route path="/family-progress" element={<LazyPage><FamilyProgress /></LazyPage>} />}
         <Route path="/sponsor" element={<LazyPage><Sponsor /></LazyPage>} />
         {['/bece-2027','/wassce-2027','/exam-countdown','/exam-timetable'].map(path=>
           <Route key={path} path={path} element={<LazyPage><PublicCalendar /></LazyPage>} />)}

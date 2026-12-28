@@ -11,6 +11,7 @@ import {Mission} from '../growth/Mission';
 import {Preview} from '../growth/Preview';
 import {track} from '../growth/Visit';
 import {SchoolWeek} from '../growth/SchoolWeek';
+import {ShareProgress} from '../growth/ProgressReport';
 
 export function ExamDesk({exam,student}:{exam:string;student:string}){
  const year=useExamPreferencesStore(s=>s.preferences.find(p=>p.slug===exam)?.targetYear);
@@ -73,6 +74,7 @@ function Desk({exam}:{exam:SchoolExam}){
  <strong>{p.name}</strong><span>{p.min===0?'From '+displayDate(schedule.start):displayDate(p.from<today?today:p.from)+' – '+displayDate(p.until)}</span></div>)}
  <p>Daily suggestions adapt to your answers. Practice limits still apply.</p></details>
  </div>}
+ {import.meta.env.VITE_P103_REPORTS==='true'&&focus&&<ShareProgress key={focus.subjectId} subject={focus.subjectId} exam={exam}/>}
  {challenges&&<SchoolWeek exam={exam}/>}
  </section>
 }

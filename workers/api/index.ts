@@ -102,7 +102,9 @@ import { marketingCampaignsApp } from './marketing-campaigns';
 import { announcementsApp } from './announcements';
 
 // Types for Cloudflare bindings
+import {manageProgress,openProgress} from './progressLinks';
 export interface Env {
+  P103_REPORTS?: string;
   PAYMENT_WATCH?: KVNamespace;
   DB: D1Database;
   JWT_SECRET: string;
@@ -980,6 +982,20 @@ protectedApp.use('/growth/plan', async (c,next)=>{
   c.header('Cache-Control','private, no-store');
   if(c.get('userRole')!=='student') return c.json({success:false,error:'Students only'},403);
   await next();
+});
+protectedApp.post('/growth/progress-link',async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.env.P103_REPORTS!=='true')return c.json({success:false},404);
+  if(c.get('userRole')!=='student')return c.json({success:false},403);
+  const data=await manageProgress(c.env.DB,c.get('userId'),await c.req.json().catch(()=>null));
+  return data?c.json({success:true,data}):c.json({success:false,error:'Check recent practice and preview again.'},400);
+});
+publicApp.post('/growth/open-report',publicReadRateLimit,async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.env.P103_REPORTS!=='true')return c.json({success:false},404);
+  const body=await c.req.json().catch(()=>null);
+  const data=await openProgress(c.env.DB,body?.token);
+  return data?c.json({success:true,data}):c.json({success:false},404);
 });
 protectedApp.get('/growth/study-week',async c=>{
   if(c.get('userRole')!=='student')return c.json({success:false,error:'Students only'},403);

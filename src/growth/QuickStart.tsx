@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { exams, subjectsFor } from '../../shared/readiness';
+import { exams } from '../../shared/readiness';
+import {publicSubjects as subjectsFor} from './publicSubjects';
 
 import {useCalendar} from '../calendar/useCalendar';
 import {displayDate,timing} from '../../shared/calendar';

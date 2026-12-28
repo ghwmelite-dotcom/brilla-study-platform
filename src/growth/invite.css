@@ -1,0 +1,5 @@
+@media print {
+  body:has(.question-print[open]) * { visibility: hidden; }
+  body .question-print[open] > div, body .question-print[open] > div * { visibility: visible; }
+  body .question-print[open] > div { position: absolute; inset: 0; }
+}
