@@ -12,7 +12,7 @@ vi.mock('react-router-dom', () => ({
 }));
 vi.mock('@/stores/authStore', () => {
   const user = { id: 'student' };
-  return { useAuthStore: () => ({ user }) };
+  return { useAuthStore: Object.assign(() => ({ user }), { subscribe: vi.fn(() => () => {}) }) };
 });
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn() } }));
 vi.mock('@/growth/pilot', () => ({ previews: false }));
