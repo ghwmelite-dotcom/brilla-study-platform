@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { daily, dayIndex } from '../../shared/community-daily';
+import { daily, dayIndex, exerciseIndex } from '../../shared/community-daily';
 export default function StudyMinute() {
   const q = new URLSearchParams(location.search).get('q');
-  const [index, set] = useState(q && /^[0-6]$/.test(q) ? Number(q) : dayIndex());
+  const [index, set] = useState(exerciseIndex(q) ?? dayIndex());
   const [answer, choose] = useState<number>();
   const item = daily[index];
   return (
@@ -10,7 +10,7 @@ export default function StudyMinute() {
       <article className="max-w-lg mx-auto bg-white rounded-xl p-5 border">
         <p className="text-primary font-bold">BrillaPrep · Study Minute</p>
         <p className="my-4">
-          {item.exam} · {item.topic}
+          Day {index + 1}/{daily.length} · {item.exam} · {item.topic}
         </p>
         <h1 className="font-display text-xl font-semibold mb-5">{item.question}</h1>
         {item.options.map((option, i) => (

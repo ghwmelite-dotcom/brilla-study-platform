@@ -79,13 +79,13 @@ try {
     return true;
   };
   assert.equal(await stageStudyPost(db, 0, capture), 'outside-window');
-  for (let day = 0; day < 7; day++) {
-    const time = day * 86400000 + 16 * 3600000;
+  for (let day = 0; day < 90; day++) {
+    const time = Date.UTC(2026, 11, 29) + day * 86400000 + 16 * 3600000;
     assert.equal(await stageStudyPost(db, time, capture), 'confirmed');
     assert.equal(await stageStudyPost(db, time, capture), 'already-claimed');
   }
-  assert.equal(new Set(staged.map((post) => post.text)).size, 7);
-  const uncertain = 7 * 86400000 + 16 * 3600000;
+  assert.equal(new Set(staged.map((post) => post.text)).size, 90);
+  const uncertain = Date.UTC(2026, 11, 29) + 90 * 86400000 + 16 * 3600000;
   assert.equal(
     await stageStudyPost(db, uncertain, async () => {
       throw Error('timeout');
@@ -93,8 +93,8 @@ try {
     'review',
   );
   assert.equal(await stageStudyPost(db, uncertain, capture), 'already-claimed');
-  assert.equal(staged.length, 7);
-  console.log('PASS seven simulated daily posts, replay suppression and uncertain delivery hold');
+  assert.equal(staged.length, 90);
+  console.log('PASS 90 simulated daily posts, replay suppression and uncertain delivery hold');
   const tokens = {};
   for (const id of ['one', 'two', 'outside', 'three', 'four', 'five', 'six']) {
     await db
