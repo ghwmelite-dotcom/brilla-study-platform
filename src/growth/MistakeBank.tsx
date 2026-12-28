@@ -2,7 +2,9 @@ import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {api} from '@/lib/api';
 
+import {NextStudy,type Activity} from './NextStudy';
 type Report={
+ activity?:Activity;
  week:{answers:number;correct:number;days:number;today:number};
  topics:{subjectId:string;subject:string;topicId:string;topic:string;missed:number}[];
 };
@@ -37,6 +39,7 @@ export function MistakeBank(){
  const {week:w,topics}=data;
  const calendar=studyCalendar(time);
  return <section id="mistakes" className="scroll-mt-24 space-y-3 rounded-2xl border border-neutral-200 bg-white p-5 text-neutral-900">
+  {import.meta.env.VITE_P105_RETURN==='true'&&data.activity&&<NextStudy activity={data.activity} gap={topics[0]} correct={w.correct}/>}
   <h2 className="font-display text-xl font-bold">Your last seven days</h2>
   <p>{w.days} study days · {w.correct} of {w.answers} answers correct{w.answers>0?' ('+Math.round(100*w.correct/w.answers)+'%)':''}</p>
   <p className="border-l-4 border-emerald-700 pl-3">{w.today>=5?'Daily challenge complete.': 'Daily challenge: answer '+(5-w.today)+' more today.'} {topics.length?'Brie suggests starting with '+topics[0].topic+'.':'Keep your skills sharp.'} <Link className="font-semibold underline" to="/my-plan">My plan</Link></p>

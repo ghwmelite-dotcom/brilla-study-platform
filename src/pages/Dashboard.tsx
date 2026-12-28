@@ -238,6 +238,7 @@ export function DashboardPage() {
       </div>
 
       {/* Student Scout network - own aggregate referral performance only */}
+      {import.meta.env.VITE_P104_CLASSES==='true'&&user.role==='student'&&<a className="block py-3 font-semibold text-emerald-800 underline" href="/class-practice">Enter a teacher’s practice code</a>}
       {user.role === 'student' && <ExamDesk exam={currentExamType} student={user.id}/>}
       {user.role === 'student' && <Revision key={user.id} id={user.id} />}
       {user.role === 'student' && <MistakeBank key={'review-'+user.id} />}

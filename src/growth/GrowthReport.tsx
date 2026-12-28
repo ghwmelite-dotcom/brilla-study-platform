@@ -1,6 +1,7 @@
 import { useEffect,useState } from 'react';
 import { api } from '@/lib/api';
 import { ActivationReport } from './ActivationReport';
+import {Insights} from './Insights';
 
 const stages={visits:'First visits',starts:'Started check',finishes:'Finished check',saved:'Registered after check',practiced:'Completed practice',trials:'Started trial',paid:'Paid',renewed:'Paid again'};
 type Row={channel:string}&Record<keyof typeof stages|'eligible'|'retained'|'registrations'|'activated'|'buyers',number>;
@@ -36,5 +37,6 @@ export function GrowthReport({refresh}:{refresh:boolean}) {
     </table></div>
     <p className="text-sm text-admin-text-secondary">First visits count browsers, not people. The path requires each step in order; channel totals include skipped steps. Return rate excludes accounts under seven days old.</p>
     <ActivationReport refresh={refresh}/>
+    {import.meta.env.VITE_P106_INSIGHTS==='true'&&<Insights refresh={refresh}/>}
   </section>;
 }

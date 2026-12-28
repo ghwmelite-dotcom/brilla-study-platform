@@ -17,6 +17,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
+import {ClassRegister} from '@/growth/ClassRegister';
 import { useAssessmentStore } from '@/stores/assessmentStore';
 import { useGradingStore } from '@/stores/gradingStore';
 import { cn } from '@/utils';
@@ -112,6 +113,7 @@ export default function TeacherDashboard() {
           </p>
         </div>
 
+        {import.meta.env.VITE_P104_CLASSES==='true'&&user?.role==='teacher'&&<ClassRegister key={user.id} classes={classes}/>}
         {/* Stats Grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           <div className="bg-white rounded-xl p-5 border border-neutral-200">
