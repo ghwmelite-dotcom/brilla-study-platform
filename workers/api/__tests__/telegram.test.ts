@@ -112,11 +112,11 @@ describe('telegram webhook — secret validation (a)', () => {
 });
 
 describe('Telegram welcome', () => {
-  it.each(['true', 'false'])('welcomes without linking, study flag %s', async (flag) => {
+  it.each([['true','/start'], ['true','/start  '], ['true','/start@BrillaPrepCommunityBot'], ['false','/start']])('welcomes without linking, study flag %s command %s', async (flag, command) => {
     const db = handshakeDb({});
     const send = stubTelegramFetch();
-    const env = { ...webhookEnv(db), TELEGRAM_STUDY_ENABLED: flag };
-    const res = await telegramWebhookApp.fetch(startRequest('/start  '), env);
+    const env = { ...webhookEnv(db), TELEGRAM_BOT_USERNAME: 'BrillaPrepCommunityBot', TELEGRAM_STUDY_ENABLED: flag };
+    const res = await telegramWebhookApp.fetch(startRequest(command), env);
     expect(res.status).toBe(200);
     expect(send).toHaveBeenCalledTimes(1);
     const payload = JSON.parse(send.mock.calls[0][1].body);
@@ -127,7 +127,7 @@ describe('Telegram welcome', () => {
       expect(payload.reply_markup.inline_keyboard[0][0].web_app.url).toContain('/study-minute?');
     } else {
       expect(payload.text).not.toContain('/quiz');
-      expect(payload.reply_markup).toBeUndefined();
+      expect(payload.reply_markup.inline_keyboard[0][0].url).toBe('https://brillaprep.org/');
     }
     expect(db.calls).toHaveLength(0);
   });

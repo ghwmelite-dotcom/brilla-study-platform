@@ -79,7 +79,7 @@ telegramWebhookApp.post('/webhook', async (c) => {
         : 'Welcome to BrillaPrep! You can receive study notifications here.';
       await telegramApi(c.env, 'sendMessage', {
         chat_id: chatId,
-        ...exercise,
+        ...(exercise ?? { reply_markup: { inline_keyboard: [[{ text: 'Open BrillaPrep', url: 'https://brillaprep.org/' }]] } }),
         ...(start ? { text: welcome + '\n\n' + notifications } : {}),
       });
     }
