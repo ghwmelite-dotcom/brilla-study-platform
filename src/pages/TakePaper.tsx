@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
+import {checkpoint} from '@/lib/examRecovery';
 import {UpgradeChoice, type Reason} from '@/growth/UpgradeChoice';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -52,6 +53,19 @@ interface PaperDetails {
 }
 
 export default function TakePaper() {
+  const {user}=useAuthStore();
+  const path=window.location.pathname;
+  return <Paper key={JSON.stringify([user?.id,path])} path={path}/>;
+}
+
+interface PaperDraft {
+  attemptId:string;
+  current:string;
+  marked:string[];
+  pending:Record<string,string>;
+}
+
+function Paper({path}:{path:string}) {
   const { paperId } = useParams<{ paperId: string }>();
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuthStore();
@@ -101,6 +115,61 @@ export default function TakePaper() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const handleSubmitRef = useRef<() => void>(() => {});
+  const [store]=useState(()=>checkpoint(user?.id,path));
+  const initial=store.initial as PaperDraft|undefined;
+  const draft=initial && typeof initial.attemptId==='string' && /^[\w-]+$/.test(initial.attemptId)
+    && Array.isArray(initial.marked) && initial.pending && typeof initial.pending==='object'?initial:null;
+  const pending=useRef<Record<string,string>>({});
+  const [saveFailed,setSaveFailed]=useState(false);
+  const [storageFailed,setStorageFailed]=useState(false);
+  const submitting=useRef(false);
+  const deadline=useRef(0);
+  const saving=useRef<Promise<boolean>|null>(null);
+  const live=useRef(true);
+  useLayoutEffect(()=>{live.current=true;return ()=>{live.current=false;};},[]);
+  const persist=useCallback(()=>{
+    if(!attemptId || !paper || !live.current)return;
+    setStorageFailed(!store.write({attemptId,current:paper.questions[currentQuestionIndex]?.id,
+      marked:[...markedForReview],pending:pending.current} satisfies PaperDraft));
+  },[attemptId,paper,currentQuestionIndex,markedForReview,store]);
+  const latestPersist=useRef(persist);
+  useLayoutEffect(()=>{latestPersist.current=persist;persist();},[persist]);
+
+  const restore=useCallback(async (id:string,details:PaperDetails,local?:PaperDraft)=>{
+    const res=await api.get<{
+      attempt:{paper_id:string;status:string;started_at:string;time_allowed:number|null};
+      answers:{question_id:string;answer_text:string|null}[];
+    }>(`/papers/attempts/${encodeURIComponent(id)}/results`);
+    if(!live.current)return;
+    if(!res.success || !res.data || res.data.attempt.paper_id!==details.id){
+      if(res.code==='RESULTS_UNAVAILABLE' || res.error==='Attempt not found')store.clear();
+      setError('Could not confirm the saved paper. Reload to retry.');
+      return;
+    }
+    const {attempt,answers:saved}=res.data;
+    if(attempt.status!=='in_progress'){
+      store.clear();
+      navigate('/past-papers/results/'+encodeURIComponent(id));
+      return;
+    }
+    const iso=attempt.started_at.replace(' ','T');
+    const started=Date.parse(/Z$|[+-]\d{2}:?\d{2}$/.test(iso)?iso:iso+'Z');
+    if(!Number.isFinite(started)){setError('Could not verify the paper clock. Reload to retry.');return;}
+    const ids=new Set(details.questions.map(q=>q.id));
+    const restored=Object.fromEntries(saved.filter(a=>a.answer_text!=null).map(a=>[a.question_id,a.answer_text!]));
+    pending.current=Object.fromEntries(Object.entries(local?.pending??{}).filter(([q,v])=>ids.has(q)&&typeof v==='string'&&restored[q]!==v));
+    const combined={...restored,...pending.current};
+    setAnswers(combined);
+    setAnsweredQuestions(new Set(Object.keys(combined).filter(k=>combined[k].trim())));
+    setCurrentQuestionIndex(Math.max(0,details.questions.findIndex(q=>q.id===local?.current)));
+    setMarkedForReview(new Set(local?.marked.filter(q=>ids.has(q))));
+    setSaveFailed(Object.keys(pending.current).length>0);
+    deadline.current=Math.min(Date.now(),started)+(attempt.time_allowed??details.time_allowed)*60000;
+    setTimeRemaining(Math.max(0,Math.ceil((deadline.current-Date.now())/1000)));
+    setAttemptId(id);
+    setShowStartConfirm(false);
+    setIsTimerRunning(true);
+  },[navigate,store]);
 
   // Load paper details
   useEffect(() => {
@@ -110,16 +179,19 @@ export default function TakePaper() {
     }
     if (!paperId) return;
 
+    let active=true;
     const fetchPaper = async () => {
       try {
         setIsLoading(true);
         setBlocked(undefined);
         setError(null);
         const res = await api.get<PaperDetails>(`/papers/${paperId}`);
+        if(!active)return;
         const paper = res.success ? res.data : null;
         if (paper && paper.id) {
           setPaper(paper);
           setTimeRemaining(paper.time_allowed * 60);
+          if(draft)await restore(draft.attemptId,paper,draft);
         } else {
           if (res.code==='PAPER_PREMIUM_REQUIRED') setBlocked('paper');
           else if (res.code==='SUBJECT_PREMIUM_REQUIRED') setBlocked('elective');
@@ -129,12 +201,13 @@ export default function TakePaper() {
       } catch {
         setError('Failed to load paper');
       } finally {
-        setIsLoading(false);
+        if(active)setIsLoading(false);
       }
     };
 
     fetchPaper();
-  }, [isAuthenticated, paperId, navigate]);
+    return ()=>{active=false;};
+  }, [isAuthenticated, paperId, navigate,draft,restore]);
 
   // Start attempt
   const startAttempt = async () => {
@@ -144,6 +217,7 @@ export default function TakePaper() {
 
     if (res.success) {
       if (res.data?.attemptId) {
+        deadline.current=Date.now()+timeRemaining*1000;
         setAttemptId(res.data.attemptId);
         setShowStartConfirm(false);
         setIsTimerRunning(true);
@@ -172,64 +246,11 @@ export default function TakePaper() {
         return;
       }
     }
-    if (errorMessage.includes('ongoing attempt')) {
-      const restart = window.confirm('You have an ongoing attempt for this paper. Would you like to abandon it and start fresh?');
-      if (restart) {
-        const abandonRes = await api.post(`/papers/${paperId}/abandon`, { userId: user.id });
-        const retryRes = abandonRes.success
-          ? await api.post<{ attemptId: string }>(`/papers/${paperId}/attempt`, { userId: user.id })
-          : null;
-        if (retryRes?.success && retryRes.data?.attemptId) {
-          setAttemptId(retryRes.data.attemptId);
-          setShowStartConfirm(false);
-          setIsTimerRunning(true);
-          return;
-        }
-        setError('Failed to restart attempt. Please try again.');
-        return;
-      }
-      return;
-    }
     setError(`Failed to start attempt: ${errorMessage}`);
   };
 
-  // Resume a detected in-progress attempt: restore saved answers and the
-  // remaining time, then continue exactly where the student left off.
   const resumeOngoingAttempt = async () => {
-    if (!ongoingAttempt || !paper) return;
-
-    const res = await api.get<{
-      attempt: { started_at: string; time_allowed: number | null };
-      answers: { question_id: string; answer_text: string | null }[];
-    }>(`/papers/attempts/${ongoingAttempt.id}/results`);
-
-    if (!res.success || !res.data) {
-      setError('Failed to resume attempt. Please try again.');
-      return;
-    }
-
-    const restored: Record<string, string> = {};
-    const answered = new Set<string>();
-    for (const a of res.data.answers) {
-      if (a.answer_text != null) {
-        restored[a.question_id] = a.answer_text;
-        answered.add(a.question_id);
-      }
-    }
-    setAnswers(restored);
-    setAnsweredQuestions(answered);
-
-    // started_at is SQLite datetime('now') — UTC "YYYY-MM-DD HH:MM:SS"
-    const raw = res.data.attempt.started_at;
-    const iso = raw.includes('T') ? raw : raw.replace(' ', 'T');
-    const startedMs = new Date(/Z$|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`).getTime();
-    const allowedMins = res.data.attempt.time_allowed ?? paper.time_allowed;
-    const elapsedSecs = Math.max(0, Math.floor((Date.now() - startedMs) / 1000));
-    setTimeRemaining(Math.max(allowedMins * 60 - elapsedSecs, 0));
-
-    setAttemptId(ongoingAttempt.id);
-    setShowStartConfirm(false);
-    setIsTimerRunning(true);
+    if (ongoingAttempt && paper) await restore(ongoingAttempt.id,paper);
   };
 
   // Abandon the detected in-progress attempt and start a fresh one.
@@ -250,7 +271,7 @@ export default function TakePaper() {
     if (!isTimerRunning || timeRemaining <= 0) return;
 
     const interval = setInterval(() => {
-      setTimeRemaining((prev) => prev - 1);
+      setTimeRemaining(prev=>Math.max(0,Math.min(prev,Math.ceil((deadline.current-Date.now())/1000))));
     }, 1000);
 
     return () => clearInterval(interval);
@@ -313,26 +334,45 @@ export default function TakePaper() {
 
   const currentQuestion = paper?.questions[currentQuestionIndex];
 
-  const handleAnswerChange = useCallback(
-    async (value: string) => {
-      if (!currentQuestion || !attemptId || !user) return;
-
-      setAnswers((prev) => ({ ...prev, [currentQuestion.id]: value }));
-      setAnsweredQuestions((prev) => new Set(prev).add(currentQuestion.id));
-
-      setIsSaving(true);
-      const res = await api.put(`/papers/attempts/${attemptId}/answer`, {
-        questionId: currentQuestion.id,
-        answer: value,
-        userId: user.id,
-      });
-      if (!res.success) {
-        console.error('Failed to save answer:', res.error);
+  // Serialize writes and coalesce typing. Only acknowledge the exact value sent.
+  const flush=()=>{
+    if(saving.current)return saving.current;
+    if(!attemptId || !user)return Promise.resolve(false);
+    if(!Object.keys(pending.current).length)return Promise.resolve(true);
+    setIsSaving(true);
+    saving.current=(async()=>{
+      while(live.current){
+        const questionId=Object.keys(pending.current)[0];
+        if(!questionId)return true;
+        const answer=pending.current[questionId];
+        const res=await api.put('/papers/attempts/'+attemptId+'/answer',{questionId,answer,userId:user.id});
+        if(!res.success)return false;
+        if(pending.current[questionId]===answer)delete pending.current[questionId];
+        latestPersist.current();
       }
+      return false;
+    })().catch(()=>false).then(ok=>{
+      saving.current=null;
+      setSaveFailed(!ok);
       setIsSaving(false);
-    },
-    [currentQuestion, attemptId, user]
-  );
+      return ok;
+    });
+    return saving.current;
+  };
+
+  const handleAnswerChange=(value:string)=>{
+    if(!currentQuestion || !attemptId || !user || submitting.current || Date.now()>=deadline.current)return;
+    const id=currentQuestion.id;
+    pending.current[id]=value;
+    persist();
+    setAnswers(prev=>({...prev,[id]:value}));
+    setAnsweredQuestions(prev=>{
+      const next=new Set(prev);
+      if(value.trim())next.add(id);else next.delete(id);
+      return next;
+    });
+    void flush();
+  };
 
   const handleMarkForReview = () => {
     if (!currentQuestion) return;
@@ -348,10 +388,16 @@ export default function TakePaper() {
   };
 
   const handleSubmit = async () => {
-    if (!attemptId || !user) return;
+    if (!attemptId || !user || submitting.current) return;
+    submitting.current=true;
 
     setShowSubmitConfirm(false);
     setIsSubmitting(true);
+    if(!await flush() || !live.current){
+      submitting.current=false;
+      setIsSubmitting(false);
+      return;
+    }
     setIsTimerRunning(false);
 
     const timeUsed = paper ? paper.time_allowed * 60 - timeRemaining : 0;
@@ -360,6 +406,7 @@ export default function TakePaper() {
       timeUsed,
     });
     if (res.success) {
+      store.clear();
       navigate(`/past-papers/results/${attemptId}`);
     } else {
       const apiError = (res as { error?: string }).error;
@@ -793,6 +840,11 @@ export default function TakePaper() {
       </header>
 
       {/* Main Content */}
+      {storageFailed && <p role="alert">Local recovery unavailable. Keep this tab open until saved.</p>}
+      {saveFailed && <div role="alert" className="p-3 text-center bg-amber-100 text-amber-950">
+        Answers pending. Reconnect before submitting.{' '}
+        <button className="underline min-h-12" disabled={isSaving} onClick={()=>void flush()}>Retry save</button>
+      </div>}
       <main className="relative z-10 flex-1 flex overflow-hidden">
         {/* Question content */}
         <div className="flex-1 overflow-y-auto">

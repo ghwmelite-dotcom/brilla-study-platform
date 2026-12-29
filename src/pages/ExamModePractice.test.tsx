@@ -46,6 +46,7 @@ const questions: Question[] = [
 ];
 
 const mocks = vi.hoisted(() => ({
+  student:"student-a",
   apiGet: vi.fn(),
   fetchQuestions: false,
   apiPost: vi.fn(),
@@ -57,6 +58,7 @@ const mocks = vi.hoisted(() => ({
     "mode=drill&subject=wassce-agricultural-science&topic=soil-science&count=2",
 }));
 
+vi.mock("@/stores/authStore",()=>({useAuthStore:()=>({user:{id:mocks.student}})}));
 vi.mock("react-router-dom", () => ({
   useNavigate: () => mocks.navigate,
   useSearchParams: () => [new URLSearchParams(mocks.searchParams)],
@@ -162,6 +164,8 @@ function successfulAttempt(explanation: string, attemptId = "attempt_1") {
 }
 
 beforeEach(() => {
+  localStorage.clear();
+  mocks.student="student-a";
   mocks.fetchQuestions = false;
   mocks.apiGet.mockReset();
   mocks.apiPost.mockReset();
@@ -182,6 +186,73 @@ afterEach(async () => {
 });
 
 describe("ExamModePractice question transition", () => {
+  async function closePage(){
+    const last=mounted.pop()!;
+    await act(async()=>last.root.unmount());
+    last.container.remove();
+  }
+  it("restores progress and marks only for the same student after reopening",async()=>{
+    mocks.apiPost.mockResolvedValueOnce(successfulAttempt("Saved"));
+    const page=await renderPage();
+    await act(async()=>findButton(page,"Topsoil").click());
+    await act(async()=>findButton(page,"Next").click());
+    await act(async()=>findLastExactButton(page,"Mark").click());
+    await closePage();
+    mocks.student="student-b";
+    expect((await renderPage()).textContent).toContain("Topsoil");
+    await closePage();
+    mocks.student="student-a";
+    mocks.fetchQuestions=true;
+    const restored=await renderPage();
+    expect(restored.textContent).toContain("Contour ploughing");
+    expect(findLastExactButton(restored,"Marked")).toBeTruthy();
+    expect(restored.textContent).toContain("1 of 2 answered");
+    expect(mocks.apiGet).not.toHaveBeenCalled();
+  });
+  it("retries a lost answer receipt with its original request after closing",async()=>{
+    mocks.apiPost.mockResolvedValueOnce({success:false,error:"Disconnected"}).mockResolvedValueOnce(successfulAttempt("Saved"));
+    await actClick(await renderPage(),"Topsoil");
+    await closePage();
+    const restored=await renderPage();
+    expect(restored.textContent).toContain("Retry submission");
+    await actClick(restored,"Retry submission");
+    expect(mocks.apiPost.mock.calls[1]).toEqual(mocks.apiPost.mock.calls[0]);
+    expect(restored.textContent).toContain("Saved");
+  });
+  async function actClick(page:HTMLElement,text:string){
+    await act(async()=>findButton(page,text).click());
+  }
+  it("does not submit or trap a student in an expired empty round",async()=>{
+    vi.useFakeTimers();
+    mocks.searchParams="mode=speed&count=2";
+    await renderPage();
+    await closePage();
+    vi.setSystemTime(Date.now()+22000);
+    await renderPage();
+    expect(mocks.apiPost).not.toHaveBeenCalled();
+    expect(mocks.navigate).toHaveBeenCalledWith("/practice");
+    expect(Object.keys(localStorage).filter(k=>k.startsWith("brilla:exam:"))).toHaveLength(0);
+  });
+  it("counts closed time and replays a failed session once with unchanged receipts",async()=>{
+    vi.useFakeTimers();
+    mocks.searchParams="mode=speed&count=2";
+    mocks.apiPost.mockResolvedValueOnce(successfulAttempt("Saved"))
+      .mockResolvedValueOnce({success:false,error:"offline"})
+      .mockResolvedValueOnce({success:true,data:{id:"saved"}});
+    await actClick(await renderPage(),"Topsoil");
+    await closePage();
+    vi.setSystemTime(Date.now()+24000);
+    const reopened=await renderPage();
+    expect(reopened.textContent).toContain("Retry session save");
+    await actClick(reopened,"Bedrock");
+    expect(mocks.apiPost).toHaveBeenCalledTimes(2);
+    await closePage();
+    await renderPage();
+    expect(mocks.apiPost.mock.calls[2]).toEqual(mocks.apiPost.mock.calls[1]);
+    expect(mocks.navigate).toHaveBeenCalledOnce();
+    await closePage();
+    expect((await renderPage()).textContent).toContain("0 of 2 answered");
+  });
   it("keeps a marked written draft across question jumps and submits it only on check", async () => {
     mocks.fetchQuestions = true;
     mocks.apiGet.mockResolvedValue({ success: true, data: [
@@ -544,12 +615,13 @@ describe("ExamModePractice question transition", () => {
   it("does not attribute a subject-wide mixed-topic drill to the first question topic", async () => {
     mocks.searchParams =
       "mode=drill&subject=wassce-agricultural-science&count=2";
-    mocks.apiPost.mockResolvedValueOnce({
+    mocks.apiPost.mockResolvedValueOnce(successfulAttempt("Saved")).mockResolvedValueOnce({
       success: true,
       data: { id: "session-subject-wide" },
     });
 
     const container = await renderPage();
+    await actClick(container,"Topsoil");
     await act(async () => findButton(container, "Submit").click());
     expect(container.textContent).toContain("Submit Exam?");
 
@@ -571,12 +643,13 @@ describe("ExamModePractice question transition", () => {
 
   it("derives the subject for a topic-only drill before saving the session", async () => {
     mocks.searchParams = "mode=drill&topic=soil-science&count=2";
-    mocks.apiPost.mockResolvedValueOnce({
+    mocks.apiPost.mockResolvedValueOnce(successfulAttempt("Saved")).mockResolvedValueOnce({
       success: true,
       data: { id: "session-topic-only" },
     });
 
     const container = await renderPage();
+    await actClick(container,"Topsoil");
     await act(async () => findButton(container, "Submit").click());
     expect(container.textContent).toContain("Submit Exam?");
 

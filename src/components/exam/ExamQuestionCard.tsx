@@ -27,6 +27,7 @@ export interface ExamQuestionCardProps {
   explanation?: string;
   difficulty?: 'easy' | 'medium' | 'hard' | 'expert';
   timeLimit?: number;
+  startedAt?:number;
   onTimeUp?: () => void;
   isSubmitting?: boolean;
 }
@@ -47,6 +48,7 @@ export function ExamQuestionCard({
   explanation,
   difficulty,
   timeLimit,
+  startedAt,
   onTimeUp,
   isSubmitting = false,
 }: ExamQuestionCardProps) {
@@ -59,10 +61,10 @@ export function ExamQuestionCard({
   useEffect(() => {
     if (!timeLimit || timeLimit === 0) return;
 
-    let remaining = timeLimit;
-    setLocalTimeRemaining(remaining);
+    const deadline=(startedAt??Date.now())+timeLimit*1000;
+    setLocalTimeRemaining(Math.max(0,Math.ceil((deadline-Date.now())/1000)));
     const interval = setInterval(() => {
-      remaining -= 1;
+      const remaining=Math.ceil((deadline-Date.now())/1000);
       setLocalTimeRemaining(Math.max(0, remaining));
       if (remaining <= 0) {
         clearInterval(interval);
@@ -71,7 +73,7 @@ export function ExamQuestionCard({
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [timeLimit, questionNumber, onTimeUp]);
+  }, [timeLimit, questionNumber, onTimeUp,startedAt]);
 
   const difficultyColors = {
     easy: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
