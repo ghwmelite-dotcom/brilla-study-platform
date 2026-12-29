@@ -1,4 +1,5 @@
 import {Discuss} from '@/components/chat/Discuss';
+import { ExamRemediation } from '@/components/guidance/ExamRemediation';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Trophy,
@@ -26,6 +27,7 @@ interface PracticeResult {
 }
 
 interface ResultsState {
+  questions?: { id: string; topicId?: string; topic?: { name?: string } }[];
   retryQuery?: string;
   exhausted?: boolean;
   review?: boolean;
@@ -63,6 +65,11 @@ export default function ExamModeResults() {
   }
 
   const { mode, totalQuestions, correctCount, totalTime, score, results } = state;
+  const missed = results.flatMap((r, i) => r.isCorrect ? [] : [i + 1]);
+  const missedTopics = missed.map(n => {
+    const question = state.questions?.find(q => q.id === results[n - 1].questionId);
+    return question?.topic?.name || question?.topicId;
+  });
   const accuracy = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
   const avgTimePerQuestion = totalQuestions > 0 ? Math.round(totalTime / totalQuestions) : 0;
 
@@ -237,6 +244,8 @@ export default function ExamModeResults() {
             topicId:retry.get('topic')!,subjectId:retry.get('subject')||undefined,
             subject:'Practice',topic:'This drill',missed:results.filter(r=>!r.isCorrect).length
           }]}/>}
+          <ExamRemediation activity={mode === 'speed' ? 'speed race' : 'topic drill'}
+            missed={missed} topics={missedTopics}/>
           {state.exhausted && <UpgradeChoice reason="limit"/>}
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-3 animate-in slide-in-from-bottom duration-500 delay-600">

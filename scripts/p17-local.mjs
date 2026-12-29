@@ -127,6 +127,8 @@ try {
     return json.data;
   }
 
+  await apply('647_exam_drafts');
+  await (await import('./p183-contract.mjs')).checkRecovery(request);
   await db.prepare("INSERT INTO telegram_links(user_id,chat_id) VALUES('one','1001')").run();
   const api='/api/minute';
   const signMini=(time)=> {

@@ -58,6 +58,10 @@ function questionHandler(question: Record<string, unknown>): MockHandler {
 }
 
 const writeHandlers: MockHandler[] = [
+  { match: /UPDATE users SET/ },
+  { match: /FROM race_cycles rc/ },
+  { match: /INSERT INTO points_ledger/ },
+  { match: /INSERT INTO house_points/ },
   { match: /INSERT INTO question_attempts/ },
   { match: /INSERT INTO user_progress/ },
   { match: /UPDATE user_progress SET/ },

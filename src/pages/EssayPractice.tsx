@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { Card, Button, Badge } from '@/components/common';
 import { EssayEditor, EssayQuestion, EssayFeedback, ModelAnswer } from '@/components/essay';
-import { useEssayStore } from '@/stores/essayStore';
+import { offlineEssayQuestions, useEssayStore } from '@/stores/essayStore';
+import { useAuthStore } from '@/stores/authStore';
 import { api } from '@/lib/api';
 import { richTextToPlainText } from '@/utils/richText';
 import type { EssayQuestion as EssayQuestionType } from '@/types';
@@ -35,6 +36,22 @@ interface EssayAttempt {
 }
 
 export function EssayPracticePage() {
+  const owner = useAuthStore(state => state.user?.id ?? '');
+  return <EssaySession key={owner} owner={owner} />;
+}
+
+function EssaySession({owner}: {owner: string}) {
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const reconnect = () => setOnline(true);
+    const disconnect = () => setOnline(false);
+    window.addEventListener('online', reconnect);
+    window.addEventListener('offline', disconnect);
+    return () => {
+      window.removeEventListener('online', reconnect);
+      window.removeEventListener('offline', disconnect);
+    };
+  }, []);
   const [searchParams, setSearchParams] = useSearchParams();
   const [questions, setQuestions] = useState<EssayQuestionType[]>([]);
   const [catalogueStatus,setCatalogueStatus] = useState('Loading essay questions…');
@@ -45,9 +62,14 @@ export function EssayPracticePage() {
       if (!success || !Array.isArray(data)) throw new Error();
       setQuestions(data);
       setCatalogueStatus('');
-    }).catch(() => { if (active) setCatalogueStatus('Unable to load essays. Please reload.'); });
+    }).catch(() => {
+      if (!active) return;
+      const saved = offlineEssayQuestions(owner);
+      setQuestions(saved);
+      setCatalogueStatus(saved.length ? 'Catalogue unavailable. Showing drafts on this device.' : 'Unable to load essays. Please reload.');
+    });
     return () => { active = false; };
-  }, []);
+  }, [owner]);
   const [viewMode, setViewMode] = useState<ViewMode>('browse');
   const [selectedQuestion, setSelectedQuestion] = useState<EssayQuestionType | null>(null);
   const [subjectFilter, setSubjectFilter] = useState<string>('all');
@@ -60,6 +82,8 @@ export function EssayPracticePage() {
 
   const {
     currentDraft,
+    draftStatus,
+    setCurrentQuestion,
     wordCount,
     isSubmitting,
     isGrading,
@@ -121,17 +145,19 @@ export function EssayPracticePage() {
     if (questionId) {
       const question = questions.find((q) => q.id === questionId);
       if (question) {
+        setCurrentQuestion(question);
         setSelectedQuestion(question);
         setViewMode('write');
+        return;
       }
     }
-  }, [searchParams,questions]);
+    setSelectedQuestion(null);
+    setViewMode('browse');
+    clearCurrentSession();
+  }, [searchParams, questions, setCurrentQuestion, clearCurrentSession]);
 
   const handleSelectQuestion = (question: EssayQuestionType) => {
-    setSelectedQuestion(question);
     setSearchParams({ question: question.id });
-    setViewMode('write');
-    clearCurrentSession();
   };
 
   const handleBack = () => {
@@ -142,7 +168,7 @@ export function EssayPracticePage() {
   };
 
   const handleSubmit = async (grading: 'self' | 'ai') => {
-    if (!selectedQuestion || !currentDraft.trim()) return;
+    if (!online || !selectedQuestion || !wordCount) return;
 
     // Count the same plain text that the store sends to the grader.
     const plainText = richTextToPlainText(currentDraft);
@@ -171,7 +197,7 @@ export function EssayPracticePage() {
   });
 
   const subjects = [...new Set(questions.map((q) => q.subject))];
-  if (catalogueStatus) return <p role="status">{catalogueStatus}</p>;
+  if (catalogueStatus && !questions.length) return <p role="status">{catalogueStatus}</p>;
 
   // Browse View
   if (viewMode === 'browse') {
@@ -229,6 +255,7 @@ export function EssayPracticePage() {
         </Card>
 
         {/* Essay Questions List */}
+        {catalogueStatus && <p role="status">{catalogueStatus}</p>}
         <div className="grid gap-4">
           {filteredQuestions.map((question) => (
             <Card
@@ -311,19 +338,25 @@ export function EssayPracticePage() {
             placeholder="Start writing your essay here. Use the toolbar above for formatting."
           />
 
-          {gradingLocked && !isSubmitting && <UpgradeChoice reason="essay" onFree={()=>void handleSubmit('self')}/>}
+          <div className="mt-3 text-sm text-slate-700" role="status">
+            {draftStatus === 'saved' && 'Draft saved on this device.'}
+            {draftStatus === 'restored' && 'Draft restored from this device.'}
+            {draftStatus === 'unavailable' && 'Draft not saved. Copy your answer before leaving.'}
+            {!online && <p>Offline. Keep writing and reconnect to submit.</p>}
+          </div>
+          {online && gradingLocked && !isSubmitting && <UpgradeChoice reason="essay" onFree={()=>void handleSubmit('self')}/>}
           <div className="mt-6 flex flex-wrap gap-3 items-center justify-between">
             <div className="text-sm text-slate-500">
               {error && <span className="text-red-600">{error}</span>}
             </div>
-            {!gradingLocked && <Button onClick={() => handleSubmit('self')} disabled={isSubmitting || !currentDraft.trim()}>
+            {!gradingLocked && <Button onClick={() => handleSubmit('self')} disabled={!online || isSubmitting || !wordCount}>
               Save for self-review
             </Button>}
             {selectedQuestion.aiGradingEnabled && <Button
               variant="primary"
               size="lg"
               onClick={() => handleSubmit('ai')}
-              disabled={isSubmitting || !currentDraft.trim()}
+              disabled={!online || isSubmitting || !wordCount}
             >
               {isSubmitting ? (
                 <>
@@ -398,7 +431,7 @@ export function EssayPracticePage() {
             variant="primary"
             onClick={() => {
               setViewMode('write');
-              clearCurrentSession();
+              setCurrentQuestion(selectedQuestion);
             }}
           >
             Retry This Essay

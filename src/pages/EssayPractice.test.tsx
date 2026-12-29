@@ -5,12 +5,15 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { EssayPracticePage } from './EssayPractice';
 import { useEssayStore } from '@/stores/essayStore';
+import { useAuthStore } from '@/stores/authStore';
 
 const { get, request } = vi.hoisted(() => ({ get: vi.fn(), request: vi.fn() }));
 vi.mock('@/lib/api', () => ({
   api: { get }, fetchWithAuth: request, getAuthHeaders: () => ({}), getApiUrl: () => '/api',
 }));
-vi.mock('@/stores/authStore', () => ({ useAuthStore: { getState: () => ({ user: { id: 'student' } }) } }));
+vi.mock('@/stores/authStore', async () => ({
+  useAuthStore: (await import('zustand')).create(() => ({ user: { id: 'student' } })),
+}));
 vi.mock('@/growth/Visit', () => ({ track: vi.fn() }));
 vi.mock('@/components/common', async () => ({
   Button: (await import('@/components/common/Button')).Button,
@@ -28,6 +31,8 @@ let el: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  localStorage.clear();
+  useAuthStore.setState(useAuthStore.getInitialState());
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('alert', vi.fn());
   get.mockReset().mockResolvedValue({ success: true, data: [question] });
@@ -37,6 +42,7 @@ beforeEach(() => {
   root = createRoot(el);
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   await act(async () => root.unmount());
   vi.unstubAllGlobals();
 });
@@ -54,6 +60,48 @@ function write(html: string) {
   editor.innerHTML = html;
   act(() => { editor.dispatchEvent(new Event('input', { bubbles: true })); });
 }
+
+it('recovers only this learner’s rich draft, including when the catalogue is offline', async () => {
+  await open('/?question=entry');
+  write('<p>My town</p><p>thrives</p>');
+  act(() => useAuthStore.setState({user: {...useAuthStore.getState().user!, id:'other'}}));
+  expect(el.textContent).not.toContain('My town');
+  await act(async () => root.unmount());
+  useAuthStore.setState(useAuthStore.getInitialState());
+  useEssayStore.setState(useEssayStore.getInitialState());
+  root = createRoot(el);
+  get.mockRejectedValueOnce(Error('Offline'));
+  await open('/?question=entry');
+  expect(el.querySelector('[contenteditable]')?.innerHTML).toBe('<p>My town</p><p>thrives</p>');
+  expect(useEssayStore.getState().wordCount).toBe(3);
+  expect(el.textContent).toMatch(/restored/i);
+  expect(request).not.toHaveBeenCalled();
+});
+
+it('preserves work after rejected submission but removes a receipted draft', async () => {
+  await open('/?question=entry');
+  write('My town thrives');
+  request.mockRejectedValueOnce(Error('Connection lost')).mockResolvedValueOnce(receipt('self'));
+  await click('Save for self-review');
+  await click('Back');
+  await click(question.questionText);
+  expect(el.querySelector('[contenteditable]')?.textContent).toBe('My town thrives');
+  await click('Save for self-review');
+  await click('Retry This Essay');
+  expect(el.querySelector('[contenteditable]')?.textContent).toBe('');
+});
+
+it('warns about storage failure and allows continuing to write offline without auto-submission', async () => {
+  await open('/?question=entry');
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw Error('quota'); });
+  act(() => { window.dispatchEvent(new Event('offline')); });
+  write('My town thrives');
+  expect(el.textContent).toMatch(/not saved/i);
+  expect(el.querySelector('button[disabled]')?.textContent).toMatch(/self-review/i);
+  act(() => { window.dispatchEvent(new Event('online')); });
+  expect(el.querySelector('[contenteditable]')?.textContent).toBe('My town thrives');
+  expect(request).not.toHaveBeenCalled();
+});
 
 it('validates paragraph boundaries as word breaks and grades the saved attempt', async () => {
   request.mockResolvedValueOnce(receipt('ai')).mockResolvedValueOnce(Response.json({

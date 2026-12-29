@@ -1,28 +1,48 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 import type { UserProgress, Achievement, LeaderboardEntry, LeaderboardPeriod } from '@/types';
 import { getApiUrl, getAuthHeaders, fetchWithAuth } from '@/lib/api';
 
 // Clear old cached data on load
-const STORE_VERSION = 2;
 if (typeof window !== 'undefined') {
   try {
-    const stored = localStorage.getItem('brilla-progress');
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      // Clear if no version or old version
-      if (!parsed.version || parsed.version < STORE_VERSION) {
-        localStorage.removeItem('brilla-progress');
-      }
-    }
-  } catch {
     localStorage.removeItem('brilla-progress');
+  } catch { /* Storage may be unavailable. */ }
+}
+
+let requestVersion = 0;
+
+interface TopicRow {
+  id: string;
+  topic_id: string;
+  topic_name?: string;
+  questions_attempted: number;
+  questions_correct: number;
+  last_attempt_at: string;
+}
+
+function mapTopics(rows: TopicRow[], userId: string) {
+  const topics: Record<string, UserProgress & { name?: string }> = Object.create(null);
+  for (const row of rows) {
+    const previous = topics[row.topic_id];
+    const attempted = (previous?.questionsAttempted ?? 0) + row.questions_attempted;
+    const correct = (previous?.questionsCorrect ?? 0) + row.questions_correct;
+    topics[row.topic_id] = {
+      id: row.id, userId, topicId: row.topic_id, name: row.topic_name,
+      questionsAttempted: attempted, questionsCorrect: correct,
+      masteryLevel: attempted ? Math.round(100 * correct / attempted) : 0,
+      lastAttemptAt: previous && previous.lastAttemptAt > row.last_attempt_at
+        ? previous.lastAttemptAt : row.last_attempt_at,
+    };
   }
+  return topics;
 }
 
 interface ProgressState {
   // Progress data
-  topicProgress: Record<string, UserProgress>;
+  topicProgress: Record<string, UserProgress & { name?: string }>;
+  ownerId: string | null;
+  todayAttempted: number;
+  todayCorrect: number;
   subjectProgress: Record<string, { attempted: number; correct: number; mastery: number }>;
 
   // Stats
@@ -47,7 +67,7 @@ interface ProgressState {
   error: string | null;
 
   // Actions
-  fetchProgress: () => Promise<void>;
+  fetchProgress: (userId: string) => Promise<void>;
   updateTopicProgress: (topicId: string, correct: boolean) => void;
   calculateMastery: (topicId: string) => number;
 
@@ -68,6 +88,9 @@ interface ProgressState {
 const XP_PER_LEVEL = 1000;
 
 const initialState = {
+  ownerId: null,
+  todayAttempted: 0,
+  todayCorrect: 0,
   topicProgress: {},
   subjectProgress: {},
   totalQuestionsAttempted: 0,
@@ -96,24 +119,29 @@ const initialState = {
 };
 
 export const useProgressStore = create<ProgressState>()(
-  persist(
     (set, get) => ({
       ...initialState,
 
-      fetchProgress: async () => {
-        set({ isLoading: true, error: null });
+      fetchProgress: async (userId) => {
+        const version = ++requestVersion;
+        set({ ...(get().ownerId === userId ? {} : initialState), ownerId: userId, isLoading: true, error: null });
         try {
           const response = await fetchWithAuth(getApiUrl('/api/progress'), {
             headers: getAuthHeaders(),
           });
-          const data = await response.json();
+          const body = await response.json();
+          if (version !== requestVersion) return;
+          const data = body.data;
 
-          if (!response.ok) {
-            throw new Error(data.error || 'Failed to fetch progress');
+          if (!response.ok || !body.success || data?.userId !== userId || !Array.isArray(data.topicProgress)) {
+            throw new Error(body.error || 'Failed to fetch progress');
           }
 
           set({
-            topicProgress: data.topicProgress || {},
+            topicProgress: mapTopics(data.topicProgress, userId),
+            todayAttempted: data.todayAttempted ?? 0,
+            todayCorrect: data.todayCorrect ?? 0,
+            longestStreak: data.longestStreak ?? 0,
             subjectProgress: data.subjectProgress || {},
             totalQuestionsAttempted: data.totalAttempted || 0,
             totalCorrect: data.totalCorrect || 0,
@@ -126,6 +154,7 @@ export const useProgressStore = create<ProgressState>()(
             isLoading: false,
           });
         } catch (error) {
+          if (version !== requestVersion) return;
           set({
             error: error instanceof Error ? error.message : 'Failed to fetch progress',
             isLoading: false,
@@ -134,7 +163,7 @@ export const useProgressStore = create<ProgressState>()(
       },
 
       updateTopicProgress: (topicId, correct) => {
-        const { topicProgress, totalQuestionsAttempted, totalCorrect, currentStreak, longestStreak } = get();
+        const { topicProgress, totalQuestionsAttempted, totalCorrect } = get();
 
         const existing = topicProgress[topicId] || {
           id: `progress_${topicId}`,
@@ -158,7 +187,6 @@ export const useProgressStore = create<ProgressState>()(
           (updated.questionsCorrect / updated.questionsAttempted) * 100
         );
 
-        const newStreak = correct ? currentStreak + 1 : 0;
         const newTotalAttempted = totalQuestionsAttempted + 1;
         const newTotalCorrect = totalCorrect + (correct ? 1 : 0);
 
@@ -167,8 +195,6 @@ export const useProgressStore = create<ProgressState>()(
           totalQuestionsAttempted: newTotalAttempted,
           totalCorrect: newTotalCorrect,
           overallAccuracy: Math.round((newTotalCorrect / newTotalAttempted) * 100),
-          currentStreak: newStreak,
-          longestStreak: Math.max(longestStreak, newStreak),
         });
       },
 
@@ -299,7 +325,7 @@ export const useProgressStore = create<ProgressState>()(
           .slice(0, 5)
           .map(([topicId, progress]) => ({
             topicId,
-            name: topicId, // Would be replaced with actual topic name
+            name: progress.name ?? topicId,
             mastery: progress.masteryLevel,
           }));
       },
@@ -313,28 +339,14 @@ export const useProgressStore = create<ProgressState>()(
           .slice(0, 5)
           .map(([topicId, progress]) => ({
             topicId,
-            name: topicId, // Would be replaced with actual topic name
+            name: progress.name ?? topicId,
             mastery: progress.masteryLevel,
           }));
       },
 
       reset: () => {
+        ++requestVersion;
         set(initialState);
       },
     }),
-    {
-      name: 'brilla-progress',
-      version: STORE_VERSION,
-      partialize: (state) => ({
-        topicProgress: state.topicProgress,
-        totalQuestionsAttempted: state.totalQuestionsAttempted,
-        totalCorrect: state.totalCorrect,
-        currentStreak: state.currentStreak,
-        longestStreak: state.longestStreak,
-        totalXP: state.totalXP,
-        level: state.level,
-        unlockedAchievements: state.unlockedAchievements,
-      }),
-    }
-  )
 );

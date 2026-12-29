@@ -36,6 +36,7 @@ function makeDb(
         };
       },
     })),
+    batch: (statements: D1PreparedStatement[]) => Promise.all(statements.map(statement => statement.all())),
   } as unknown as D1Database;
   return { db, calls };
 }
