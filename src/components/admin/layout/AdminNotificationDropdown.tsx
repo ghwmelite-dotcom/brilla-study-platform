@@ -96,9 +96,9 @@ export function AdminNotificationDropdown({ isOpen, onClose }: AdminNotification
       <div className="fixed inset-0 z-40" onClick={onClose} />
 
       {/* Dropdown */}
-      <div className="absolute right-0 top-full mt-2 w-96 bg-admin-bg-secondary rounded-xl shadow-xl border border-admin-border z-50 overflow-hidden">
+      <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-96 max-h-[calc(100dvh-5rem)] flex flex-col bg-admin-bg-secondary rounded-xl shadow-xl border border-admin-border z-50 overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-admin-border">
+        <div className="flex items-center justify-between flex-wrap gap-2 p-4 border-b border-admin-border">
           <div className="flex items-center gap-2">
             <Bell className="w-5 h-5 text-admin-accent-cyan" />
             <h3 className="font-semibold text-admin-text">Notifications</h3>
@@ -135,7 +135,7 @@ export function AdminNotificationDropdown({ isOpen, onClose }: AdminNotification
                   <div
                     key={notification.id}
                     className={cn(
-                      'flex gap-3 p-4 hover:bg-admin-bg-tertiary cursor-pointer relative group transition-colors',
+                      'flex gap-3 p-4 pr-16 hover:bg-admin-bg-tertiary cursor-pointer relative group transition-colors',
                       !notification.isRead && 'bg-admin-accent-cyan/5'
                     )}
                     onClick={() => handleNotificationClick(notification)}
@@ -160,8 +160,8 @@ export function AdminNotificationDropdown({ isOpen, onClose }: AdminNotification
                       >
                         {notification.title}
                       </p>
-                      <p className="text-sm text-admin-text-muted line-clamp-2">{notification.message}</p>
-                      <p className="text-xs text-admin-text-muted mt-1">
+                      <p className="text-sm text-admin-text-secondary line-clamp-2">{notification.message}</p>
+                      <p className="text-xs text-admin-text-secondary mt-1">
                         {formatTimeAgo(notification.createdAt)}
                       </p>
                     </div>
@@ -171,13 +171,14 @@ export function AdminNotificationDropdown({ isOpen, onClose }: AdminNotification
                       <div className="w-2 h-2 bg-admin-accent-cyan rounded-full flex-shrink-0 mt-2" />
                     )}
 
-                    {/* Delete button (on hover) */}
+                    {/* Delete notification */}
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         deleteNotification(notification.id);
                       }}
-                      className="absolute right-2 top-2 p-1.5 rounded-full bg-admin-bg-tertiary shadow opacity-0 group-hover:opacity-100 hover:bg-admin-accent-rose/20 transition-opacity"
+                      aria-label={'Delete notification: ' + notification.title}
+                      className="absolute right-1 top-2 w-12 h-12 grid place-items-center rounded-full bg-admin-bg-tertiary shadow [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-admin-accent-rose/20 transition-opacity"
                     >
                       <Trash2 className="w-3.5 h-3.5 text-admin-accent-rose" />
                     </button>

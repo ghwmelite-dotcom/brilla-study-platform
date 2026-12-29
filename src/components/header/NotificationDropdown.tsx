@@ -95,9 +95,9 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
       <div className="fixed inset-0 z-40" onClick={onClose} />
 
       {/* Dropdown */}
-      <div className="absolute right-0 top-full mt-2 w-96 bg-white rounded-xl shadow-xl border border-neutral-200 z-50 overflow-hidden">
+      <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-96 max-h-[calc(100dvh-5rem)] flex flex-col bg-white rounded-xl shadow-xl border border-neutral-200 z-50 overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-neutral-100">
+        <div className="flex items-center justify-between flex-wrap gap-2 p-4 border-b border-neutral-100">
           <div className="flex items-center gap-2">
             <Bell className="w-5 h-5 text-neutral-700" />
             <h3 className="font-semibold text-neutral-900">Notifications</h3>
@@ -134,7 +134,7 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
                   <div
                     key={notification.id}
                     className={cn(
-                      'flex gap-3 p-4 hover:bg-neutral-50 cursor-pointer relative group',
+                      'flex gap-3 p-4 pr-16 hover:bg-neutral-50 cursor-pointer relative group',
                       !notification.isRead && 'bg-blue-50/50'
                     )}
                     onClick={() => handleNotificationClick(notification)}
@@ -159,8 +159,8 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
                       >
                         {notification.title}
                       </p>
-                      <p className="text-sm text-neutral-500 line-clamp-2">{notification.message}</p>
-                      <p className="text-xs text-neutral-400 mt-1">
+                      <p className="text-sm text-neutral-600 line-clamp-2">{notification.message}</p>
+                      <p className="text-xs text-neutral-600 mt-1">
                         {formatTimeAgo(notification.createdAt)}
                       </p>
                     </div>
@@ -170,13 +170,14 @@ export function NotificationDropdown({ isOpen, onClose }: NotificationDropdownPr
                       <div className="w-2 h-2 bg-primary rounded-full flex-shrink-0 mt-2" />
                     )}
 
-                    {/* Delete button (on hover) */}
+                    {/* Delete notification */}
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         deleteNotification(notification.id);
                       }}
-                      className="absolute right-2 top-2 p-1.5 rounded-full bg-white shadow opacity-0 group-hover:opacity-100 hover:bg-red-50 transition-opacity"
+                      aria-label={'Delete notification: ' + notification.title}
+                      className="absolute right-1 top-2 w-12 h-12 grid place-items-center rounded-full bg-white shadow [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-red-50 transition-opacity"
                     >
                       <Trash2 className="w-3.5 h-3.5 text-red-500" />
                     </button>
