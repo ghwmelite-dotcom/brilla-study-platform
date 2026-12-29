@@ -1,3 +1,4 @@
+import { houseLabel } from '../../../shared/house';
 import { useState, useEffect } from 'react';
 import {
   Users,
@@ -250,7 +251,7 @@ export function PendingUsersPanel({ className }: PendingUsersPanelProps) {
                       )}
                       {user.house && (
                         <div className="flex items-center gap-2">
-                          <span className="text-admin-text-secondary">House: {user.house}</span>
+                          <span className="text-admin-text-secondary">House: {houseLabel(user.house)}</span>
                         </div>
                       )}
                     </div>

@@ -1,3 +1,4 @@
+import { houseLabel } from '../../../shared/house';
 import { useState, useEffect } from 'react';
 import {
   X,
@@ -69,7 +70,7 @@ export function EditUserModal({ isOpen, user, onClose, onSuccess }: EditUserModa
       setSchoolLevel((user.schoolLevel as SchoolLevel) || '');
       setYearGroup(user.yearGroup?.toString() || '');
       setSchoolName(user.schoolName || '');
-      setHouse(user.house || '');
+      setHouse(houseLabel(user.house));
       setTeacherLicenseNumber(user.teacherLicenseNumber || '');
       setSubjectsTaught(user.subjectsTaught || []);
       setYearsExperience(user.yearsExperience || '');

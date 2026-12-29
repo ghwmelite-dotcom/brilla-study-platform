@@ -3,7 +3,7 @@ import {exerciseIndex} from '../../shared/community-daily';
 import { studyMenu, studyReply } from './telegram-study';
 import { Hono } from 'hono';
 import { constantTimeEqual } from './auth-middleware';
-import { awardPoints } from './points';
+import { currentPeriod, getActiveCycleForUser } from './points';
 import { checkRateLimit, type RateLimitConfig } from './rate-limit';
 import { createNotification } from './notifications';
 
@@ -155,7 +155,7 @@ telegramWebhookApp.post('/webhook', async (c) => {
     "UPDATE telegram_link_tokens SET used_at = datetime('now') WHERE token = ? AND used_at IS NULL"
   ).bind(token).run();
   if (consumed.meta.changes === 0) {
-    await reply('This link code was already used. Your Telegram is connected ✅');
+    await reply('This link code was already used. Check your connection in Settings.');
     return c.json({ ok: true });
   }
 
@@ -169,42 +169,58 @@ telegramWebhookApp.post('/webhook', async (c) => {
 
   const existing = await db.prepare('SELECT user_id FROM telegram_links WHERE user_id = ?')
     .bind(row.user_id).first();
-  await db.prepare(`
+  const link = db.prepare(`
     INSERT INTO telegram_links (user_id, chat_id, username, linked_at, stale)
     VALUES (?, ?, ?, datetime('now'), 0)
     ON CONFLICT(user_id) DO UPDATE SET chat_id = excluded.chat_id,
       username = excluded.username, linked_at = excluded.linked_at, stale = 0
-  `).bind(row.user_id, chatId, msg.from?.username ?? null).run();
-
-  // Award gated on "no prior row for user": relinks never double-pay.
-  if (!existing) {
-    // Atomicity: the link upsert above commits before the award, so a D1 fault
-    // inside awardPoints would leave the user linked with no points — and every
-    // later handshake would see `existing` and never award. On award failure,
-    // roll back the fresh link row so a re-link (new token) retries the award;
-    // the award then happens exactly once across the retry.
-    try {
-      await awardPoints(db, {
-        userId: row.user_id,
-        points: CONNECT_POINTS,
-        source: 'notification_subscribe',
-        sourceRef: chatId,
-      });
-    } catch {
-      console.error('telegram webhook: connect-points award failed; rolling back fresh link');
-      try {
-        await db.prepare('DELETE FROM telegram_links WHERE user_id = ?').bind(row.user_id).run();
-      } catch {
-        // Double fault: linked without points. Log loudly without identifiers.
-        console.error('telegram webhook: link rollback failed; manual reconciliation required');
+  `).bind(row.user_id, chatId, msg.from?.username ?? null);
+  let awarded = false;
+  try {
+    if (existing) {
+      await link.run();
+    } else {
+      const id = row.user_id;
+      const cycle = await getActiveCycleForUser(db, id);
+      const receipt = 'pl_' + crypto.randomUUID();
+      // The ledger survives failed legacy connections. Only this batch's new
+      // receipt can authorise XP, a house bonus or a race crossing.
+      const writes = [
+        db.prepare(`INSERT INTO points_ledger (id,user_id,points,source,source_ref,cycle_id,is_demo_data)
+          SELECT ?,?,?,?,?,?,0 WHERE NOT EXISTS (
+            SELECT 1 FROM points_ledger WHERE source='notification_subscribe' AND (user_id=? OR source_ref=?)
+          ) AND NOT EXISTS (SELECT 1 FROM telegram_links l WHERE l.user_id=?)`)
+          .bind(receipt,id,CONNECT_POINTS,'notification_subscribe',chatId,cycle?.id ?? null,id,chatId,id),
+        link,
+        db.prepare(`UPDATE users SET xp_points=coalesce(xp_points,0)+?
+          WHERE id=? AND EXISTS (SELECT 1 FROM points_ledger WHERE id=?)`).bind(CONNECT_POINTS,id,receipt),
+        db.prepare(`INSERT INTO house_points (id,house_id,user_id,points,source,source_id,period,is_demo_data)
+          SELECT ?,h.id,p.user_id,p.points,'bonus',p.source_ref,?,0 FROM points_ledger p
+          JOIN users u ON u.id=p.user_id JOIN houses h ON h.id=u.house WHERE p.id=?`)
+          .bind('hp_'+crypto.randomUUID(),currentPeriod(),receipt),
+      ];
+      if (cycle) {
+        writes.push(
+          db.prepare(`INSERT OR IGNORE INTO race_crossings (cycle_id,user_id)
+            SELECT ?,? WHERE EXISTS (SELECT 1 FROM points_ledger WHERE id=?)
+            AND (SELECT coalesce(sum(points),0) FROM points_ledger WHERE user_id=?
+              AND created_at>=? AND created_at<? AND is_demo_data=0)>=?`)
+            .bind(cycle.id,id,receipt,id,cycle.starts_at,cycle.ends_at,cycle.target_points),
+          db.prepare(`UPDATE race_cycles SET target_hit_at=datetime('now') WHERE id=? AND target_hit_at IS NULL
+            AND EXISTS (SELECT 1 FROM points_ledger WHERE id=?)
+            AND EXISTS (SELECT 1 FROM race_crossings WHERE cycle_id=? AND user_id=?)`)
+            .bind(cycle.id,receipt,cycle.id,id),
+        );
       }
-      await reply('Something went wrong connecting your Telegram. Generate a new link code in Settings and try again.');
-      return c.json({ ok: true });
+      const [credit] = await db.batch(writes);
+      awarded = credit.meta.changes === 1;
     }
-    await reply(`Connected! +${CONNECT_POINTS} XP added to your race score 🎉`);
-  } else {
-    await reply('Telegram reconnected ✅');
+  } catch {
+    console.error('Telegram connection transaction failed');
+    await reply('Something went wrong connecting your Telegram. Generate a new link code in Settings and try again.');
+    return c.json({ ok: true });
   }
+  await reply(awarded ? `Connected! +${CONNECT_POINTS} XP added to your race score 🎉` : 'Telegram reconnected ✅');
   return c.json({ ok: true });
 });
 

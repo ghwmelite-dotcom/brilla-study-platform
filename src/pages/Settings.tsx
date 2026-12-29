@@ -1,3 +1,4 @@
+import { houseLabel } from '../../shared/house';
 import { useState, useEffect } from 'react';
 import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -64,7 +65,7 @@ export default function Settings() {
   const [profileForm, setProfileForm] = useState({
     name: user?.name || '',
     schoolName: (user as { schoolName?: string })?.schoolName || '',
-    house: user?.house || '',
+    house: houseLabel(user?.house),
   });
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState(false);

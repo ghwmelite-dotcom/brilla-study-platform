@@ -68,6 +68,27 @@ try {
   }
   await apply('644_community');
   await apply('645_study_minute');
+  await db.prepare("INSERT INTO houses(id,name,color) VALUES('house_blue','Blue House','blue')").run();
+  await db.prepare("INSERT INTO users(id,name,email,status,house,xp_points,subscription_tier_id) VALUES('legacy','L','l@example.invalid','approved','Blue House',100,NULL),('fresh','F','f@example.invalid','approved','Blue House',0,NULL)").run();
+  await apply('646_canonical_house_ids');
+  const readCredit=async id=>db.prepare(`SELECT house,xp_points,(SELECT count(*) FROM points_ledger WHERE user_id=users.id) credits,
+    (SELECT count(*) FROM telegram_links WHERE user_id=users.id) links,(SELECT count(*) FROM house_points WHERE user_id=users.id) bonuses FROM users WHERE id=?`).bind(id).first();
+  await db.prepare("INSERT INTO points_ledger(id,user_id,points,source,source_ref) VALUES('prior','legacy',100,'notification_subscribe','7701')").run();
+  const connect=async(id,chat)=>{
+    const token=randomUUID().replaceAll('-','').slice(0,22);
+    await db.prepare("INSERT INTO telegram_link_tokens(token,user_id,expires_at) VALUES(?,?,datetime('now','+5 minutes'))").bind(token,id).run();
+    const r=await mf.dispatchFetch('http://local/api/telegram/webhook',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Bot-Api-Secret-Token':secret},body:JSON.stringify({message:{chat:{id:chat,type:'private'},from:{id:chat},text:'/start '+token}})});
+    assert.equal(r.status,200);
+  };
+  await connect('legacy',7701);
+  assert.deepEqual(await readCredit('legacy'),{house:'house_blue',xp_points:100,credits:1,links:1,bonuses:0});
+  await db.prepare("CREATE TRIGGER fail_bonus BEFORE INSERT ON house_points BEGIN SELECT RAISE(ABORT,'fixture'); END").run();
+  await connect('fresh',7702);
+  assert.deepEqual(await readCredit('fresh'),{house:'house_blue',xp_points:0,credits:0,links:0,bonuses:0});
+  await db.prepare('DROP TRIGGER fail_bonus').run();
+  await Promise.all([connect('fresh',7702),connect('fresh',7702)]);
+  assert.deepEqual(await readCredit('fresh'),{house:'house_blue',xp_points:100,credits:1,links:1,bonuses:1});
+  console.log('PASS canonical house, legacy partial award, rollback and concurrent retry');
   const tokens = {};
   for (const id of ['one', 'two', 'outside', 'three', 'four', 'five', 'six']) {
     await db

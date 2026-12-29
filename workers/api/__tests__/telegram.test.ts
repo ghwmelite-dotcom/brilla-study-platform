@@ -73,7 +73,7 @@ function handshakeDb(opts: HandshakeOpts) {
     { match: /UPDATE users SET xp_points/, run: () => ({ success: true, meta: { changes: 1 } }) },
     { match: /FROM race_cycles/, first: () => null },
     { match: /INSERT INTO points_ledger/, run: () => ({ success: true, meta: { changes: 1 } }) },
-    { match: /SELECT house FROM users/, first: () => null },
+    { match: /INSERT INTO house_points/, run: () => ({ meta: { changes: 0 } }) },
   ]);
 }
 
@@ -162,7 +162,7 @@ describe('telegram webhook — /start handshake (b)', () => {
     expect(linkInsert!.binds[1]).toBe('555');
     expect(linkInsert!.binds[2]).toBe('student1');
 
-    // Connect points awarded via awardPoints → points_ledger with the house source.
+    // Connect points awarded via guarded points_ledger with the house source.
     const ledger = db.calls.find((c) => /INSERT INTO points_ledger/.test(c.sql));
     expect(ledger).toBeDefined();
     expect(ledger!.binds[1]).toBe('user_1');
@@ -252,7 +252,7 @@ describe('telegram webhook — relink same user (f)', () => {
 });
 
 describe('telegram webhook — mid-handler failure regression (award atomicity)', () => {
-  it('award throws after the link upsert → fresh link rolled back; retry awards exactly once', async () => {
+  it('batch fails → no independent link deletion; retry awards exactly once', async () => {
     const fetchMock = stubTelegramFetch();
     const TOKEN2 = 'B'.repeat(22);
     let ledgerInserted = 0;
@@ -281,14 +281,14 @@ describe('telegram webhook — mid-handler failure regression (award atomicity)'
           return { success: true, meta: { changes: 1 } };
         },
       },
-      { match: /SELECT house FROM users/, first: () => null },
+      { match: /INSERT INTO house_points/, run: () => ({ meta: { changes: 0 } }) },
     ]);
 
     // Attempt 1: D1 fault inside awardPoints → rollback + polite failure reply.
     const first = await telegramWebhookApp.fetch(startRequest(`/start ${TOKEN}`), webhookEnv(db));
     expect(first.status).toBe(200);
     expect(ledgerInserted).toBe(0);
-    expect(db.calls.some((c) => /DELETE FROM telegram_links/.test(c.sql))).toBe(true);
+    expect(db.calls.some((c) => /DELETE FROM telegram_links/.test(c.sql))).toBe(false);
     expect(sentTexts(fetchMock).some((t) => t.includes('went wrong'))).toBe(true);
 
     // Retry with a fresh token (the first was consumed): no prior link row

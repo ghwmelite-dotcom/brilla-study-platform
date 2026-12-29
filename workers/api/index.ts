@@ -1,3 +1,4 @@
+import { houseId as canonicalHouse } from '../../shared/house';
 import { miniChat, studentForChat, plan, saveMinute, summary, preferences, minuteReport, reminders } from './minute';
 import { libraryEvent, libraryReport, preview as libraryPreview } from './libraryInsights';
 import { Hono } from 'hono';
@@ -1401,7 +1402,7 @@ publicApp.post('/auth/register', async (c) => {
       `).bind(
         id, email, passwordHash, name, userRole, initialStatus,
         verificationToken, verificationExpiresAt,
-        normalizeSchoolLevel(schoolLevel), yearGroup || null, schoolName || null, house || null,
+        normalizeSchoolLevel(schoolLevel), yearGroup || null, schoolName || null, canonicalHouse(house),
         teacherLicenseNumber || null,
         subjectsTaught ? JSON.stringify(subjectsTaught) : null,
         yearsExperience || null, qualifications || null,
@@ -1562,7 +1563,7 @@ publicApp.post('/auth/register', async (c) => {
             role: userRole,
             status: initialStatus,
             emailVerified: false,
-            house: house || null,
+            house: canonicalHouse(house),
             yearGroup: yearGroup || null,
             schoolLevel: normalizeSchoolLevel(schoolLevel),
             schoolName: schoolName || null,
@@ -7163,7 +7164,7 @@ protectedApp.put('/users/me', userAuth, async (c) => {
         house = COALESCE(?, house),
         updated_at = datetime('now')
       WHERE id = ?
-    `).bind(name || null, schoolName || null, house || null, user.userId).run();
+    `).bind(name || null, schoolName || null, canonicalHouse(house), user.userId).run();
 
     return c.json({ success: true, data: { message: 'Profile updated successfully' } });
   } catch (error) {
@@ -9638,7 +9639,7 @@ adminApp.post('/users', async (c) => {
     `).bind(
       id, email, name, role || 'student',
       verificationToken, tokenExpiry,
-      normalizeSchoolLevel(schoolLevel), yearGroup || null, schoolName || null, house || null,
+      normalizeSchoolLevel(schoolLevel), yearGroup || null, schoolName || null, canonicalHouse(house),
       teacherLicenseNumber || null,
       subjectsTaught ? JSON.stringify(subjectsTaught) : null,
       yearsExperience || null, qualifications || null,
@@ -9711,7 +9712,7 @@ adminApp.put('/users/:id', async (c) => {
       WHERE id = ?
     `).bind(
       name || null, email || null,
-      normalizeSchoolLevel(schoolLevel), yearGroup || null, schoolName || null, house || null,
+      normalizeSchoolLevel(schoolLevel), yearGroup || null, schoolName || null, canonicalHouse(house),
       teacherLicenseNumber || null,
       subjectsTaught ? JSON.stringify(subjectsTaught) : null,
       yearsExperience || null, qualifications || null,

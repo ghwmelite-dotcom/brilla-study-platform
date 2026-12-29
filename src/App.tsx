@@ -1,3 +1,4 @@
+import { houseLabel } from '../shared/house';
 import { Visit } from './growth/Visit';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Suspense, useEffect, useState } from 'react';
@@ -216,7 +217,7 @@ function ProfilePage() {
             <p className="text-sm text-neutral-500">Day Streak</p>
           </div>
           <div className="p-4 bg-neutral-50 rounded-lg text-center">
-            <p className="text-2xl font-bold text-neutral-900">{user.house || 'N/A'}</p>
+            <p className="text-2xl font-bold text-neutral-900">{houseLabel(user.house) || 'N/A'}</p>
             <p className="text-sm text-neutral-500">House</p>
           </div>
           <div className="p-4 bg-neutral-50 rounded-lg text-center">
