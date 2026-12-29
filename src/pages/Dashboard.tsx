@@ -1,4 +1,5 @@
 import {MinuteHub} from '@/components/dashboard/MinuteHub';
+import {DailyGoal, milestones} from '@/growth/DailyGoal';
 import {recentExams,owner,validPath} from '@/lib/examRecovery';
 import {restoreCloud,syncExams,type RemoteExam} from '@/lib/examCloud';
 import {api} from '@/lib/api';
@@ -214,14 +215,7 @@ export function DashboardPage() {
   const hasAvailableChest = availableChests.some(c => c.available);
   const hasWheelSpin = luckyWheel?.available && luckyWheel.spinsRemaining > 0;
 
-  // Define available achievements (these would come from API in production)
-  const availableAchievements = [
-    { id: 'first_question', icon: '🎯', name: 'First Steps', description: 'Answer your first question', requirement: 1 },
-    { id: 'streak_3', icon: '🔥', name: 'Getting Started', description: '3 day streak', requirement: 3 },
-    { id: 'streak_7', icon: '🔥', name: 'Week Warrior', description: '7 day streak', requirement: 7 },
-    { id: 'questions_50', icon: '📚', name: 'Dedicated Learner', description: 'Answer 50 questions', requirement: 50 },
-    { id: 'accuracy_90', icon: '🎯', name: 'Sharpshooter', description: 'Achieve 90% accuracy', requirement: 90 },
-  ];
+  const badges = milestones(totalQuestionsAttempted, Math.max(longestStreak,currentStreak));
 
   return (
     <div className="space-y-6">
@@ -241,7 +235,9 @@ export function DashboardPage() {
               {focus ? 'Practice this topic' : 'Choose a subject'}
             </Link>
             <Link className="inline-flex min-h-12 items-center text-primary-700 underline" to="/practice">All practice modes</Link>
+            <a href="#practice-milestones" className="inline-flex min-h-12 items-center text-primary-700 underline">Milestones</a>
           </div>
+          <DailyGoal key={user.id} student={user.id} attempted={todayAttempted} correct={todayCorrect}/>
         </section>
       )}
       {/* Streak Warning Banner - Show when streak is at risk */}
@@ -390,78 +386,6 @@ export function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Today's Goals */}
-          <Card className="p-6">
-            <CardHeader
-              title="Today's Goals"
-              subtitle={todayAttempted > 0 ? "Keep up the momentum!" : "Start your learning journey"}
-            />
-            <div className="space-y-4">
-              {/* Goal 1: Answer questions */}
-              <div className={cn(
-                "flex items-center justify-between p-3 rounded-lg",
-                todayAttempted >= 10 ? "bg-green-50" : "bg-neutral-50"
-              )}>
-                <div className="flex items-center gap-3">
-                  <div className={cn(
-                    "w-8 h-8 rounded-full flex items-center justify-center",
-                    todayAttempted >= 10 ? "bg-green-500" : "bg-neutral-200"
-                  )}>
-                    <span className={todayAttempted >= 10 ? "text-white text-sm" : "text-neutral-500 text-sm"}>
-                      {todayAttempted >= 10 ? "✓" : "1"}
-                    </span>
-                  </div>
-                  <span className="text-neutral-700">Answer 10 questions</span>
-                </div>
-                <span className={cn("text-sm", todayAttempted >= 10 ? "text-green-600" : "text-neutral-500")}>
-                  {Math.min(todayAttempted, 10)}/10
-                </span>
-              </div>
-
-              {/* Goal 2: Get correct answers */}
-              <div className={cn(
-                "flex items-center justify-between p-3 rounded-lg",
-                todayCorrect >= 5 ? "bg-green-50" : "bg-neutral-50"
-              )}>
-                <div className="flex items-center gap-3">
-                  <div className={cn(
-                    "w-8 h-8 rounded-full flex items-center justify-center",
-                    todayCorrect >= 5 ? "bg-green-500" : "bg-neutral-200"
-                  )}>
-                    <span className={todayCorrect >= 5 ? "text-white text-sm" : "text-neutral-500 text-sm"}>
-                      {todayCorrect >= 5 ? "✓" : "2"}
-                    </span>
-                  </div>
-                  <span className="text-neutral-700">Get 5 correct answers</span>
-                </div>
-                <span className={cn("text-sm", todayCorrect >= 5 ? "text-green-600" : "text-neutral-500")}>
-                  {Math.min(todayCorrect, 5)}/5
-                </span>
-              </div>
-
-              {/* Goal 3: Build a streak */}
-              <div className={cn(
-                "flex items-center justify-between p-3 rounded-lg",
-                currentStreak >= 3 ? "bg-green-50" : "bg-neutral-50"
-              )}>
-                <div className="flex items-center gap-3">
-                  <div className={cn(
-                    "w-8 h-8 rounded-full flex items-center justify-center",
-                    currentStreak >= 3 ? "bg-green-500" : "bg-neutral-200"
-                  )}>
-                    <span className={currentStreak >= 3 ? "text-white text-sm" : "text-neutral-500 text-sm"}>
-                      {currentStreak >= 3 ? "✓" : "3"}
-                    </span>
-                  </div>
-                  <span className="text-neutral-700">Build a 3-day streak</span>
-                </div>
-                <span className={cn("text-sm", currentStreak >= 3 ? "text-green-600" : "text-neutral-500")}>
-                  {Math.min(currentStreak, 3)}/3 days
-                </span>
-              </div>
-
-            </div>
-          </Card>
 
           {/* Study Plan */}
           {user.role === 'student' && <StudyPlanWidget />}
@@ -636,39 +560,20 @@ export function DashboardPage() {
             )}
           </Card>}
 
-          {/* Achievements */}
-          <Card className="p-6">
-            <CardHeader
-              title="Achievements"
-            />
-            <div className="space-y-3">
-              {availableAchievements.slice(0, 3).map((achievement) => {
-                // Determine if achievement is unlocked based on current progress
-                let isUnlocked = false;
-                if (achievement.id === 'first_question') isUnlocked = totalQuestionsAttempted >= 1;
-                if (achievement.id === 'streak_3') isUnlocked = longestStreak >= 3;
-                if (achievement.id === 'streak_7') isUnlocked = longestStreak >= 7;
-                if (achievement.id === 'questions_50') isUnlocked = totalQuestionsAttempted >= 50;
-                if (achievement.id === 'accuracy_90') isUnlocked = overallAccuracy >= 90 && totalQuestionsAttempted >= 10;
-
-                return (
-                  <div
-                    key={achievement.id}
-                    className={cn(
-                      'flex items-center gap-3 p-3 rounded-lg',
-                      isUnlocked ? 'bg-primary-50' : 'bg-neutral-50 opacity-50'
-                    )}
-                  >
-                    <span className="text-2xl">{achievement.icon}</span>
-                    <div>
-                      <p className="font-medium text-neutral-900">{achievement.name}</p>
-                      <p className="text-xs text-neutral-500">{achievement.description}</p>
-                    </div>
+          <section id="practice-milestones" className="scroll-mt-24">
+            <Card className="p-6">
+              <CardHeader title="Practice milestones" subtitle={`${badges.filter(b=>b.done).length} of ${badges.length} earned`} />
+              <ul className="space-y-3">
+                {badges.map(b=><li key={b.name} className="flex items-center gap-3 rounded-lg bg-neutral-50 p-3">
+                  <Award aria-hidden="true" className={cn('h-6 w-6 shrink-0',b.done?'text-primary':'text-neutral-500')}/>
+                  <div>
+                    <p className="font-semibold text-neutral-900">{b.name}</p>
+                    <p className="text-sm text-neutral-700">{b.done?'Earned · ':''}{Math.min(b.value,b.target)}/{b.target} {b.unit}</p>
                   </div>
-                );
-              })}
-            </div>
-          </Card>
+                </li>)}
+              </ul>
+            </Card>
+          </section>
         </div>
       </div>
 
