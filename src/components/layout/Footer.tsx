@@ -1,3 +1,4 @@
+import { SITE_CONFIG } from '@/config/landing';
 import { Link } from 'react-router-dom';
 import { Heart } from 'lucide-react';
 
@@ -88,12 +89,16 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/faq" className="text-sm text-neutral-600 hover:text-primary">
-                  FAQ
-                </Link>
+                <details className="text-sm text-neutral-600">
+                  <summary className="cursor-pointer hover:text-primary">FAQ</summary>
+                  <p className="mt-2 font-semibold">Forgot your password?</p>
+                  <p>Choose Forgot password on the login page and enter your account email.</p>
+                  <p className="mt-2 font-semibold">Where do I find daily practice?</p>
+                  <p>Sign in and open Study Minute on your dashboard.</p>
+                </details>
               </li>
               <li>
-                <a href="mailto:support@stjohns.edu.gh" className="text-sm text-neutral-600 hover:text-primary">
+                <a href={'mailto:' + SITE_CONFIG.supportEmail} className="text-sm text-neutral-600 hover:text-primary">
                   Contact Us
                 </a>
               </li>

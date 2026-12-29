@@ -1,3 +1,4 @@
+import { SITE_CONFIG } from '@/config/landing';
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import {
@@ -386,7 +387,7 @@ export function SetPasswordPage() {
         {/* Footer */}
         <p className="text-center text-sm text-neutral-500 mt-6">
           Having trouble?{' '}
-          <a href="mailto:support@brilla.edu.gh" className="text-primary hover:underline">
+          <a href={'mailto:' + SITE_CONFIG.supportEmail} className="text-primary hover:underline">
             Contact Support
           </a>
         </p>
