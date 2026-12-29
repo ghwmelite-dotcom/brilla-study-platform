@@ -11,7 +11,7 @@ type Gap={topic:string;subjectId:string;topicId:string;missed:number};
 export function nextStudy(a:Activity,gap:Gap|undefined,correct:number,access?:Access,exam='bece'){
  const target=['wassce','bece','nsmq'].includes(exam)?exam.toUpperCase():exam.includes('igcse')?'IGCSE':'A-Level';
  const free='/readiness?quick=1&exam='+target+'&subject=Mathematics';
- if(a.idle===null)return {title:'Start with five free questions',link:free,label:'Try mathematics'};
+ if(a.idle===null)return {title:'Start with five questions in a subject you choose',link:'/practice?mode=drill&count=5&exam='+target,label:'Choose a subject'};
  if(a.paper)return {title:'Use your last paper to pick one skill to improve',link:'/past-papers/results/'+encodeURIComponent(a.paper),label:'Review my answers'};
  if(a.idle>=3){
   if(gap && gap.missed>0){

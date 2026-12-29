@@ -12,6 +12,7 @@ import {examEvidence} from './examEvidence';
 import {leagueSQL,weekSQL} from './studyWeek';
 import {isSchoolExam} from '../../shared/calendar';
 import { growthReport, recordVisit } from './growth';
+import { isPulseExam, studyPulse } from './studyPulse';
 import { activationReport, recordStep } from './activation';
 import { recentErrors, revisionSummary, lastStudy } from './revision';
 import { requireAuth, requireAdmin, constantTimeEqual } from './auth-middleware';
@@ -1046,6 +1047,32 @@ protectedApp.use('/growth/plan', async (c,next)=>{
   if(c.get('userRole')!=='student') return c.json({success:false,error:'Students only'},403);
   await next();
 });
+protectedApp.on(['GET', 'PUT'], '/growth/daily-goal', async c => {
+  c.header('Cache-Control', 'private, no-store');
+  if (c.get('userRole') !== 'student') return c.json({success:false,error:'Students only'},403);
+  const student = c.get('userId');
+  const read = () => c.env.DB.prepare('SELECT goal, version FROM student_daily_goals WHERE student=?')
+    .bind(student).first<{goal:number;version:string}>();
+  if (c.req.method === 'GET') return c.json({success:true,account:student,data:await read()});
+  const parsed = await parseBoundedJsonBody(c,512);
+  if (!parsed.ok) return c.json({success:false,error:'Invalid goal'},400);
+  const {goal,version,account} = parsed.body;
+  // The account is a precondition against a mid-request sign-in change, never the write target.
+  if (account !== student) return c.json({success:false,error:'Account changed'},403);
+  if ((goal !== 5 && goal !== 10) || (version !== null && (typeof version !== 'string' || version.length !== 36))) {
+    return c.json({success:false,error:'Invalid goal'},400);
+  }
+  const next = crypto.randomUUID();
+  const write = version === null
+    ? c.env.DB.prepare('INSERT INTO student_daily_goals(student,goal,version) VALUES(?,?,?) ON CONFLICT(student) DO NOTHING')
+      .bind(student,goal,next)
+    : c.env.DB.prepare('UPDATE student_daily_goals SET goal=?, version=? WHERE student=? AND version=?')
+      .bind(goal,next,student,version);
+  if (!(await write.run()).meta.changes) {
+    return c.json({success:false,code:'GOAL_CONFLICT',data:await read()},409);
+  }
+  return c.json({success:true,data:{goal,version:next}});
+});
 protectedApp.get('/growth/sets',async c=>{
   c.header('Cache-Control','private, no-store');
   if(c.env.P104_CLASSES!=='true')return c.json({success:false},404);
@@ -1083,6 +1110,13 @@ publicApp.post('/growth/open-report',publicReadRateLimit,async c=>{
   const body=await c.req.json().catch(()=>null);
   const data=await openProgress(c.env.DB,body?.token);
   return data?c.json({success:true,data}):c.json({success:false},404);
+});
+protectedApp.get('/growth/study-pulse',async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.get('userRole')!=='student')return c.json({success:false,error:'Students only'},403);
+  const exam=c.req.query('exam');
+  if(!isPulseExam(exam))return c.json({success:false,error:'Unknown exam'},400);
+  return c.json({success:true,data:await studyPulse(c.env.DB,c.get('userId'),exam)});
 });
 protectedApp.get('/growth/study-week',async c=>{
   if(c.get('userRole')!=='student')return c.json({success:false,error:'Students only'},403);

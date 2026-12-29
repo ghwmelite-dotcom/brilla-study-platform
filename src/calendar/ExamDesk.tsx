@@ -13,13 +13,13 @@ import {track} from '../growth/Visit';
 import {SchoolWeek} from '../growth/SchoolWeek';
 import {ShareProgress} from '../growth/ProgressReport';
 
-export function ExamDesk({exam,student}:{exam:string;student:string}){
+export function ExamDesk({exam,student,hidePreview=false}:{exam:string;student:string;hidePreview?:boolean}){
  const year=useExamPreferencesStore(s=>s.preferences.find(p=>p.slug===exam)?.targetYear);
  if(!isSchoolExam(exam)||year&&year!==2027)return null;
- return <Desk key={student+exam} exam={exam}/>;
+ return <Desk key={student+exam} exam={exam} hidePreview={hidePreview}/>;
 }
 
-function Desk({exam}:{exam:SchoolExam}){
+function Desk({exam,hidePreview}:{exam:SchoolExam;hidePreview:boolean}){
  const {today,schedules,status}=useCalendar();
  const schedule=schedules.find(s=>s.exam===exam);
  const [data,set]=useState<TopicEvidence[]|null>();
@@ -61,8 +61,8 @@ function Desk({exam}:{exam:SchoolExam}){
  {plan&&<div className="mt-3 border-t border-emerald-700 pt-4">
  <h3 className="text-lg font-bold">Brie’s revision guide · {plan.phase.name}</h3>
  <p>{plan.phase.task}</p>
- {missions&&focus&&<Mission key={focus.subjectId+today} weak={missed&&missed.attempted-missed.correct>=2?missed.topic:undefined} exam={exam} row={focus} today={today} days={t.days} provisional={!schedule.confirmed}/>}
- {!missions&&missed&&missed.attempted-missed.correct>=2&&<Preview weak={missed.topic}/>}
+ {missions&&focus&&<Mission hidePreview={hidePreview} key={focus.subjectId+today} weak={missed&&missed.attempted-missed.correct>=2?missed.topic:undefined} exam={exam} row={focus} today={today} days={t.days} provisional={!schedule.confirmed}/>}
+ {!hidePreview&&!missions&&missed&&missed.attempted-missed.correct>=2&&<Preview weak={missed.topic}/>}
  {missions&&missed&&<Link className="inline-block py-3 underline" onClick={()=>void track('mission')} to={'/exam/practice?'+new URLSearchParams({mode:'drill',subject:missed.subjectId,topic:missed.topicId,review:'1',count:String(Math.min(5,missed.attempted-missed.correct))})}>Correct missed questions · {missed.topic}</Link>}
  {plan.remaining?<><p className="my-2">{plan.remaining} of {plan.goal} distinct practice questions left today{t.next?' for the next paper':''}.</p>
  <div className="flex flex-wrap gap-3">

@@ -6,8 +6,8 @@ import {type TopicEvidence} from '../../shared/examReadiness';
 import {track} from './Visit';
 import {Preview} from './Preview';
 
-type Props={row:TopicEvidence; today:string; days:number; weak?:string; exam:string; provisional:boolean};
-export function Mission({row,today,days,weak,exam,provisional}:Props){
+type Props={row:TopicEvidence; today:string; days:number; weak?:string; exam:string; provisional:boolean;hidePreview?:boolean};
+export function Mission({row,today,days,weak,exam,provisional,hidePreview=false}:Props){
   const [history,set]=useState<Daily[]|null>();
   const [retry,again]=useState(0);
   useEffect(()=>{
@@ -37,7 +37,7 @@ export function Mission({row,today,days,weak,exam,provisional}:Props){
       </li>)}
     </ol>
     <p>Last 7 days · {report.correct}/{report.tried} correct · {report.mastered}/7 daily goals met</p>
-    <Preview days={report.active} answers={report.tried} weak={weak}/>
+    {!hidePreview&&<Preview days={report.active} answers={report.tried} weak={weak}/>}
     {report.record&&<p className="font-semibold">Personal best for correct answers in one day over the last 90 days!</p>}
     {report.active>0&&<a target="_blank" rel="noreferrer" className="inline-block py-3 font-semibold text-emerald-800 underline" href={'https://wa.me/?text='+encodeURIComponent(text)} onClick={()=>void track('share_intent')}>Share my study days</a>}
     <Link className="block py-3 text-emerald-800 underline" to="#mistakes" onClick={()=>document.getElementById('mistakes')?.scrollIntoView()}>Review mistakes or set a reminder</Link>

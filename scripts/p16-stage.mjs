@@ -4,7 +4,10 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
 const exams = process.argv.includes('--exams');
-const path = exams ? '.cache/p183/' : '.cache/p16/';
+const pulse = process.argv.includes('--pulse');
+assert(!(pulse && exams));
+const project = pulse ? 'p187' : exams ? 'p183' : 'p16';
+const path = '.cache/' + project + '/';
 const read = (f) => readFileSync(f, 'utf8');
 const save = (f, x) => writeFileSync(path + f, JSON.stringify(x), { mode: 0o600 });
 const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
@@ -35,10 +38,10 @@ const token = () => randomBytes(32).toString('hex');
 if (phase === 'init') {
   assert(!existsSync(path));
   mkdirSync(path, { recursive: true });
-  const name = (exams?'brilla-p183-qa-':'brilla-p16-qa-') + token().slice(0, 12);
+  const name = 'brilla-' + project + '-qa-' + token().slice(0, 12);
   const accounts = {};
   let sql = read('database/schema.sql') + '\n';
-  for (const n of ['636', '637', '638', '639', '640', '641', '642', '643', '644',...(exams?['645','646','647']:[])]) {
+  for (const n of ['636', '637', '638', '639', '640', '641', '642', '643', '644',...(exams||pulse?['645','646','647']:[]),...(pulse?['648']:[])]) {
     const file = readdirSync('database/migrations').find((f) => f.startsWith(n + '_'));
     sql += read('database/migrations/' + file) + '\n';
   }
@@ -84,6 +87,23 @@ INSERT INTO paper_attempts(id,user_id,paper_id,started_at,time_allowed) VALUES('
     db.exec(fixtures);
     sql+=fixtures;
   }
+  if (pulse) {
+    const fixtures = `
+WITH numbers(n) AS (VALUES(1),(2),(3),(4),(5))
+INSERT INTO questions(id,exam_type_id,subject_id,topic_id,question_text,question_type,options,correct_answer,explanation,difficulty)
+SELECT 'qa'||n,'exam_wassce','s','topic','Which is greater: '||n||' or 9?','multiple_choice',
+  '[{"id":"A","text":"9"},{"id":"B","text":"'||n||'"}]','A','Nine is greater than '||n||'.','easy' FROM numbers;
+INSERT INTO question_attempts(id,user_id,question_id,user_answer,is_correct,time_taken,created_at)
+SELECT 'attempt-'||id,'student',id,CASE WHEN id IN ('qa1','qa2') THEN 'A' ELSE 'B' END,
+  id IN ('qa1','qa2'),7,datetime('now','-1 day') FROM questions WHERE difficulty='easy';
+INSERT INTO question_attempts(id,user_id,question_id,user_answer,is_correct,time_taken,created_at)
+VALUES ('prior','student','qa3','A',1,6,datetime('now','-8 days'));
+`;
+    db.exec(fixtures);
+    assert.equal(db.prepare('SELECT count(*) n FROM practice_question_versions').get().n,6);
+    assert.equal(db.prepare('SELECT count(*) n FROM student_daily_goals').get().n,0);
+    sql += fixtures;
+  }
   db.close();
   const staging = JSON.parse(run('d1', 'info', 'brilla-db-staging', '--env', 'staging', '--json'));
   assert(
@@ -97,7 +117,7 @@ INSERT INTO paper_attempts(id,user_id,paper_id,started_at,time_allowed) VALUES('
   assert(id && !read('wrangler.toml').includes(id));
   save('wrangler.json', {
     name,
-    main: exams?'../../scripts/p183-edge.mjs':'../../scripts/p16-edge.mjs',
+    main: '../../scripts/' + project + '-edge.mjs',
     compatibility_date: '2026-05-12',
     workers_dev: true,
     preview_urls: false,
@@ -107,7 +127,7 @@ INSERT INTO paper_attempts(id,user_id,paper_id,started_at,time_allowed) VALUES('
       APP_URL: 'https://' + name + '.ghwmelite.workers.dev',
       EXPIRES: String(Date.now() + 7200000),
     },
-    ...(exams?{}:{ai: { binding: 'AI' },
+    ...(exams||pulse?{}:{ai: { binding: 'AI' },
     r2_buckets: [{ binding: 'COMMUNITY_FILES', bucket_name: name }],
     durable_objects: { bindings: [{ name: 'COMMUNITY_LIVE', class_name: 'CommunityLive' }] },
     migrations: [{ tag: 'v1', new_sqlite_classes: ['CommunityLive'] }]}),
@@ -121,7 +141,7 @@ const {
   d1_databases: [target],
 } = JSON.parse(read(config));
 assert(
-  (exams?/^brilla-p183-qa-[a-f0-9]{12}$/:/^brilla-p16-qa-[a-f0-9]{12}$/).test(name) &&
+  new RegExp('^brilla-' + project + '-qa-[a-f0-9]{12}$').test(name) &&
     target.database_name === name &&
     !read('wrangler.toml').includes(target.database_id),
 );
@@ -135,7 +155,7 @@ if (phase === 'seed') {
   console.log('Fixture imported');
 }
 
-if (phase === 'bucket') run('r2', 'bucket', 'create', name, '-c', config);
+if (phase === 'bucket' && project === 'p16') run('r2', 'bucket', 'create', name, '-c', config);
 if (phase === 'deploy') {
   const args = ['deploy', '-c', config, '--secrets-file', path + 'keys.json'];
   run(...args, '--dry-run');
