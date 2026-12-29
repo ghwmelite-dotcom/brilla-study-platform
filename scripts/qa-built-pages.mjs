@@ -50,7 +50,9 @@ try {
     for(const route of ['/','/login','/register','/reset-password','/terms','/privacy','/readiness','/study-minute','/exam-countdown','/pricing','/library']){
       if(width===320 && !['/pricing','/library'].includes(route))continue;
       const response=await page.goto(origin+route,{waitUntil:'networkidle2',timeout:20000});
-      if(!response?.ok()){
+      // Chrome may revalidate a document already loaded at a different width.
+      // A 304 must still pass every DOM, route and layout check below.
+      if(!response?.ok() && response?.status()!==304){
         const status=response?.status();
         const mitigation=response?.headers()['cf-mitigated'];
         const error=new Error(`${origin}${route} HTTP ${status}, mitigation: ${mitigation??'none'}`);
