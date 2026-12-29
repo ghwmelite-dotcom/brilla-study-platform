@@ -11,7 +11,7 @@ const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg
 const browser=await puppeteer.launch({channel:'chrome',headless:true,args:['--disable-background-networking']});
 const failures=[];
 try {
-  for(const width of [360,1280]){
+  for(const width of [320,360,1280]){
     const page=await browser.newPage();
     await page.setViewport({width,height:800});
     await page.setBypassServiceWorker(true);
@@ -46,6 +46,7 @@ try {
     });
     page.on('pageerror',err=> failures.push([width,new URL(page.url()).pathname,err.name]));
     for(const route of ['/','/login','/register','/reset-password','/terms','/privacy','/readiness','/study-minute','/exam-countdown','/pricing','/library']){
+      if(width===320 && !['/pricing','/library'].includes(route))continue;
       await page.goto(origin+route,{waitUntil:'networkidle2',timeout:20000});
       await page.waitForFunction(()=>sessionStorage.getItem('brilla_splash_shown')==='true' && !document.querySelector('#initial-loader') && document.body.innerText.trim().length>70,{timeout:10000});
       const state=await page.evaluate(()=>[location.pathname,document.body.innerText.trim().length,document.documentElement.scrollWidth,document.body.innerText.trim().slice(0,45).replaceAll('\n',' ')]);
@@ -57,6 +58,15 @@ try {
       }
       if(modal) await page.waitForSelector(route==='/login'?'input[type=password]':'button h3',{visible:true,timeout:5000});
       if(state[0]!== (modal?'/':route)||state[2]>width)failures.push([width,route,state]);
+      if(route==='/pricing'||route==='/library'){
+        for(const href of ['/login','/register']){
+          const fits=await page.evaluate(path=>{
+            const box=document.querySelector('header a[href="'+path+'"]')?.getBoundingClientRect();
+            return box && box.width>0 && box.left>=0 && box.right<=innerWidth;
+          },href);
+          if(!fits)failures.push([width,route,href,'header action outside viewport']);
+        }
+      }
       if (!modal) {
         const skip = await page.evaluate(()=>{
           const links = [...document.querySelectorAll('a')].filter(a=>a.textContent.trim()==='Skip to main content');

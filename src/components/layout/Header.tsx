@@ -72,9 +72,9 @@ export function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
 
   return (
     <header className="sticky top-0 z-50 bg-white dark:bg-slate-900 border-b border-neutral-200 dark:border-slate-700 transition-colors duration-300">
-      <div className="flex items-center justify-between h-16 px-4 lg:px-6">
+      <div className="flex items-center justify-between h-16 px-2 sm:px-4 lg:px-6">
         {/* Left section */}
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
           {/* Mobile menu button */}
           <button
             onClick={onMenuToggle}
@@ -85,7 +85,7 @@ export function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
           </button>
 
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2">
+          <Link to="/" aria-label="Brilla Prep home" className="flex shrink-0 items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-gradient-ghana flex items-center justify-center">
               <span className="text-white font-bold text-lg">B</span>
             </div>
@@ -95,7 +95,7 @@ export function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
           </Link>
 
           {/* Page title (mobile) */}
-          <span className="lg:hidden font-semibold text-neutral-900 dark:text-white">{getPageTitle()}</span>
+          <span className="hidden min-[480px]:block lg:hidden truncate font-semibold text-neutral-900 dark:text-white">{getPageTitle()}</span>
 
           {/* Exam Mode Switcher */}
           <div className="hidden lg:block">
