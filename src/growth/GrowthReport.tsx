@@ -49,9 +49,38 @@ function MinuteReport(){
   useEffect(()=>{let current=true;void api.get<Row[]>('/admin/growth/minute').then(r=>{if(current)set(r.data??null)});return()=>{current=false}},[]);
   return <section>
     <h3 className="font-semibold">Study Minute · last 30 days</h3>
+    <TestReminder />
     <p>Students may use multiple channels. First paid conversions follow practice and may overlap.</p>
     {!rows?(rows===null?'Report unavailable':'Loading…'):rows.length===0?'No linked activity yet.':rows.map(r=><p key={r.source}>
       <strong>{r.source}</strong> · {r.students} learners · {r.referred} referred · {r.correct}/{r.attempts} correct · {r.converted} first paid ({rate(r.converted,r.students)})
     </p>)}
   </section>
+}
+
+function TestReminder() {
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  async function send() {
+    if (busy || !window.confirm('Send one private Telegram reminder to the configured test student now?')) return;
+    setBusy(true);
+    setStatus('Sending…');
+    try {
+      const result = await api.post<{accepted:boolean}>('/admin/growth/minute/test-reminder', {confirm:true});
+      setStatus(result.success && result.data?.accepted
+        ? 'Telegram accepted the test. Check the private chat.'
+        : result.error || 'Delivery unconfirmed. Check the private chat.');
+    } catch {
+      setStatus('Delivery unconfirmed. Check the private chat before retrying.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <div className="my-4 rounded-xl border border-admin-border p-4">
+    <p className="text-sm">Private Telegram test · configured test student only. No XP or schedule changes. One per hour.</p>
+    <button type="button" disabled={busy} onClick={send}
+      className="mt-3 min-h-12 rounded-lg border border-admin-border px-4 font-semibold hover:bg-admin-bg-primary disabled:opacity-60">
+      Send test reminder
+    </button>
+    <p role="status" className="text-sm">{status}</p>
+  </div>;
 }
