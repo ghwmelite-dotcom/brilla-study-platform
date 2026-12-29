@@ -3,11 +3,13 @@ import puppeteer from 'puppeteer-core';
 import {readFileSync,existsSync} from 'node:fs';
 import {extname,resolve,sep} from 'node:path';
 import assert from 'node:assert/strict';
+import {runMonitor} from './journey-target.mjs';
+import {appendFileSync} from 'node:fs';
 
 const live=process.argv.includes('--public');
-const origin=live?'https://brillaprep.org':'https://qa.invalid';
 const root=resolve('dist');
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.woff2':'font/woff2'};
+async function check(origin){
 const browser=await puppeteer.launch({channel:'chrome',headless:true,args:['--disable-background-networking']});
 const failures=[];
 try {
@@ -47,8 +49,33 @@ try {
     page.on('pageerror',err=> failures.push([width,new URL(page.url()).pathname,err.name]));
     for(const route of ['/','/login','/register','/reset-password','/terms','/privacy','/readiness','/study-minute','/exam-countdown','/pricing','/library']){
       if(width===320 && !['/pricing','/library'].includes(route))continue;
-      await page.goto(origin+route,{waitUntil:'networkidle2',timeout:20000});
-      await page.waitForFunction(()=>sessionStorage.getItem('brilla_splash_shown')==='true' && !document.querySelector('#initial-loader') && document.body.innerText.trim().length>70,{timeout:10000});
+      const response=await page.goto(origin+route,{waitUntil:'networkidle2',timeout:20000});
+      // Chrome may revalidate a document already loaded at a different width.
+      // A 304 must still pass every DOM, route and layout check below.
+      if(!response?.ok() && response?.status()!==304){
+        const status=response?.status();
+        const mitigation=response?.headers()['cf-mitigated'];
+        const error=new Error(`${origin}${route} HTTP ${status}, mitigation: ${mitigation??'none'}`);
+        // Only the initial document can select another host. Never discard earlier failures.
+        if(width===320 && route==='/pricing')Object.assign(error,{status,mitigation});
+        throw error;
+      }
+      try {
+        await page.waitForFunction(()=>sessionStorage.getItem('brilla_splash_shown')==='true' && !document.querySelector('#initial-loader') && document.body.innerText.trim().length>70,{timeout:10000});
+      } catch (error) {
+        const headers=response?.headers() ?? {};
+        console.error('Page readiness failure', {
+          route,width,status:response?.status(),type:headers['content-type'],
+          edge:headers['cf-ray'],mitigation:headers['cf-mitigated'],
+          ...await page.evaluate(()=>({
+            root:!!document.querySelector('#root'),loader:!!document.querySelector('#initial-loader'),
+            splash:sessionStorage.getItem('brilla_splash_shown')==='true',
+            textLength:document.body.innerText.trim().length,
+            scripts:document.scripts.length,
+          })), failures:failures.slice(-8)
+        });
+        throw error;
+      }
       const state=await page.evaluate(()=>[location.pathname,document.body.innerText.trim().length,document.documentElement.scrollWidth,document.body.innerText.trim().slice(0,45).replaceAll('\n',' ')]);
       const modal = route==='/login' || route==='/register';
       const fallback = await page.evaluate(()=>document.body.innerText.includes('Something went wrong'));
@@ -83,3 +110,14 @@ try {
   }
 } finally {await browser.close();}
 assert.deepEqual(failures,[]);
+}
+
+if(live){
+  const target=await runMonitor(check);
+  const report='All 24 public checks passed on '+target;
+  console.log(report);
+  if(process.env.GITHUB_STEP_SUMMARY){
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY,report+'\n'+
+      (target.endsWith('.pages.dev')?'Custom domain unverified: Cloudflare challenged this runner.\n':''));
+  }
+}else await check('https://qa.invalid');

@@ -25,5 +25,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: node --test scripts/journey-target.test.mjs
       - name: Check public routes and chunk MIME types on mobile and desktop
         run: node scripts/qa-built-pages.mjs --public
