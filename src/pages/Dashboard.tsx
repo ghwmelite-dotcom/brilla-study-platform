@@ -180,7 +180,10 @@ export function DashboardPage() {
     return <p role="status">Loading your progress…</p>;
   }
   if (progress.error) {
-    return <div role="alert">Progress unavailable. <Button onClick={() => void fetchProgress(user.id)}>Retry</Button> <Link to="/practice">Practice</Link></div>;
+    return <>
+      <div role="alert">Progress unavailable. <Button onClick={() => void fetchProgress(user.id)}>Retry</Button> <Link to="/practice">Practice</Link></div>
+      {user.role==='student' && <ResumeExams key={'resume-'+user.id} id={user.id}/>}
+    </>;
   }
 
   // Calculate level progress

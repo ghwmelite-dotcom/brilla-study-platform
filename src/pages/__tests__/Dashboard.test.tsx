@@ -172,9 +172,14 @@ it('discards late progress after switching accounts and never persists learner t
 });
 
 it('does not report zero activity on a failed progress request', async () => {
+  const {checkpoint}=await import('@/lib/examRecovery');
+  const saved=checkpoint('test','/exam/practice?mode=drill');
+  saved.write({answers:{q:'B'}});
   vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
   await renderDashboard();
   expect(container.textContent).toContain('Progress unavailable');
+  expect(container.querySelector('a[href="/exam/practice?mode=drill"]')).toBeTruthy();
+  saved.clear();
   expect(container.textContent).not.toContain('No activity yet');
   const retry = container.querySelector('button')!;
   await act(async () => retry.click());
