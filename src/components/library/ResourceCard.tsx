@@ -144,6 +144,8 @@ export function ResourceCard({
         {resource.thumbnailUrl && !imageError ? (
           <img
             src={resource.thumbnailUrl}
+            loading="lazy"
+            decoding="async"
             alt={resource.title}
             className="w-full h-full object-cover"
             onError={() => setImageError(true)}

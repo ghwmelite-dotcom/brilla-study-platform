@@ -245,7 +245,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       {/* Mobile overlay */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+          className="fixed inset-0 bg-black/50 z-[45] lg:hidden"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -253,14 +253,17 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
 
       {/* Sidebar */}
       <aside
+        id="site-navigation"
+        aria-label="Site menu"
+        tabIndex={-1}
         className={cn(
-          'fixed top-16 left-0 bottom-0 w-64 bg-white dark:bg-slate-900 border-r border-neutral-200 dark:border-slate-700 z-40 overflow-y-auto transition-colors duration-300',
-          'transform transition-transform duration-200 ease-in-out',
-          'lg:translate-x-0 lg:static lg:h-[calc(100vh-4rem)]',
-          isOpen ? 'translate-x-0' : '-translate-x-full'
+          'fixed top-16 left-0 bottom-0 w-64 bg-white dark:bg-slate-900 border-r border-neutral-200 dark:border-slate-700 z-[45] overflow-y-auto overscroll-contain focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-primary',
+          'transform motion-safe:transition-transform duration-200 ease-in-out',
+          'lg:visible lg:translate-x-0 lg:static lg:h-[calc(100vh-4rem)] lg:z-40',
+          isOpen ? 'translate-x-0' : 'invisible -translate-x-full'
         )}
       >
-        <nav className="p-4 space-y-6">
+        <nav aria-label="Main navigation" className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-6 max-lg:[&_a]:min-h-12 max-lg:[&_button]:min-h-12">
           {/* Parent-specific sidebar */}
           {isParent && (
             <>

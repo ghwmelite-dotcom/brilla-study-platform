@@ -37,44 +37,28 @@ export function MobileBottomNav() {
   );
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-neutral-200 lg:hidden safe-area-bottom">
-      <div className="flex items-center justify-around h-16 px-2">
-        {visibleItems.map((item) => {
-          const isActive = location.pathname === item.path ||
-            (item.path !== '/' && location.pathname.startsWith(item.path));
-
-          return (
+    <nav aria-label="Quick navigation" className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-neutral-200 dark:border-slate-700 lg:hidden safe-area-bottom">
+      <div className="flex items-center h-16 px-2">
+        {visibleItems.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
-              className={cn(
-                'flex flex-col items-center justify-center gap-0.5 px-3 py-2 min-w-[64px] rounded-lg transition-colors',
+              className={({ isActive }) => cn(
+                'relative flex flex-1 min-w-0 h-14 flex-col items-center justify-center gap-0.5 rounded-lg motion-safe:transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-current',
                 isActive
-                  ? 'text-primary'
-                  : 'text-neutral-500 active:bg-neutral-100'
+                  ? 'text-primary dark:text-primary-300 font-semibold'
+                  : 'text-neutral-600 dark:text-slate-300 font-medium active:bg-neutral-100 dark:active:bg-slate-800'
               )}
             >
-              <item.icon
-                className={cn(
-                  'w-6 h-6 transition-transform',
-                  isActive && 'scale-110'
-                )}
-                strokeWidth={isActive ? 2.5 : 2}
-              />
-              <span
-                className={cn(
-                  'text-[10px] font-medium',
-                  isActive && 'font-semibold'
-                )}
-              >
-                {item.label}
-              </span>
-              {isActive && (
-                <div className="absolute bottom-1 w-1 h-1 rounded-full bg-primary" />
+              {({ isActive }) => (
+                <>
+                  <item.icon aria-hidden="true" className="w-6 h-6" strokeWidth={isActive ? 2.5 : 2} />
+                  <span className="text-xs">{item.label}</span>
+                  {isActive && <span className="absolute bottom-0 w-1 h-1 rounded-full bg-current" />}
+                </>
               )}
             </NavLink>
-          );
-        })}
+        ))}
       </div>
     </nav>
   );

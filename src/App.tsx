@@ -1,19 +1,16 @@
 import { houseLabel } from '../shared/house';
 import { Visit } from './growth/Visit';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { Suspense, useEffect, useState } from 'react';
-import { Layout } from '@/components/layout';
+import { Suspense, useEffect } from 'react';
 import { useAuthStore } from '@/stores/authStore';
 import {followExams} from '@/lib/examCloud';
-import { OnboardingModal, FeatureTour, OnboardingTrigger } from '@/components/guide';
-import { CounselorBrieTrigger, CounselorBrieWizard } from '@/components/guidance';
 import { ToastContainer } from '@/components/toast';
 import { PageLoader, ErrorBoundary } from '@/components/common';
-import { SplashScreen } from '@/components/SplashScreen';
 import { lazyWithRetry } from '@/lib/lazyWithRetry';
 import type { UserRole } from '@/types';
 
-const counselorBrieAutoOnboardingEnabled = import.meta.env.VITE_COUNSELOR_BRIE_ENABLED === 'true';
+const Layout = lazyWithRetry(async () => ({ default: (await import('@/components/layout/Layout')).Layout }));
+const StudentGuides = lazyWithRetry(() => import('./StudentGuides'));
 
 // Wrapper for lazy-loaded components
 function LazyPage({ children }: { children: React.ReactNode }) {
@@ -256,20 +253,14 @@ function HomeRoute() {
   }
 
   return (
-    <Layout>
+    <LazyPage><Layout>
       <div className="max-w-7xl mx-auto px-4 py-6 lg:px-6">
         <LazyPage><HomePage /></LazyPage>
       </div>
-    </Layout>
+    </Layout></LazyPage>
   );
 }
 
-// Check if running as installed PWA
-function isPWA(): boolean {
-  return window.matchMedia('(display-mode: standalone)').matches ||
-         (window.navigator as Navigator & { standalone?: boolean }).standalone === true ||
-         document.referrer.includes('android-app://');
-}
 
 // Main App component
 function App() {
@@ -278,31 +269,13 @@ function App() {
   const hasAuthHydrated = useAuthStore((state) => state.hasHydrated);
   const hasRestoredSession = useAuthStore((state) => state.hasRestoredSession);
   const restoreSession = useAuthStore((state) => state.restoreSession);
-  const [showSplash, setShowSplash] = useState(() => {
-    // For PWA: Show splash on each launch (once per hour to avoid annoyance on quick re-opens)
-    // For browser: Show once per session
-    if (isPWA()) {
-      const lastSplashTime = localStorage.getItem('brilla_splash_time');
-      if (lastSplashTime) {
-        const hoursSinceLastSplash = (Date.now() - parseInt(lastSplashTime)) / (1000 * 60 * 60);
-        return hoursSinceLastSplash >= 1; // Show splash if more than 1 hour since last
-      }
-      return true; // First time - show splash
-    } else {
-      // Browser: once per session
-      const hasSeenSplash = sessionStorage.getItem('brilla_splash_shown');
-      return !hasSeenSplash;
+  const authenticated = useAuthStore(s => s.isAuthenticated);
+  // Keep the existing browser readiness signal for deployed journey monitors.
+  useEffect(() => {
+    if (hasAuthHydrated && hasRestoredSession) {
+      try { sessionStorage.setItem('brilla_splash_shown', 'true'); } catch { /* storage disabled */ }
     }
-  });
-
-  const handleSplashComplete = () => {
-    if (isPWA()) {
-      localStorage.setItem('brilla_splash_time', Date.now().toString());
-    } else {
-      sessionStorage.setItem('brilla_splash_shown', 'true');
-    }
-    setShowSplash(false);
-  };
+  }, [hasAuthHydrated, hasRestoredSession]);
 
   useEffect(() => {
     if (hasAuthHydrated && !hasRestoredSession) {
@@ -310,15 +283,6 @@ function App() {
     }
   }, [hasAuthHydrated, hasRestoredSession, restoreSession]);
 
-  // Show only splash screen until complete - prevents PageLoader from rendering behind it
-  if (showSplash) {
-    return (
-      <SplashScreen
-        onComplete={handleSplashComplete}
-        duration={1800}
-      />
-    );
-  }
 
   // Persisted auth is restored asynchronously by Zustand. Do not mount route
   // guards or authenticated startup effects until that restoration completes;
@@ -430,7 +394,7 @@ function App() {
         />
 
         {/* Main app routes (with layout) */}
-        <Route element={<Layout />}>
+        <Route element={<LazyPage><Layout /></LazyPage>}>
           <Route
             path="dashboard"
             element={
@@ -980,16 +944,7 @@ function App() {
       </Routes>
       </ErrorBoundary>
 
-      {/* Global Guide Components */}
-      {!counselorBrieAutoOnboardingEnabled && (
-        <>
-          <OnboardingTrigger />
-          <OnboardingModal />
-        </>
-      )}
-      <CounselorBrieTrigger />
-      <CounselorBrieWizard />
-      <FeatureTour />
+      {authenticated && <Suspense fallback={null}><StudentGuides /></Suspense>}
 
       {/* Global Toast Notifications */}
       <ToastContainer />

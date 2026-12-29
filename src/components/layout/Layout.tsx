@@ -20,6 +20,34 @@ export function Layout({ children }: LayoutProps) {
   const { loadPreferences, loadExamTypes } = useExamPreferencesStore();
   const { setTheme, theme } = useThemeStore();
 
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+    const drawer = document.getElementById('site-navigation');
+    const toggle = document.getElementById('site-navigation-toggle');
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const close = () => setIsSidebarOpen(false);
+    const onFocus = (event: FocusEvent) => {
+      if (event.target instanceof Node && !drawer?.contains(event.target) && event.target !== toggle) {
+        close();
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        close();
+        toggle?.focus();
+      }
+    };
+    drawer?.focus({ preventScroll: true });
+    desktop.addEventListener('change', close);
+    document.addEventListener('focusin', onFocus);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      desktop.removeEventListener('change', close);
+      document.removeEventListener('focusin', onFocus);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [isSidebarOpen]);
+
   // Initialize theme on mount
   useEffect(() => {
     // Re-apply the theme to ensure it's synced
@@ -55,7 +83,7 @@ export function Layout({ children }: LayoutProps) {
         <main
           id="main-content"
           role="main"
-          className="flex-1 overflow-auto pb-20 lg:pb-0"
+          className="min-w-0 flex-1 overflow-auto pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0"
           tabIndex={-1}
         >
           {children || (
