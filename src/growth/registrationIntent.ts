@@ -1,0 +1,14 @@
+// A pricing link can adjust the comparison view, never consent or start checkout.
+export function studentPlan(search: string) {
+  const plan = new URLSearchParams(search).get('plan');
+  return plan === 'tier_student_yearly' || plan === 'tier_student_monthly' ? plan : null;
+}
+
+export function registrationSearch(search: string) {
+  const params = new URLSearchParams({ register: 'true' });
+  const ref = new URLSearchParams(search).get('ref');
+  if (ref) params.set('ref', ref);
+  const plan = studentPlan(search);
+  if (plan) params.set('plan', plan);
+  return '/?' + params;
+}

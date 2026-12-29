@@ -13,6 +13,7 @@ function Destination(){
 
 const retryQuery='mode=drill&subject=math&topic=algebra&count=4&planExam=bece';
 it.each([
+  ['View my progress','/dashboard'],
   ['View updated plan','/my-plan?exam=bece&subject=math'],
   ['Try Again','/exam/practice?'+retryQuery],
 ])('preserves goal context for %s',async(label,url)=>{

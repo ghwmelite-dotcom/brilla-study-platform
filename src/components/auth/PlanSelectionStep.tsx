@@ -4,8 +4,6 @@ import {
   Crown,
   Sparkles,
   Gift,
-  Clock,
-  Star,
   Zap,
   BookOpen,
   Brain,
@@ -14,6 +12,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { cn } from '@/utils';
+import { studentPlan } from '@/growth/registrationIntent';
 
 type UserRole = 'student' | 'teacher';
 type BillingCycle = 'monthly' | 'yearly';
@@ -39,9 +38,11 @@ export function PlanSelectionStep({
   onBack,
   onContinue,
 }: PlanSelectionStepProps) {
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
-
   const isStudent = role === 'student';
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>(() => {
+    const tier = selectedTierId ?? (isStudent ? studentPlan(window.location.search) : null);
+    return tier === 'tier_' + role + '_yearly' ? 'yearly' : 'monthly';
+  });
 
   // Pricing based on user type
   const pricing = isStudent
@@ -61,7 +62,7 @@ export function PlanSelectionStep({
   };
 
   const freeFeatures: PlanFeature[] = [
-    { icon: <BookOpen className="w-4 h-4" />, text: 'Unlimited practice questions' },
+    { icon: <BookOpen className="w-4 h-4" />, text: 'Daily practice questions' },
     { icon: <FileText className="w-4 h-4" />, text: 'Model answers & explanations' },
     { icon: <BarChart3 className="w-4 h-4" />, text: 'Basic progress tracking' },
     { icon: <Users className="w-4 h-4" />, text: 'Community access' },
@@ -73,11 +74,10 @@ export function PlanSelectionStep({
     { icon: <FileText className="w-4 h-4" />, text: 'Full WASSCE past papers library' },
     { icon: <BarChart3 className="w-4 h-4" />, text: 'Advanced analytics & insights' },
     { icon: <Zap className="w-4 h-4" />, text: 'Priority support' },
-    { icon: <Star className="w-4 h-4" />, text: 'Early access to new features' },
   ];
 
   const teacherPremiumFeatures: PlanFeature[] = [
-    { icon: <Brain className="w-4 h-4" />, text: 'Unlimited AI essay grading', highlight: true },
+    { icon: <Brain className="w-4 h-4" />, text: 'AI essay grading', highlight: true },
     { icon: <Users className="w-4 h-4" />, text: 'Class management tools', highlight: true },
     { icon: <FileText className="w-4 h-4" />, text: 'Assessment builder' },
     { icon: <BarChart3 className="w-4 h-4" />, text: 'Student analytics dashboard' },
@@ -88,6 +88,10 @@ export function PlanSelectionStep({
   const premiumFeatures = isStudent ? studentPremiumFeatures : teacherPremiumFeatures;
 
   const isPremiumSelected = selectedTierId && selectedTierId !== 'tier_free';
+  function changeCycle(cycle: BillingCycle) {
+    setBillingCycle(cycle);
+    if (isPremiumSelected) onSelectTier('tier_' + role + '_' + cycle);
+  }
 
   return (
     <div className="space-y-6">
@@ -98,20 +102,10 @@ export function PlanSelectionStep({
             <Gift className="w-5 h-5 text-amber-600" />
           </div>
           <div>
-            <h3 className="font-semibold text-amber-900">14-Day Free Trial</h3>
+            <h3 className="font-semibold text-amber-900">Choose how to start</h3>
             <p className="text-sm text-amber-700 mt-0.5">
-              Try Premium free for 14 days after approval. No payment required until you decide to continue.
+              Choose Free to start with daily practice, or select Premium to request a 14-day trial.
             </p>
-            <div className="flex items-center gap-4 mt-2">
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-800 bg-amber-100 px-2 py-1 rounded-full">
-                <Clock className="w-3 h-3" />
-                Pay after approval
-              </span>
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700 bg-green-100 px-2 py-1 rounded-full">
-                <Star className="w-3 h-3" />
-                Early bird discounts
-              </span>
-            </div>
           </div>
         </div>
       </div>
@@ -120,7 +114,8 @@ export function PlanSelectionStep({
       <div className="flex items-center justify-center gap-3">
         <button
           type="button"
-          onClick={() => setBillingCycle('monthly')}
+          aria-pressed={billingCycle === 'monthly'}
+          onClick={() => changeCycle('monthly')}
           className={cn(
             'px-4 py-2 rounded-lg text-sm font-medium transition-all',
             billingCycle === 'monthly'
@@ -132,7 +127,8 @@ export function PlanSelectionStep({
         </button>
         <button
           type="button"
-          onClick={() => setBillingCycle('yearly')}
+          aria-pressed={billingCycle === 'yearly'}
+          onClick={() => changeCycle('yearly')}
           className={cn(
             'px-4 py-2 rounded-lg text-sm font-medium transition-all relative',
             billingCycle === 'yearly'
@@ -152,6 +148,7 @@ export function PlanSelectionStep({
         {/* Free Plan */}
         <button
           type="button"
+          aria-pressed={selectedTierId === 'tier_free'}
           onClick={() => onSelectTier('tier_free')}
           className={cn(
             'relative text-left p-5 rounded-xl border-2 transition-all',
@@ -187,6 +184,7 @@ export function PlanSelectionStep({
         {/* Premium Plan */}
         <button
           type="button"
+          aria-pressed={!!isPremiumSelected}
           onClick={() => onSelectTier(getTierId(true))}
           className={cn(
             'relative text-left p-5 rounded-xl border-2 transition-all',
@@ -260,9 +258,9 @@ export function PlanSelectionStep({
       </div>
 
       {/* Info Note */}
-      <p className="text-center text-xs text-neutral-500">
-        You won't be charged during registration. Payment is only required after your account is approved
-        and your 14-day trial ends.
+      <p role="status" className="text-center text-sm text-neutral-700">
+        {selectedTierId && (isPremiumSelected ? `Premium · ${billingCycle}. ` : 'Free. ')}
+        No charge at signup. You can keep studying for free after a trial.
       </p>
 
       {/* Navigation */}

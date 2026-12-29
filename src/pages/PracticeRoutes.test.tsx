@@ -167,6 +167,12 @@ it('routes adaptive practice to the first available subject with chosen settings
   expect(f.navigate).toHaveBeenCalledWith('/exam/practice?mode=drill&adaptive=1&subject=math&difficulty=hard&count=5');
 });
 
+it.each([['5',5],['500',10]])('opens the starter drill with a bounded count (%s)', async (count, expected) => {
+  f.query = 'mode=drill&count=' + count;
+  await render(<PracticePage />);
+  expect(document.body.textContent).toContain('Ready to practice ' + expected + ' questions');
+});
+
 it('preserves special characters in topic links', async () => {
   f.query = 'topic=a%26b';
   await render(<PracticePage />);

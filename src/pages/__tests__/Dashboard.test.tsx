@@ -106,10 +106,11 @@ async function follow(path: string) {
   expect(container.textContent).toBe('PUSH ' + path);
 }
 
-it.each(['/practice', '/exam-setup', '/revision-classroom', '/leaderboard'])('guides new learners to %s', async path => {
+it.each(['/practice?mode=drill&count=5', '/practice', '/exam-setup', '/revision-classroom', '/leaderboard'])('guides new learners to %s', async path => {
   await renderDashboard();
   expect(container.textContent).toContain('Start your first practice session');
-  expect(container.textContent).toContain('No activity yet');
+  expect(container.textContent).toContain('Choose a subject and try 5 questions');
+  expect(container.textContent).not.toContain('0/0 correct');
   expect(container.textContent).not.toContain('Daily Rewards');
   expect(container.textContent).toContain("You're #3 with 100 XP");
   await follow(path);
@@ -130,7 +131,9 @@ it('shows accumulated progress and directs returning learners to weak topics', a
     expect(container.textContent).toContain(label);
   }
   expect(container.textContent).not.toContain('No activity yet');
-  await follow('/practice?filter=weak');
+  expect(container.querySelector('h1')?.textContent).toBe('Revisit Algebra');
+  expect(container.textContent).toContain('7 of 12 correct overall. 3 answered today.');
+  await follow('/practice?topic=a');
 });
 
 it.each(['parent', 'admin'])('sends %s to their own dashboard', async userRole => {
@@ -171,6 +174,30 @@ it('discards late progress after switching accounts and never persists learner t
   expect(localStorage.getItem('brilla-progress')).toBeNull();
 });
 
+it('offers a new drill without inventing a weak topic for a short history', async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ success:true, data:{
+    userId:'test', totalAttempted:2, totalCorrect:1, topicProgress:[],
+  }}));
+  await renderDashboard();
+  expect(container.querySelector('h1')?.textContent).toBe('Continue practicing');
+  await follow('/practice?mode=drill');
+});
+
+it('keeps the learner’s own draft first while progress loads and after it resolves', async () => {
+  const { checkpoint } = await import('@/lib/examRecovery');
+  checkpoint('test', '/mock-exams/maths').write({ answers:{} });
+  checkpoint('other', '/mock-exams/science').write({ answers:{} });
+  let finish!: (response: Response) => void;
+  vi.mocked(fetch).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  await renderDashboard();
+  expect(container.querySelector('a')?.pathname).toBe('/mock-exams/maths');
+  expect(container.textContent).toContain('Loading your progress');
+  expect(container.querySelector('h1')).toBeNull();
+  await act(async () => finish(Response.json({ success:true, data:{ userId:'test', topicProgress:[] } })));
+  expect(container.querySelector('a')?.pathname).toBe('/mock-exams/maths');
+  expect(container.querySelector('a[href="/mock-exams/science"]')).toBeNull();
+});
+
 it('does not report zero activity on a failed progress request', async () => {
   const {checkpoint}=await import('@/lib/examRecovery');
   const saved=checkpoint('test','/exam/practice?mode=drill');
@@ -179,9 +206,12 @@ it('does not report zero activity on a failed progress request', async () => {
   await renderDashboard();
   expect(container.textContent).toContain('Progress unavailable');
   expect(container.querySelector('a[href="/exam/practice?mode=drill"]')).toBeTruthy();
+  expect(container.querySelector('[role="alert"] a')?.getAttribute('href')).toBe('/practice');
+  expect(container.querySelector('h1')).toBeNull();
   saved.clear();
   expect(container.textContent).not.toContain('No activity yet');
   const retry = container.querySelector('button')!;
   await act(async () => retry.click());
-  expect(container.textContent).toContain('No activity yet');
+  expect(container.textContent).toContain('Choose a subject and try 5 questions');
+  expect(container.textContent).not.toContain('0/0 correct');
 });

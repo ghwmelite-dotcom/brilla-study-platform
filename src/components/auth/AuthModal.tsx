@@ -20,7 +20,6 @@ import {
   CheckCircle2,
   Users,
   Phone,
-  Crown,
   Globe,
   Ticket,
   Copy,
@@ -194,6 +193,12 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
   // Handle role selection - students go to school level, teachers to plan, parents to form
   const handleRoleSelect = (role: UserRole) => {
     setSelectedRole(role);
+    setSelectedTierId(null);
+    setFormErrors({});
+    setSelectedExamTypes([]);
+    setPrimaryExamType('');
+    setYearGroup('');
+    setSchoolName('');
     if (role === 'student') {
       setRegistrationStep('schoolLevel');
     } else if (role === 'teacher') {
@@ -206,6 +211,11 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
 
   // Handle school level selection for students
   const handleSchoolLevelSelect = (level: SchoolLevel) => {
+    if (schoolLevel !== level) {
+      setYearGroup('');
+      setSelectedExamTypes([]);
+      setPrimaryExamType('');
+    }
     setSchoolLevel(level);
     setRegistrationStep('plan');
   };
@@ -477,6 +487,10 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
 
   if (!isOpen) return null;
 
+  const submitted = registrationStatus === 'approved' || registrationStatus === 'pending';
+  const studentStep = registrationStep === 'schoolLevel' ? 2 : registrationStep === 'plan' ? 3 : 4;
+  const levelLabel = schoolLevel === 'jss' ? 'JHS' : schoolLevel === 'shs' ? 'SHS' : 'International';
+
   return (
     <dialog
       ref={dialog}
@@ -502,7 +516,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
             <X className="w-5 h-5" />
           </button>
 
-          {mode === 'register' && registrationStep !== 'role' && (
+          {mode === 'register' && !submitted && registrationStep !== 'role' && (
             <button
               onClick={handleRegistrationBack}
               aria-label="Previous registration step"
@@ -513,8 +527,9 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
           )}
 
           <div className="text-center px-8">
-            <h2 ref={heading} tabIndex={-1} id={id + 'title'} className="text-xl font-bold">
-              {mode === 'forgot' ? 'Reset your password' : mode === 'login'
+            <h2 ref={heading} tabIndex={-1} id={id + 'title'} aria-describedby={!submitted ? id + 'hint' : undefined} className="text-xl font-bold">
+              {submitted ? (registrationStatus === 'approved' ? 'Account created' : 'Registration submitted')
+                : mode === 'forgot' ? 'Reset your password' : mode === 'login'
                 ? 'Welcome Back!'
                 : registrationStep === 'role'
                   ? 'Create Account'
@@ -524,16 +539,16 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                     : `Register as ${selectedRole?.charAt(0).toUpperCase()}${selectedRole?.slice(1)}`
               }
             </h2>
-            <p className="text-white/80 text-sm mt-1">
-              {mode === 'forgot' ? 'Use the email you signed up with.' : mode === 'login'
-                ? 'Sign in to continue your learning journey'
-                : registrationStep === 'role'
-                  ? 'Choose how you want to join Brilla'
-                  : registrationStep === 'plan'
-                    ? 'Select a plan that works for you'
-                    : 'Complete your registration'
-              }
-            </p>
+            {!submitted && (
+              <p id={id + 'hint'} className="text-white text-sm mt-1">
+                {mode === 'forgot' ? 'Use the email you signed up with.' : mode === 'login'
+                  ? 'Sign in to continue your learning journey'
+                  : registrationStep === 'role' ? 'Choose how you want to join BrillaPrep'
+                  : selectedRole === 'student'
+                    ? `Step ${studentStep} of 4${schoolLevel && registrationStep !== 'schoolLevel' ? ' · ' + levelLabel : ''}`
+                    : registrationStep === 'plan' ? 'Select a plan that works for you' : 'Complete your registration'}
+              </p>
+            )}
           </div>
         </div>
 
@@ -599,7 +614,6 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
               <div className="w-20 h-20 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Clock className="w-10 h-10 text-amber-600" />
               </div>
-              <h3 className="text-xl font-semibold text-neutral-900">Registration Submitted!</h3>
               <p className="text-neutral-600 mt-3 max-w-sm mx-auto">
                 {registrationMessage}
               </p>
@@ -609,23 +623,8 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                 <ul className="text-sm text-blue-700 space-y-2 text-left">
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                    <span>An administrator will review your application</span>
+                    <span>Once approved, sign in to access your account.</span>
                   </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                    <span>You'll receive a notification once approved</span>
-                  </li>
-                  {selectedTierId && selectedTierId !== 'tier_free' ? (
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                      <span>Your 14-day free trial starts automatically upon approval</span>
-                    </li>
-                  ) : (
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                      <span>Then you can log in and start learning!</span>
-                    </li>
-                  )}
                 </ul>
               </div>
 
@@ -650,11 +649,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                 </div>
                 <div className="text-left flex-1">
                   <h3 className="font-semibold text-neutral-900">Student</h3>
-                  <p className="text-sm text-neutral-500">JSS or SHS student preparing for exams</p>
-                </div>
-                <div className="text-xs text-primary font-medium flex items-center gap-1">
-                  <Crown className="w-3 h-3" />
-                  Premium available
+                  <p className="text-sm text-neutral-600">Start free in 4 steps. Choose JHS, SHS or international exams.</p>
                 </div>
               </button>
 
@@ -668,10 +663,6 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                 <div className="text-left flex-1">
                   <h3 className="font-semibold text-neutral-900">Teacher</h3>
                   <p className="text-sm text-neutral-500">Educator with GES registration</p>
-                </div>
-                <div className="text-xs text-primary font-medium flex items-center gap-1">
-                  <Crown className="w-3 h-3" />
-                  Premium available
                 </div>
               </button>
 
@@ -704,18 +695,6 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
           ) : mode === 'register' && registrationStep === 'schoolLevel' && selectedRole === 'student' ? (
             // School Level Selection for Students
             <div className="space-y-4">
-              <button
-                onClick={handleRegistrationBack}
-                className="flex items-center gap-2 text-neutral-600 hover:text-neutral-900 transition-colors"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Back</span>
-              </button>
-
-              <div className="text-center mb-4">
-                <h3 className="text-lg font-semibold text-neutral-900">What's your school level?</h3>
-                <p className="text-sm text-neutral-500 mt-1">This helps us show you the right content</p>
-              </div>
 
               <button
                 onClick={() => handleSchoolLevelSelect('jss')}
@@ -858,7 +837,9 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
 
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1 text-sm font-medium">
-                  <label htmlFor={id + 'password'} className="text-neutral-700">Password</label>
+                  <label htmlFor={id + 'password'} className="text-neutral-700">
+                    Password{mode === 'register' && ' (at least 8 characters)'}
+                  </label>
                   {mode === 'login' && (
                     <button
                       type="button"
@@ -968,63 +949,13 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                       </p>
                     )}
                     <p className="text-neutral-500 text-xs mt-1">
-                      Have one? Enter it here. You will receive your own share code after registration.
+                      No code? Leave this blank to continue.
                     </p>
                   </div>
 
                   {/* Student-specific fields */}
                   {selectedRole === 'student' && (
                     <>
-                      <fieldset>
-                        <legend className="block text-sm font-medium text-neutral-700 mb-1">
-                          School Level
-                        </legend>
-                        <div className="grid sm:grid-cols-3 gap-2">
-                          <button
-                            type="button"
-                            aria-pressed={schoolLevel === 'jss'}
-                            onClick={() => { setSchoolLevel('jss'); setYearGroup(''); }}
-                            className={cn(
-                              'p-3 border-2 rounded-lg text-center transition-all',
-                              schoolLevel === 'jss'
-                                ? 'border-primary bg-primary/10 text-primary'
-                                : 'border-neutral-200 hover:border-neutral-300'
-                            )}
-                          >
-                            <span className="font-medium text-sm">JHS</span>
-                            <span className="block text-xs text-neutral-500">Junior High</span>
-                          </button>
-                          <button
-                            type="button"
-                            aria-pressed={schoolLevel === 'shs'}
-                            onClick={() => { setSchoolLevel('shs'); setYearGroup(''); }}
-                            className={cn(
-                              'p-3 border-2 rounded-lg text-center transition-all',
-                              schoolLevel === 'shs'
-                                ? 'border-primary bg-primary/10 text-primary'
-                                : 'border-neutral-200 hover:border-neutral-300'
-                            )}
-                          >
-                            <span className="font-medium text-sm">SHS</span>
-                            <span className="block text-xs text-neutral-500">Senior High</span>
-                          </button>
-                          <button
-                            type="button"
-                            aria-pressed={schoolLevel === 'international'}
-                            onClick={() => { setSchoolLevel('international'); setYearGroup(''); }}
-                            className={cn(
-                              'p-3 border-2 rounded-lg text-center transition-all',
-                              schoolLevel === 'international'
-                                ? 'border-purple-500 bg-purple-50 text-purple-700'
-                                : 'border-neutral-200 hover:border-neutral-300'
-                            )}
-                          >
-                            <span className="font-medium text-sm">Int'l</span>
-                            <span className="block text-xs text-neutral-500">IGCSE/A-Level</span>
-                          </button>
-                        </div>
-                        {formErrors.schoolLevel && <p id={id + 'schoolLevel-error'} className="text-red-700 text-xs mt-1">{formErrors.schoolLevel}</p>}
-                      </fieldset>
 
                       {schoolLevel && (
                         <div>
@@ -1320,7 +1251,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                   onError={turnstile.handleError}
                   onExpire={turnstile.handleExpire}
                   theme="light"
-                  size="normal"
+                  size={mode === 'register' ? 'compact' : 'normal'}
                 />
               </div>
 

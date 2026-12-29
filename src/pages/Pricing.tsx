@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, Zap, Crown, Star, ArrowRight, Clock, Gift, Sparkles, Building2 } from 'lucide-react';
+import { Check, Zap, Crown, ArrowRight, Clock, Gift, Sparkles, Building2 } from 'lucide-react';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { useAuthStore } from '@/stores/authStore';
 import type { SubscriptionPlan } from '@/types';
@@ -89,7 +89,7 @@ export default function Pricing() {
   };
 
   // Filter plans based on user role
-  const userRole = user?.role || 'student';
+  const userRole = isAuthenticated ? user?.role || 'student' : 'student';
   const filteredPlans = plans.filter(plan => {
     if (plan.id === 'tier_free') return true;
     return plan.userType === userRole;
@@ -99,11 +99,12 @@ export default function Pricing() {
     plan => getPlanBillingCycle(plan) === 'monthly' && getPlanPrice(plan) != null,
   )?.priceMonthly ?? null;
 
-  const hasTrialAvailable = !trialStatus && subscriptionStatus?.status === 'free';
+  const hasTrialAvailable = isAuthenticated && !trialStatus && subscriptionStatus?.status === 'free';
   const isOnTrial = isAuthenticated && subscriptionStatus?.status === 'trial';
   const isSubscribed = isAuthenticated && subscriptionStatus?.status === 'active';
   const currentPlanId = isSubscribed ? subscriptionStatus.currentPlan?.id : null;
   const isFree = isAuthenticated && subscriptionStatus?.status === 'free';
+  const canSelect = !isAuthenticated || isFree || isOnTrial || subscriptionStatus?.status === 'expired';
   const isRenewal = isAuthenticated && userRole === 'student' && subscriptionStatus?.status === 'expired';
   const expiry = isSubscribed && subscriptionStatus.expiresAt ? Date.parse(subscriptionStatus.expiresAt) : NaN;
   useEffect(() => {
@@ -117,16 +118,13 @@ export default function Pricing() {
     };
   }, [expiry, fetchStatus, subscriptionStatus]);
 
-  // Early bird discount
-  const discountPercent = trialStatus?.discountPercent || 0;
-
   return (
     <div className="min-h-screen bg-gradient-to-b from-primary-50 to-white py-12 px-4">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <div className="text-center mb-12">
           <h1 className="text-4xl font-bold text-neutral-900 mb-4">
-            Choose Your Learning Journey
+            {userRole === 'student' ? 'Compare student study plans' : 'Compare plans'}
           </h1>
           <p className="text-lg text-neutral-600 max-w-2xl mx-auto">
             {userRole !== 'student' ? 'Choose the plan that fits your needs.' :
@@ -137,13 +135,14 @@ export default function Pricing() {
           </p>
 
           {/* Trial Banner */}
+          {isAuthenticated && !subscriptionStatus && !error && <p role="status">Checking your plan…</p>}
           {hasTrialAvailable && (
-            <div className="mt-8 inline-flex items-center gap-3 bg-gradient-to-r from-primary to-accent text-white px-6 py-3 rounded-full">
-              <Gift className="w-5 h-5" />
-              <span className="font-medium">Start your 14-day free trial today!</span>
+            <div className="mt-6 inline-flex flex-wrap justify-center items-center gap-3 text-neutral-900">
+              <Gift aria-hidden="true" className="w-5 h-5" />
+              <span>Try all subjects for 14 days, once per account. No automatic payment.</span>
               <button
                 onClick={handleStartTrial}
-                className="bg-white text-primary px-4 py-1.5 rounded-full text-sm font-semibold hover:bg-neutral-100 transition-colors"
+                className="bg-primary text-white px-4 py-3 rounded-xl font-semibold hover:bg-primary-dark"
               >
                 Start Free Trial
               </button>
@@ -151,17 +150,11 @@ export default function Pricing() {
           )}
 
           {/* Trial Status */}
-          {isOnTrial && trialStatus && (
-            <div className="mt-8 inline-flex items-center gap-3 bg-accent-100 text-accent-dark px-6 py-3 rounded-full">
-              <Clock className="w-5 h-5" />
-              <span className="font-medium">
-                {trialStatus.daysRemaining} days left in your trial
-              </span>
-              {discountPercent > 0 && (
-                <span className="bg-accent text-white px-3 py-1 rounded-full text-sm font-semibold">
-                  {discountPercent}% OFF if you subscribe now!
-                </span>
-              )}
+          {isOnTrial && (
+            <div className="mt-6 flex flex-wrap justify-center items-center gap-3 text-neutral-800">
+              <Clock aria-hidden="true" className="w-5 h-5" />
+              <span className="font-medium">On Trial{trialStatus && ` · ${trialStatus.daysRemaining} ${trialStatus.daysRemaining === 1 ? 'day' : 'days'} left`}</span>
+              <span>Standard prices below. Check your final amount and any trial discount at checkout.</span>
             </div>
           )}
         </div>
@@ -171,13 +164,13 @@ export default function Pricing() {
         {/* Pricing Cards */}
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-5xl mx-auto">
           {/* Free Tier */}
-          <div className="bg-white rounded-2xl border border-neutral-200 p-6 relative">
+          <div className="bg-white rounded-2xl border border-neutral-200 p-6 flex flex-col">
             <div className="mb-6">
               <div className="flex items-center gap-2 mb-2">
                 <Zap className="w-5 h-5 text-neutral-400" />
                 <h3 className="text-lg font-semibold text-neutral-900">Free</h3>
               </div>
-              <p className="text-sm text-neutral-500">Get started with basic features</p>
+              <p className="text-sm text-neutral-600">Build a daily practice habit</p>
             </div>
 
             <div className="mb-6">
@@ -188,8 +181,8 @@ export default function Pricing() {
               <p className="text-sm text-neutral-500 mt-1">Forever free</p>
             </div>
 
-            <ul className="space-y-3 mb-8">
-              {['Unlimited practice questions', 'Model answers', 'Basic analytics', 'Community access'].map((feature) => (
+            <ul className="space-y-3 mb-8 flex-1">
+              {['10 questions a day in core subjects', 'Past papers and mock exams count towards your limit', '10 AI chat interactions a day'].map((feature) => (
                 <li key={feature} className="flex items-center gap-2 text-sm text-neutral-600">
                   <Check className="w-4 h-4 text-green-500 flex-shrink-0" />
                   <span>{feature}</span>
@@ -197,9 +190,14 @@ export default function Pricing() {
               ))}
             </ul>
 
-            {(isFree || isOnTrial) && (
+            {!isAuthenticated && (
+              <button onClick={() => navigate('/register')} className="w-full py-3 px-4 rounded-xl border border-neutral-300 text-neutral-900 font-medium hover:bg-neutral-50">
+                Create a free account
+              </button>
+            )}
+            {isFree && (
               <p className="w-full py-3 px-4 rounded-xl border border-neutral-300 text-neutral-700 font-medium text-center">
-                {isOnTrial ? 'On Trial' : 'Current Plan'}
+                Current Plan
               </p>
             )}
           </div>
@@ -207,62 +205,43 @@ export default function Pricing() {
           {/* Premium Plans */}
           {filteredPlans
             .filter(plan => plan.id !== 'tier_free')
-            .map((plan, index) => {
+            .map(plan => {
               const billingCycle = getPlanBillingCycle(plan);
               const price = getPlanPrice(plan);
               const monthlyEquivalent = billingCycle === 'yearly' && price != null
-                ? Math.round(price / 12)
+                ? Number((price / 12).toFixed(2))
                 : null;
               const savings = billingCycle === 'yearly' && price != null && monthlyPlanPrice != null
-                ? Math.max(0, monthlyPlanPrice * 12 - price)
+                ? Number((monthlyPlanPrice * 12 - price).toFixed(2))
                 : 0;
-              const isPopular = billingCycle === 'yearly' || index === 0;
-              const discountedPrice = discountPercent > 0 && price != null
-                ? Math.round(price * (1 - discountPercent / 100))
-                : price;
+              const highlight = savings > 0;
 
               return (
                 <div
                   key={plan.id}
-                  className={`bg-white rounded-2xl p-6 relative ${
-                    isPopular
+                  className={`bg-white rounded-2xl p-6 flex flex-col ${
+                    highlight
                       ? 'border-2 border-primary shadow-lg'
                       : 'border border-neutral-200'
                   }`}
                 >
-                  {isPopular && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                      <span className="bg-primary text-white text-sm font-medium px-4 py-1 rounded-full flex items-center gap-1">
-                        <Star className="w-3.5 h-3.5" />
-                        Most Popular
-                      </span>
-                    </div>
-                  )}
-
                   <div className="mb-6">
                     <div className="flex items-center gap-2 mb-2">
-                      <Crown className={`w-5 h-5 ${isPopular ? 'text-primary' : 'text-accent'}`} />
+                      <Crown className="w-5 h-5 text-primary" />
                       <h3 className="text-lg font-semibold text-neutral-900">{plan.name}</h3>
                     </div>
-                    <p className="text-sm text-neutral-500">{plan.description}</p>
+                    <p className="text-sm text-neutral-600">{userRole !== 'student' ? plan.description :
+                      billingCycle === 'yearly' ? 'Revise across the school year' : 'Focus on one month of exam prep'}</p>
                   </div>
 
                   <div className="mb-6">
-                    {discountPercent > 0 && price != null && (
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-lg text-neutral-400 line-through">{price} GHS</span>
-                        <span className="bg-green-100 text-green-700 text-xs px-2 py-0.5 rounded-full">
-                          {discountPercent}% OFF
-                        </span>
-                      </div>
-                    )}
                     {price != null ? (
                       <div className="flex items-baseline">
                         <span className="text-4xl font-bold text-neutral-900">
-                          {discountPercent > 0 ? discountedPrice : price}
+                          {price}
                         </span>
                         <span className="text-lg text-neutral-500 ml-1">GHS</span>
-                        <span className="text-sm text-neutral-400 ml-2">
+                        <span className="text-sm text-neutral-600 ml-2">
                           /{billingCycle === 'yearly' ? 'year' : 'month'}
                         </span>
                       </div>
@@ -271,19 +250,20 @@ export default function Pricing() {
                     )}
                     {billingCycle === 'yearly' && monthlyEquivalent != null && (
                       <p className="text-sm text-neutral-500 mt-1">
-                        {monthlyEquivalent} GHS/month
+                        About {monthlyEquivalent} GHS/month, paid upfront.
                         {savings > 0 && (
-                          <span className="text-green-600 ml-2">Save {savings} GHS</span>
+                          <span className="block text-green-700 font-semibold">Save {savings} GHS vs 12 monthly payments</span>
                         )}
                       </p>
                     )}
                   </div>
 
-                  <ul className="space-y-3 mb-8">
-                    {plan.features.map((feature) => (
+                  <ul className="space-y-3 mb-8 flex-1">
+                    {plan.features.filter(feature => feature !== 'ai_grading' || !plan.aiGradingQuota).map((feature) => (
                       <li key={feature} className="flex items-center gap-2 text-sm text-neutral-600">
                         <Check className="w-4 h-4 text-green-500 flex-shrink-0" />
-                        <span>{feature.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</span>
+                        <span>{feature === 'unlimited_questions' ? 'Unlimited questions across all subjects' :
+                          feature.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())}</span>
                       </li>
                     ))}
                     {plan.aiGradingQuota === -1 ? (
@@ -294,7 +274,7 @@ export default function Pricing() {
                     ) : plan.aiGradingQuota > 0 && (
                       <li className="flex items-center gap-2 text-sm text-neutral-600">
                         <Sparkles className="w-4 h-4 text-accent flex-shrink-0" />
-                        <span>{plan.aiGradingQuota} AI Gradings/month</span>
+                        <span>AI grading for {plan.aiGradingQuota} answers per month</span>
                       </li>
                     )}
                   </ul>
@@ -305,12 +285,12 @@ export default function Pricing() {
                       Current Plan
                     </p>
                   )}
-                  {!isSubscribed && (
+                  {canSelect && (
                     <button
                       onClick={() => handleSelectPlan(plan)}
                       disabled={isProcessing || price == null}
                       className={`w-full py-3 px-4 rounded-xl font-medium transition-all flex items-center justify-center gap-2 ${
-                        isPopular
+                        highlight
                           ? 'bg-primary text-white hover:bg-primary-dark'
                           : 'bg-neutral-900 text-white hover:bg-neutral-800'
                       } disabled:opacity-50 disabled:cursor-not-allowed`}
@@ -322,13 +302,14 @@ export default function Pricing() {
                         </>
                       ) : (
                         <>
-                          {isRenewal ? 'Renew Subscription' : 'Get Started'}
+                          {!isAuthenticated ? 'Register to choose' : isRenewal ? 'Renew Subscription' : 'Continue to checkout'}
+                          <span className="sr-only"> for {plan.name}</span>
                           <ArrowRight className="w-4 h-4" />
                         </>
                       )}
                     </button>
                   )}
-                  {isAuthenticated && userRole==='student' && !isSubscribed && price!=null && <AskParent plan={plan.id}/>}
+                  {isAuthenticated && userRole==='student' && canSelect && price!=null && <AskParent plan={plan.id}/>}
                 </div>
               );
             })}

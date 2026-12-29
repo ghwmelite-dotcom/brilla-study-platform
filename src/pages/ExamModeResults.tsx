@@ -17,6 +17,7 @@ import { cn } from '@/utils';
 import {Reading} from '@/components/library/Reading';
 import {readingEnabled,validId} from '@/components/library/readingPlan';
 import { UpgradeChoice } from '@/growth/UpgradeChoice';
+import { Preview } from '@/growth/Preview';
 
 interface PracticeResult {
   attemptId?:string;
@@ -246,7 +247,11 @@ export default function ExamModeResults() {
           }]}/>}
           <ExamRemediation activity={mode === 'speed' ? 'speed race' : 'topic drill'}
             missed={missed} topics={missedTopics}/>
-          {state.exhausted && <UpgradeChoice reason="limit"/>}
+          {state.exhausted ? <UpgradeChoice reason="limit"/> :
+            missed.length > 0 && !state.review && <Preview weak={state.questions?.find(q => results.some(r => !r.isCorrect && r.questionId === q.id))?.topic?.name || 'this topic'} />}
+          <button type="button" className="mb-3 min-h-12 w-full text-white underline" onClick={() => navigate('/dashboard')}>
+            View my progress
+          </button>
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-3 animate-in slide-in-from-bottom duration-500 delay-600">
             <button

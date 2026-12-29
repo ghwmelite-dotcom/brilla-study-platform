@@ -190,7 +190,9 @@ export function PracticePage() {
   const [selectedSubject, setSelectedSubject] = useState('all');
   const [selectedTopic] = useState(initialTopic || '');
   const [selectedDifficulty, setSelectedDifficulty] = useState('all');
-  const [questionCount, setQuestionCount] = useState(10);
+  const [questionCount, setQuestionCount] = useState(() =>
+    initialMode === 'drill' && searchParams.get('count') === '5' ? 5 : 10
+  );
   const [isSessionActive, setIsSessionActive] = useState(false);
   const [showLimitModal, setShowLimitModal] = useState(false);
 
