@@ -43,6 +43,7 @@ const CommunityPage = lazyWithRetry(() => import('@/pages/Community').then(m => 
 const SettingsPage = lazyWithRetry(() => import('@/pages/Settings'));
 
 const HelpCenter = lazyWithRetry(() => import('@/pages/HelpCenter'));
+const NotificationsPage = lazyWithRetry(() => import('@/pages/NotificationsPage'));
 const AdminApprovals = lazyWithRetry(() => import('@/pages/AdminApprovals'));
 const UserManagement = lazyWithRetry(() => import('@/pages/UserManagement'));
 const AuditLog = lazyWithRetry(() => import('@/pages/AuditLog'));
@@ -756,6 +757,8 @@ function App() {
             }
           />
 
+          <Route path="notifications" element={<ProtectedRoute><LazyPage><NotificationsPage /></LazyPage></ProtectedRoute>} />
+
           {/* Parent routes */}
           <Route
             path="parent"
@@ -955,6 +958,7 @@ function App() {
         >
           <Route index element={<LazyPage><AdminDashboard /></LazyPage>} />
           <Route path="analytics" element={<LazyPage><AdminAnalytics /></LazyPage>} />
+          <Route path="notifications" element={<LazyPage><NotificationsPage /></LazyPage>} />
           <Route path="exam-calendar" element={<LazyPage><ExamEditor /></LazyPage>} />
           <Route path="approvals" element={<LazyPage><AdminApprovals /></LazyPage>} />
           <Route path="users" element={<LazyPage><UserManagement /></LazyPage>} />
