@@ -46,6 +46,8 @@ const questions: Question[] = [
 ];
 
 const mocks = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+  fetchQuestions: false,
   apiPost: vi.fn(),
   navigate: vi.fn(),
   fetchDailyUsage: vi.fn(),
@@ -58,9 +60,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("react-router-dom", () => ({
   useNavigate: () => mocks.navigate,
   useSearchParams: () => [new URLSearchParams(mocks.searchParams)],
-  useLocation: () => ({ state: { questions } }),
+  useLocation: () => ({ state: mocks.fetchQuestions ? null : { questions } }),
 }));
-vi.mock("@/lib/api", () => ({ api: { post: mocks.apiPost, get: vi.fn() } }));
+vi.mock("@/lib/api", () => ({ api: { post: mocks.apiPost, get: mocks.apiGet } }));
 vi.mock("@/utils", () => ({
   cn: (...classes: Array<string | false | null | undefined>) =>
     classes.filter(Boolean).join(" "),
@@ -71,7 +73,9 @@ vi.mock("@/components/exam", async () => ({
     .ExamQuestionCard,
 }));
 vi.mock("@/stores/examStore", () => ({
-  useExamStore: () => ({ currentExamType: "wassce" }),
+  useExamStore: Object.assign(() => ({ currentExamType: "wassce" }), {
+    getState: () => ({ subjects: [{ slug: "math", id: "math-id" }] }),
+  }),
 }));
 vi.mock("@/stores/themeStore", () => ({
   useThemeStore: () => ({ resolvedTheme: "light", setTheme: vi.fn() }),
@@ -158,6 +162,8 @@ function successfulAttempt(explanation: string, attemptId = "attempt_1") {
 }
 
 beforeEach(() => {
+  mocks.fetchQuestions = false;
+  mocks.apiGet.mockReset();
   mocks.apiPost.mockReset();
   mocks.navigate.mockReset();
   mocks.fetchDailyUsage.mockReset();
@@ -168,6 +174,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   for (const entry of mounted.splice(0)) {
     await act(async () => entry.root.unmount());
     entry.container.remove();
@@ -175,6 +182,128 @@ afterEach(async () => {
 });
 
 describe("ExamModePractice question transition", () => {
+  it("keeps a marked written draft across question jumps and submits it only on check", async () => {
+    mocks.fetchQuestions = true;
+    mocks.apiGet.mockResolvedValue({ success: true, data: [
+      { id: "written", question_type: "short_answer", question_text: "One plus one?" },
+      { id: "boolean", question_type: "true_false", question_text: "Is two even?" },
+    ] });
+    mocks.apiPost.mockResolvedValueOnce(successfulAttempt("Even"))
+      .mockResolvedValueOnce(successfulAttempt("Sum", "written-answer"));
+    const page = await renderPage();
+    const field = page.querySelector("textarea")!;
+    expect(findButton(page, "Check answer").disabled).toBe(true);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "2");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => findLastExactButton(page, "Mark").click());
+    await act(async () => findButton(page, "View All").click());
+    await act(async () => findLastExactButton(page, "2").click());
+    expect(mocks.apiPost).not.toHaveBeenCalled();
+    await act(async () => findButton(page, "True").click());
+    expect(mocks.apiPost).toHaveBeenCalledWith("/questions/boolean/attempt",
+      expect.objectContaining({ answer: "true" }));
+    await act(async () => findButton(page, "Previous").click());
+    expect(page.querySelector("textarea")?.value).toBe("2");
+    await act(async () => findLastExactButton(page, "Marked").click());
+    await act(async () => findButton(page, "Check answer").click());
+    expect(mocks.apiPost).toHaveBeenLastCalledWith("/questions/written/attempt",
+      expect.objectContaining({ answer: "2" }));
+  });
+
+  it("lets students cancel exit before confirming a return to practice", async () => {
+    const page = await renderPage();
+    const exit = page.querySelector("button")!;
+    await act(async () => exit.click());
+    await act(async () => findButton(page, "Continue Exam").click());
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    await act(async () => exit.click());
+    await act(async () => findLastExactButton(page, "Exit").click());
+    expect(mocks.navigate).toHaveBeenCalledWith("/practice");
+  });
+
+  it("does not save an incomplete session during an in-flight answer", async () => {
+    let finish!: () => void;
+    mocks.apiPost.mockReturnValueOnce(new Promise(resolve => {
+      finish = () => resolve(successfulAttempt("Saved"));
+    })).mockResolvedValue({ success: true, data: { id: "session" } });
+    const page = await renderPage();
+    await act(async () => findButton(page, "Topsoil").click());
+    await act(async () => findButton(page, "Submit").click());
+    if (page.textContent?.includes("Submit Exam?")) {
+      await act(async () => findLastExactButton(page, "Submit").click());
+    }
+    expect(mocks.apiPost).toHaveBeenCalledOnce();
+    await act(async () => finish());
+    expect(findButton(page, "Next").disabled).toBe(false);
+  });
+
+  it("includes the final answer when its receipt arrives after speed expiry", async () => {
+    vi.useFakeTimers();
+    mocks.searchParams = "mode=speed&count=2";
+    let finish!: () => void;
+    mocks.apiPost.mockReturnValueOnce(new Promise(resolve => {
+      finish = () => resolve(successfulAttempt("Late receipt", "final"));
+    })).mockResolvedValue({ success: true, data: { id: "saved" } });
+    const page = await renderPage();
+    await act(async () => vi.advanceTimersByTimeAsync(10000));
+    await act(async () => vi.advanceTimersByTimeAsync(9000));
+    await act(async () => findButton(page, "Contour ploughing").click());
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(mocks.apiPost).toHaveBeenCalledOnce();
+    await act(async () => finish());
+    expect(mocks.apiPost).toHaveBeenLastCalledWith("/practice/sessions",
+      expect.objectContaining({ attemptIds: ["final"] }));
+    expect(mocks.navigate).toHaveBeenCalledOnce();
+  });
+
+  it("submits once on speed expiry and leaves failed saves for manual retry", async () => {
+    vi.useFakeTimers();
+    mocks.searchParams = "mode=speed&count=2";
+    mocks.apiPost.mockResolvedValueOnce(successfulAttempt("Saved"))
+      .mockResolvedValue({ success: false, error: "Offline" });
+    const page = await renderPage();
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    await act(async () => findButton(page, "Topsoil").click());
+    expect(mocks.apiPost.mock.calls[0][1].timeTaken).toBe(3);
+    await act(async () => vi.advanceTimersByTimeAsync(7000));
+    expect(page.textContent).toContain("Which practice reduces soil erosion?");
+    await act(async () => vi.advanceTimersByTimeAsync(10000));
+    expect(mocks.apiPost).toHaveBeenLastCalledWith("/practice/sessions",
+      expect.objectContaining({ mode: "speed_race", attemptIds: ["attempt_1"] }));
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(mocks.apiPost).toHaveBeenCalledTimes(2);
+    expect(page.textContent).toContain("Retry session save");
+  });
+
+  it("falls back from an empty adaptive draw with the same filters", async () => {
+    mocks.fetchQuestions = true;
+    mocks.searchParams = "adaptive=1&subject=math&count=5&difficulty=hard";
+    mocks.apiGet.mockResolvedValueOnce({ success: true, data: { questions: [] } })
+      .mockResolvedValueOnce({ success: true, data: [{
+        id: "q1", subject_id: "math-id", question_text: "What is 1+1?",
+        question_type: "multiple_choice", options: [{ id: "A", text: "Two" }],
+      }] });
+    const page = await renderPage();
+    expect(mocks.apiGet.mock.calls.map(([path]) => path)).toEqual([
+      "/adaptive/practice-set?subjectId=math-id&count=5&difficulty=hard",
+      "/questions?limit=5&subject=math&difficulty=hard",
+    ]);
+    expect(page.textContent).toContain("What is 1+1?");
+  });
+
+  it("keeps mistake review separate from adaptive draws", async () => {
+    mocks.fetchQuestions = true;
+    mocks.searchParams = "review=1&adaptive=1&subject=math&topic=a%26b";
+    mocks.apiGet.mockResolvedValue({ success: true, data: [] });
+    const page = await renderPage();
+    expect(mocks.apiGet).toHaveBeenCalledWith("/questions?limit=10&review=1&topic=a%26b&subject=math");
+    expect(page.textContent).toContain("No more mistakes");
+    await act(async () => findButton(page, "Go Back").click());
+    expect(mocks.navigate).toHaveBeenCalledWith("/practice");
+  });
+
   it("submits an answer even when a stale client usage snapshot says the limit is reached", async () => {
     mocks.checkLimitReached.mockReturnValue(true);
     mocks.apiPost.mockResolvedValueOnce({
@@ -409,6 +538,7 @@ describe("ExamModePractice question transition", () => {
         ([path]) => path === "/practice/sessions",
       ),
     ).toHaveLength(2);
+    expect(mocks.apiPost.mock.calls[3]).toEqual(firstSave);
   });
 
   it("does not attribute a subject-wide mixed-topic drill to the first question topic", async () => {

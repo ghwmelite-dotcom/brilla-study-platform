@@ -17,6 +17,7 @@ import { Card, Button, Badge } from '@/components/common';
 import { EssayEditor, EssayQuestion, EssayFeedback, ModelAnswer } from '@/components/essay';
 import { useEssayStore } from '@/stores/essayStore';
 import { api } from '@/lib/api';
+import { richTextToPlainText } from '@/utils/richText';
 import type { EssayQuestion as EssayQuestionType } from '@/types';
 
 
@@ -55,6 +56,7 @@ export function EssayPracticePage() {
   // History state
   const [essayHistory, setEssayHistory] = useState<EssayAttempt[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyFailed, setHistoryFailed] = useState(false);
 
   const {
     currentDraft,
@@ -73,6 +75,7 @@ export function EssayPracticePage() {
   // Fetch essay history when viewing history
   const fetchEssayHistory = async () => {
     setHistoryLoading(true);
+    setHistoryFailed(false);
     try {
       const res = await api.get<Array<{
         id: string;
@@ -102,9 +105,11 @@ export function EssayPracticePage() {
             ['graded','completed'].includes(attempt.grading_status) ? 'graded' : 'pending',
         }));
         setEssayHistory(history);
+      } else {
+        setHistoryFailed(true);
       }
-    } catch (err) {
-      console.error('Failed to fetch essay history:', err);
+    } catch {
+      setHistoryFailed(true);
     } finally {
       setHistoryLoading(false);
     }
@@ -139,8 +144,8 @@ export function EssayPracticePage() {
   const handleSubmit = async (grading: 'self' | 'ai') => {
     if (!selectedQuestion || !currentDraft.trim()) return;
 
-    // Strip HTML tags for word count validation
-    const plainText = currentDraft.replace(/<[^>]*>/g, '');
+    // Count the same plain text that the store sends to the grader.
+    const plainText = richTextToPlainText(currentDraft);
     const words = plainText.trim().split(/\s+/).filter((w) => w.length > 0).length;
 
     if (selectedQuestion.wordLimitMin && words < selectedQuestion.wordLimitMin) {
@@ -424,6 +429,11 @@ export function EssayPracticePage() {
           <Card className="p-12 text-center">
             <Loader2 className="w-12 h-12 text-primary mx-auto mb-4 animate-spin" />
             <p className="text-slate-500">Loading your essay history...</p>
+          </Card>
+        ) : historyFailed ? (
+          <Card className="p-12 text-center">
+            <p role="alert">Unable to load your essay history.</p>
+            <Button variant="outline" onClick={fetchEssayHistory}>Retry</Button>
           </Card>
         ) : essayHistory.length === 0 ? (
           <Card className="p-12 text-center">

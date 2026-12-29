@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import postcss from 'postcss';
 import tailwind from 'tailwindcss';
-import {readFileSync} from 'node:fs';
+import {readFileSync,mkdirSync} from 'node:fs';
 
 export async function browserQA(mf,tokens){
  const origin=(await mf.ready).origin;
@@ -31,7 +31,8 @@ export async function browserQA(mf,tokens){
  const css=(await postcss([tailwind('./tailwind.config.js')]).process(readFileSync('src/index.css','utf8'),{from:'src/index.css'})).css;
  const browser=await puppeteer.launch({channel:'chrome',headless:true});
  try{
- for(const [width,id] of [[360,'four'],[1280,'five']]){
+ mkdirSync('.cache/p16',{recursive:true});
+ for(const [width,id] of [[360,'four'],[768,'seven'],[1280,'five']]){
  const page=await browser.newPage();
  page.setDefaultTimeout(8000);
  await page.setViewport({width,height:820});

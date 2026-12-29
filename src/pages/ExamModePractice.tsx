@@ -119,6 +119,8 @@ export default function ExamModePractice() {
   const [results, setResults] = useState<PracticeResult[]>([]);
   const [isLoading, setIsLoading] = useState(!passedQuestions);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitAfterAnswer = useRef(false);
+  const savingSession = useRef(false);
   const [isAnswerSubmitting, setIsAnswerSubmitting] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [attemptError, setAttemptError] = useState<string | null>(null);
@@ -226,7 +228,7 @@ export default function ExamModePractice() {
 
   const handleAnswerSelect = useCallback(
     async (answer: string) => {
-      if (!currentQuestion || showFeedback || isAnswerSubmitting) return;
+      if (!currentQuestion || showFeedback || isAnswerSubmitting || savingSession.current) return;
 
       const existingRequest =
         pendingAttemptRequests.current[currentQuestion.id];
@@ -377,8 +379,13 @@ export default function ExamModePractice() {
   }, [currentQuestion]);
 
   const handleSubmit = useCallback(async () => {
-    if (isSubmitting) return;
+    if (savingSession.current) return;
+    if (isAnswerSubmitting) {
+      submitAfterAnswer.current = true;
+      return;
+    }
 
+    savingSession.current = true;
     setIsSubmitting(true);
     setSubmitError(null);
     const totalTime = Math.floor((Date.now() - startTime) / 1000);
@@ -435,10 +442,11 @@ export default function ExamModePractice() {
       console.error("Failed to save session:", error);
       setSubmitError("Your completed practice session could not be saved.");
     } finally {
+      savingSession.current = false;
       setIsSubmitting(false);
     }
   }, [
-    isSubmitting,
+    isAnswerSubmitting,
     retryQuery,
     exhausted,
     review,
@@ -452,6 +460,13 @@ export default function ExamModePractice() {
     navigate,
     clientRequestId,
   ]);
+
+  // The clock can expire before the final attempt ID arrives.
+  useEffect(() => {
+    if (!submitAfterAnswer.current || isAnswerSubmitting) return;
+    submitAfterAnswer.current = false;
+    if (!attemptError && !blocked) void handleSubmit();
+  }, [isAnswerSubmitting, attemptError, blocked, handleSubmit]);
 
   const handleExit = useCallback(() => {
     navigate("/practice");
@@ -600,7 +615,7 @@ export default function ExamModePractice() {
       onNext={currentResult || mode === "speed" ? handleNext : undefined}
       onMarkForReview={handleMarkForReview}
       onQuestionSelect={handleQuestionSelect}
-      isSubmitting={isSubmitting}
+      isSubmitting={isSubmitting || isAnswerSubmitting}
       isNextDisabled={isAnswerSubmitting || (mode !== "speed" && (
         !currentResult || currentResult.answer !== answers[currentQuestion.id] || !!attemptError
       ))}
@@ -659,7 +674,7 @@ export default function ExamModePractice() {
           mode === "speed" ? currentQuestion.timeLimit || 10 : undefined
         }
         onTimeUp={mode === "speed" ? handleNext : undefined}
-        isSubmitting={isAnswerSubmitting}
+        isSubmitting={isAnswerSubmitting || isSubmitting}
       />
 
       {isAnswerSubmitting && (

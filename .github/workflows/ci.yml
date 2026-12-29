@@ -63,3 +63,4 @@ jobs:
           node scripts/qa-built-pages.mjs
           node scripts/qa-bundle-recovery.mjs
           node scripts/qa-growth-mobile.mjs
+          node --experimental-strip-types scripts/p17-local.mjs --browser

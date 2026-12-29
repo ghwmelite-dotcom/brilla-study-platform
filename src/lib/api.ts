@@ -15,8 +15,11 @@ export interface ApiResponse<T = unknown> {
 
 // Clear the session and bounce to /login on a 401.
 // Guard: don't redirect if already on an auth page (prevents loop).
-function handleUnauthorized() {
-  localStorage.removeItem('brilla_token');
+function handleUnauthorized(authorization: string) {
+  // A response may belong to an earlier session (including another tab).
+  const current = localStorage.getItem('brilla_token');
+  if (!current || authorization !== `Bearer ${current}`) return;
+  api.setToken(null);
   localStorage.removeItem('brilla-auth');
   const path = window.location.pathname;
   if (path !== '/login' && path !== '/register' && !path.startsWith('/oauth')) {
@@ -86,7 +89,7 @@ class ApiClient {
       // still restoring. Only destroy the session when this request actually
       // presented a bearer token that the server rejected.
       if (response.status === 401 && hasBearerAuthorization(headers)) {
-        handleUnauthorized();
+        handleUnauthorized(headers.Authorization);
         return { success: false, error: 'Your session has expired. Please sign in again.' };
       }
 
@@ -132,7 +135,7 @@ class ApiClient {
       });
 
       if (response.status === 401 && hasBearerAuthorization(headers)) {
-        handleUnauthorized();
+        handleUnauthorized(headers.Authorization);
         return { success: false, error: 'Your session has expired. Please sign in again.' };
       }
 
@@ -176,7 +179,7 @@ class ApiClient {
       });
 
       if (response.status === 401 && hasBearerAuthorization(headers)) {
-        handleUnauthorized();
+        handleUnauthorized(headers.Authorization);
         return { success: false, error: 'Your session has expired. Please sign in again.' };
       }
 
@@ -489,7 +492,7 @@ export async function fetchWithAuth(input: string, init: RequestInit = {}): Prom
   }
   const response = await fetch(input, { ...init, headers });
   if (response.status === 401 && hasBearerAuthorization(headers)) {
-    handleUnauthorized();
+    handleUnauthorized(headers.Authorization);
   }
   return response;
 }

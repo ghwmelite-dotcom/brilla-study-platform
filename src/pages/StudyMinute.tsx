@@ -6,12 +6,16 @@ import { useEffect, useState } from 'react';
 import { daily, dayIndex, exerciseIndex } from '../../shared/community-daily';
 export default function StudyMinute() {
   const q = new URLSearchParams(location.search).get('q');
-  const [index, set] = useState(exerciseIndex(q) ?? dayIndex());
-  const [answer, choose] = useState<number>();
   const user=useAuthStore(s=>s.user);
   const enabled=import.meta.env.VITE_P17_ENABLED==='true';
   const init=new URLSearchParams(location.hash.slice(1)).get('tgWebAppData');
   const identity=enabled?(init?'mini':user?.role==='student'?user.id:''):'';
+  // Remount the exercise on account change so late saves cannot update the next student's view.
+  return <Exercise key={JSON.stringify([identity,q,user?.id])} {...{identity,q,init,enabled}} />;
+}
+function Exercise({identity,q,init,enabled}:{identity:string;q:string|null;init:string|null;enabled:boolean}) {
+  const [index, set] = useState(exerciseIndex(q) ?? dayIndex());
+  const [answer, choose] = useState<number>();
   const [notice,message]=useState('');
   const [busy,loading]=useState(false);
   const [retry,retrySave]=useState(false);
