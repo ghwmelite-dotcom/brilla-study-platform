@@ -70,7 +70,9 @@ function Destination() {
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  vi.stubGlobal('fetch', vi.fn());
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+    success:true, data:{ userId:'test', topicProgress:[], xp:0, level:1 },
+  })));
   role = 'student';
   enrolled = false;
   useProgressStore.getState().reset();
@@ -115,12 +117,16 @@ it.each(['/practice', '/exam-setup', '/revision-classroom', '/leaderboard'])('gu
 
 it('shows accumulated progress and directs returning learners to weak topics', async () => {
   enrolled = true;
-  const progress = useProgressStore.getState();
-  for (let i = 0; i < 5; i++) progress.updateTopicProgress('Algebra', false);
-  for (let i = 0; i < 7; i++) progress.updateTopicProgress('Geometry', true);
-  useProgressStore.setState({ totalXP: 1400, level: 2 });
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({success:true,data:{
+    userId:'test', totalAttempted:12, totalCorrect:7, accuracy:58, xp:1400, level:2,
+    todayAttempted:3, todayCorrect:2, streak:2, longestStreak:6,
+    topicProgress:[
+      {topic_id:'a', topic_name:'Algebra', questions_attempted:5,questions_correct:0,mastery_level:0},
+      {topic_id:'g', topic_name:'Geometry', questions_attempted:7,questions_correct:7,mastery_level:100},
+    ],
+  }}));
   await renderDashboard();
-  for (const label of ['O/A Level Progress', '7/12 correct', '10/10', '5/5', '600 XP to next', 'Algebra', 'Geometry']) {
+  for (const label of ['O/A Level Progress', '7/12 correct', '3/10', '2/5', 'Best: 6 days', '600 XP to next', 'Algebra', 'Geometry']) {
     expect(container.textContent).toContain(label);
   }
   expect(container.textContent).not.toContain('No activity yet');
@@ -151,4 +157,31 @@ it('shows no learner data when signed out', async () => {
   await renderDashboard();
   expect(container.textContent).toContain('Please log in');
   expect(container.querySelector('a')).toBeNull();
+});
+
+it('discards late progress after switching accounts and never persists learner totals', async () => {
+  let resolveFirst!: (response: Response) => void;
+  const store = useProgressStore.getState();
+  vi.mocked(fetch).mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve; }));
+  const first = store.fetchProgress('first');
+  await store.fetchProgress('test');
+  resolveFirst(Response.json({success:true,data:{ userId:'first', topicProgress:[], xp:500 }}));
+  await first;
+  expect(useProgressStore.getState()).toMatchObject({ ownerId:'test', totalXP:0, error:null });
+  expect(localStorage.getItem('brilla-progress')).toBeNull();
+});
+
+it('does not report zero activity on a failed progress request', async () => {
+  const {checkpoint}=await import('@/lib/examRecovery');
+  const saved=checkpoint('test','/exam/practice?mode=drill');
+  saved.write({answers:{q:'B'}});
+  vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
+  await renderDashboard();
+  expect(container.textContent).toContain('Progress unavailable');
+  expect(container.querySelector('a[href="/exam/practice?mode=drill"]')).toBeTruthy();
+  saved.clear();
+  expect(container.textContent).not.toContain('No activity yet');
+  const retry = container.querySelector('button')!;
+  await act(async () => retry.click());
+  expect(container.textContent).toContain('No activity yet');
 });

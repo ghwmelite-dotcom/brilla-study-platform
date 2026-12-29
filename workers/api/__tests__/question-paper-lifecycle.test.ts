@@ -66,8 +66,23 @@ function createDb(): Database.Database {
       session_version INTEGER NOT NULL DEFAULT 0,
       subscription_tier_id TEXT,
       subscription_expires_at TEXT,
-      trial_expires_at TEXT
+      trial_expires_at TEXT,
+      xp_points INTEGER DEFAULT 0, level INTEGER DEFAULT 1,
+      streak_days INTEGER DEFAULT 0, longest_streak INTEGER DEFAULT 0,
+      streak_last_activity TEXT, streak_freeze_active INTEGER DEFAULT 0, streak_protections INTEGER DEFAULT 0,
+      house TEXT, school_id TEXT
     );
+    CREATE TABLE houses (id TEXT PRIMARY KEY);
+    CREATE TABLE streak_milestones (id TEXT PRIMARY KEY, days INTEGER);
+    CREATE TABLE user_streak_milestones (id TEXT PRIMARY KEY, milestone_id TEXT, user_id TEXT);
+    CREATE TABLE race_crossings (cycle_id TEXT, user_id TEXT, PRIMARY KEY(cycle_id, user_id));
+    CREATE TABLE race_cycles (id TEXT PRIMARY KEY, scope TEXT, status TEXT, school_id TEXT,
+      target_points INTEGER, starts_at TEXT, ends_at TEXT, target_hit_at TEXT);
+    CREATE TABLE points_ledger (id TEXT PRIMARY KEY, user_id TEXT, points INTEGER,
+      source TEXT, source_ref TEXT, cycle_id TEXT, is_demo_data INTEGER, expires_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')));
+    CREATE TABLE house_points (id TEXT PRIMARY KEY, house_id TEXT, user_id TEXT,
+      points INTEGER, source TEXT, source_id TEXT, period TEXT, is_demo_data INTEGER, expires_at TEXT);
     CREATE TABLE exam_types (id TEXT PRIMARY KEY, slug TEXT NOT NULL UNIQUE);
     CREATE TABLE subjects (
       id TEXT PRIMARY KEY,
@@ -144,6 +159,7 @@ function createDb(): Database.Database {
       is_correct INTEGER NOT NULL,
       time_taken INTEGER NOT NULL,
       points_earned INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
       is_demo_data INTEGER DEFAULT 0,
       expires_at TEXT,
       client_request_id TEXT,
@@ -292,6 +308,62 @@ describe("question and paper lifecycle against real SQLite constraints", () => {
 
   afterEach(() => sqlite.close());
 
+  it("expires missed days consistently, caps weighted race points but preserves display XP", async () => {
+    sqlite.exec(`
+      UPDATE users SET streak_days=4, longest_streak=4, streak_last_activity=date('now','-2 days');
+      INSERT INTO points_ledger (id,user_id,points,source) VALUES ('prev','student_1',100,'question_correct');
+    `);
+    expect(await (await request(db, "/api/progress")).json()).toMatchObject({data:{streak:0,longestStreak:4}});
+    expect(await (await request(db, "/api/streak/info")).json()).toMatchObject({data:{currentStreak:0,longestStreak:4}});
+    const response = await request(db, "/api/questions/q_free/attempt", {
+      method: "POST", body: JSON.stringify({ answer:"B", clientRequestId:"practice_cap_0001" }),
+    });
+    expect(response.status).toBe(200);
+    expect(sqlite.prepare("SELECT points FROM points_ledger").all()).toEqual([{points:100}]);
+    expect(sqlite.prepare("SELECT xp_points,streak_days,longest_streak FROM users").get())
+      .toEqual({xp_points:3,streak_days:1,longest_streak:4});
+  });
+
+  it("credits graded XP once on replay, advances once per UTC day and reconciles progress", async () => {
+    sqlite.exec(`
+      INSERT INTO houses VALUES ('h');
+      INSERT INTO race_cycles VALUES ('c', 'platform', 'active', NULL, 1,
+        datetime('now','-1 day'), datetime('now','+1 day'), NULL);
+      UPDATE users SET xp_points=998, streak_days=2, longest_streak=2,
+        streak_last_activity=date('now','-1 day'), house='h';
+    `);
+    const submit = (answer: string, key: string) => request(db, "/api/questions/q_free/attempt", {
+      method: "POST", body: JSON.stringify({ answer, clientRequestId: key, pointsEarned: 9000 }),
+    });
+    const key = "practice_credit_once_0001";
+    expect((await submit("B", key)).status).toBe(200);
+    expect(await (await submit("B", key)).json()).toMatchObject({data:{idempotent:true}});
+    expect((await submit("A", key)).status).toBe(409);
+    expect((await submit("A", "practice_credit_once_0002")).status).toBe(200);
+    expect(sqlite.prepare("SELECT question_count FROM daily_usage").get()).toEqual({question_count:2});
+    expect(sqlite.prepare("SELECT points FROM points_ledger").all()).toEqual([{points:1}]);
+    expect(sqlite.prepare("SELECT points FROM house_points").all()).toEqual([{points:1}]);
+    expect(sqlite.prepare("SELECT * FROM race_crossings").all()).toEqual([{cycle_id:"c",user_id:"student_1"}]);
+    sqlite.exec("UPDATE question_attempts SET created_at=datetime('now','-1 day') WHERE is_correct=1");
+    expect(await (await request(db, "/api/progress")).json()).toMatchObject({data:{
+      xp:1001, level:2, streak:3, longestStreak:3, totalAttempted:2, totalCorrect:1,
+      todayAttempted:1, todayCorrect:0, accuracy:50,
+      topicProgress:[{questions_attempted:2, questions_correct:1, mastery_level:50}],
+    }});
+  });
+
+  it("rolls back allowance, progress, points and streak together on a ledger failure", async () => {
+    sqlite.exec("CREATE TRIGGER reject_award BEFORE INSERT ON points_ledger BEGIN SELECT RAISE(ABORT,'rejected'); END;");
+    const response = await request(db, "/api/questions/q_free/attempt", {
+      method: "POST", body: JSON.stringify({ answer:"B", clientRequestId:"practice_credit_failure_0001" }),
+    });
+    expect(response.status).toBe(500);
+    expect(sqlite.prepare("SELECT xp_points,streak_days FROM users").get()).toEqual({xp_points:0,streak_days:0});
+    expect(sqlite.prepare("SELECT * FROM question_attempts").all()).toEqual([]);
+    expect(sqlite.prepare("SELECT * FROM user_progress").all()).toEqual([]);
+    expect(sqlite.prepare("SELECT * FROM daily_usage").all()).toEqual([]);
+  });
+
   it("submits option ID B, records progress, and consumes one allowance atomically", async () => {
     const response = await request(db, "/api/questions/q_free/attempt", {
       method: "POST",
@@ -385,6 +457,72 @@ describe("question and paper lifecycle against real SQLite constraints", () => {
     expect(ids).toContain("q_free");
     expect(ids).toContain("q_igcse");
     expect(ids).not.toContain("q_unknown");
+  });
+
+  const save = (answer: string) => request(db, "/api/papers/attempts/attempt_1/answer", {
+    method: "PUT", body: JSON.stringify({ questionId: "q_free", answer, timeTaken: 0 }),
+  });
+  const submit = (timeUsed = 0) => request(db, "/api/papers/attempts/attempt_1/submit", {
+    method: "POST", body: JSON.stringify({ timeUsed }),
+  });
+
+  it("freezes answers at the database deadline but accepts delayed submission of the saved snapshot", async () => {
+    expect((await save("B")).status).toBe(200);
+    sqlite.exec("UPDATE paper_attempts SET started_at = datetime('now', '-60 minutes')");
+    const late = await save("A");
+    expect(late.status).toBe(409);
+    expect(await late.json()).toMatchObject({ code: "time_limit_exceeded" });
+    expect((await submit()).status).toBe(200);
+    expect(sqlite.prepare("SELECT time_used, total_score FROM paper_attempts").get())
+      .toEqual({ time_used: 3600, total_score: 2 });
+  });
+
+  it("takes elapsed time from the server and allows only one concurrent submit", async () => {
+    sqlite.exec("UPDATE paper_attempts SET started_at = datetime('now', '-2 minutes')");
+    expect((await save("B")).status).toBe(200);
+    const outcomes = await Promise.all([submit(5000), submit(0)]);
+    expect(outcomes.filter(response => response.ok)).toHaveLength(1);
+    const row = sqlite.prepare("SELECT time_used FROM paper_attempts").get() as { time_used: number };
+    expect(row.time_used).toBeGreaterThanOrEqual(120);
+    expect(row.time_used).toBeLessThan(130);
+    expect((await submit()).ok).toBe(false);
+  });
+
+  it("recovers an interrupted submit without reopening answers or leaking keys", async () => {
+    expect((await save("B")).status).toBe(200);
+    sqlite.exec("UPDATE paper_attempts SET status='submitted', submitted_at=datetime('now', '-1 hour'), time_used=25");
+    expect((await save("A")).ok).toBe(false);
+    const results = await request(db, "/api/papers/attempts/attempt_1/results");
+    expect(await results.text()).not.toContain("correct_answer");
+    expect((await submit()).status).toBe(200);
+    expect(sqlite.prepare("SELECT time_used, total_score FROM paper_attempts").get())
+      .toEqual({ time_used: 25, total_score: 2 });
+  });
+
+  it("retains the paid answer receipt across a failed grade transaction and a stale retry", async () => {
+    sqlite.exec(`
+      ALTER TABLE users ADD COLUMN ai_grading_credits INTEGER DEFAULT 2;
+      CREATE TABLE subscription_tiers (id TEXT PRIMARY KEY, ai_grading_quota INTEGER);
+      INSERT INTO subscription_tiers VALUES ('tier_free', 2);
+      UPDATE users SET subscription_tier_id = 'tier_free';
+      UPDATE questions SET question_type = 'short_answer' WHERE id = 'q_free';
+      CREATE TRIGGER fail_finalize BEFORE UPDATE OF total_score ON paper_attempts
+        BEGIN SELECT RAISE(ABORT, 'simulate interruption'); END;
+    `);
+    expect((await save("my answer")).status).toBe(200);
+    expect((await submit()).status).toBe(500);
+    expect(sqlite.prepare("SELECT marking_status FROM paper_attempt_answers").get())
+      .toEqual({ marking_status: "marking_failed" });
+    expect((await submit()).status).toBe(409);
+    sqlite.exec("DROP TRIGGER fail_finalize; UPDATE paper_attempts SET submitted_at = datetime('now', '-1 hour')");
+    expect((await submit()).status).toBe(200);
+    expect(sqlite.prepare("SELECT ai_grading_credits FROM users").get()).toEqual({ ai_grading_credits: 1 });
+  });
+
+  it("never credits an empty response for a missing objective key", async () => {
+    sqlite.exec("UPDATE questions SET correct_answer='' WHERE id='q_free'");
+    expect((await save("")).status).toBe(200);
+    expect(await (await submit()).json()).toMatchObject({ data: { totalScore: 0 } });
   });
 
   it("enforces paper membership, redacts in-progress keys, and grades with canonical columns", async () => {

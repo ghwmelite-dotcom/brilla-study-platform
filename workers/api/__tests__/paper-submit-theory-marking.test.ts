@@ -204,6 +204,28 @@ async function submit(db: MockD1, aiRun: ReturnType<typeof vi.fn>, timeUsed = 12
 }
 
 describe('POST /papers/attempts/:attemptId/submit — theory marking fan-out', () => {
+  it('audits all 16 choices independently against a weighted four-question answer sheet', async () => {
+    // Oracle is the position picked on the answer sheet, not the API grader.
+    const options = ['Accra', 'Kumasi', 'Tamale', 'Ho'];
+    const keys = ['A', 'Kumasi', 'C. Tamale', 'D'];
+    const letters = ['A', 'B', 'C', 'D'];
+    for (const [pick, letter] of letters.entries()) {
+      const answers = keys.map((key, i) => ({
+        ...objectiveAnswer('a' + i, 'q' + i, i % 2 ? letter : options[pick], key, i + 1),
+        question_type: 'multiple_choice',
+        options: JSON.stringify(i < 2 ? options : options.map((text, j) => ({ id: letters[j], text }))),
+      }));
+      const { db, store } = makeHarness({ answers, totalMarks: 10, credits: null });
+      const res = await submit(db, vi.fn());
+      expect(await res.json()).toMatchObject({
+        data: { totalScore: pick + 1, totalMarks: 10, percentageScore: (pick + 1) * 10 },
+      });
+      expect(store.answers.map(row => row.marks_earned)).toEqual(
+        [1, 2, 3, 4].map((weight, index) => index === pick ? weight : 0),
+      );
+    }
+  });
+
   it('marks mixed papers: objective + essays, credits sufficient', async () => {
     const { db, calls } = makeHarness({
       totalMarks: 44,
@@ -237,7 +259,7 @@ describe('POST /papers/attempts/:attemptId/submit — theory marking fan-out', (
     // 66% — no grade_boundaries rows in this fixture) and the attempt UPDATE
     // persists it.
     expect(body.data.grade).toBe('B3');
-    const attemptUpdate = calls.find((c) => /UPDATE paper_attempts/.test(c.sql));
+    const attemptUpdate = calls.find((c) => /UPDATE paper_attempts\s+SET status = \?/.test(c.sql));
     expect(attemptUpdate).toBeDefined();
     expect(attemptUpdate!.binds).toContain('B3');
   });
@@ -412,13 +434,13 @@ describe('POST /papers/attempts/:attemptId/submit — theory marking fan-out', (
 });
 
 describe('POST /papers/attempts/:attemptId/submit — time limit enforcement', () => {
-  // Attempt fixture: time_allowed = 90 (minutes) → bound = 5400 + 300 = 5700s.
+  // The timer is advisory; actual elapsed time is covered by the SQLite lifecycle suite.
   const objectiveOnly = (): AnswerRow[] => [
     objectiveAnswer('a_o1', 'q_o1', 'true', 'true', 2),
     objectiveAnswer('a_o2', 'q_o2', 'false', 'true', 2),
   ];
 
-  it('accepts timeUsed exactly at the bound (boundary inclusive)', async () => {
+  it('accepts a delayed client submission', async () => {
     const { db } = makeHarness({
       totalMarks: 4,
       credits: null,
@@ -432,7 +454,7 @@ describe('POST /papers/attempts/:attemptId/submit — time limit enforcement', (
     expect(body.data.status).toBe('graded');
   });
 
-  it('rejects timeUsed past the bound: 400 time_limit_exceeded, attempt stays in_progress', async () => {
+  it('does not discard saved answers on overreported client time', async () => {
     const { db, calls } = makeHarness({
       totalMarks: 4,
       credits: null,
@@ -441,17 +463,11 @@ describe('POST /papers/attempts/:attemptId/submit — time limit enforcement', (
     });
 
     const res = await submit(db, vi.fn(), 5701);
-    expect(res.status).toBe(400);
-    const body = await res.json() as any;
-    expect(body.success).toBe(false);
-    expect(body.error).toBe('Time limit exceeded');
-    expect(body.code).toBe('time_limit_exceeded');
-    // No grade batch ran: neither the attempt status update nor answer grading.
-    expect(calls.find((c) => /UPDATE paper_attempts/.test(c.sql))).toBeUndefined();
-    expect(calls.find((c) => /SET is_correct = \?, marks_earned = \?/.test(c.sql))).toBeUndefined();
+    expect(res.status).toBe(200);
+    expect(calls.find(c => /time_used = CASE/.test(c.sql))?.binds).not.toContain(5701);
   });
 
-  it('allows resubmission inside the bound after an over-time rejection', async () => {
+  it('allows resubmission following a malformed timer rejection', async () => {
     const { db } = makeHarness({
       totalMarks: 4,
       credits: null,
@@ -459,7 +475,7 @@ describe('POST /papers/attempts/:attemptId/submit — time limit enforcement', (
       answers: objectiveOnly(),
     });
 
-    const first = await submit(db, vi.fn(), 5701);
+    const first = await submit(db, vi.fn(), -1);
     expect(first.status).toBe(400);
 
     const second = await submit(db, vi.fn(), 5400);

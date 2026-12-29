@@ -59,6 +59,7 @@ interface AttemptResult {
 }
 
 import {Preview} from '@/growth/Preview';
+import { ExamRemediation } from '@/components/guidance/ExamRemediation';
 import {previews} from '@/growth/pilot';
 export default function PaperResults() {
   const { attemptId } = useParams<{ attemptId: string }>();
@@ -265,6 +266,9 @@ export default function PaperResults() {
           <p>{incorrectCount?'Redo your first missed question without looking at the solution.':'Check any blanks before starting another paper.'}</p>
           <Preview paper={{missed:incorrectCount,total:answers.length,seconds:attempt.time_used}}/>
         </section>}
+        {attempt.status !== 'partially_graded' && <ExamRemediation activity="paper" subject={attempt.subject_name}
+          missed={answers.flatMap((a, i) =>
+            a.is_correct || a.marking_status === 'pending' || a.marking_status === 'marking_failed' ? [] : [i + 1])}/>}
         {/* Partially graded banner + retry */}
         {attempt.status === 'partially_graded' && (
           <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-8 flex items-center justify-between">

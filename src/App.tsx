@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Suspense, useEffect, useState } from 'react';
 import { Layout } from '@/components/layout';
 import { useAuthStore } from '@/stores/authStore';
+import {followExams} from '@/lib/examCloud';
 import { OnboardingModal, FeatureTour, OnboardingTrigger } from '@/components/guide';
 import { CounselorBrieTrigger, CounselorBrieWizard } from '@/components/guidance';
 import { ToastContainer } from '@/components/toast';
@@ -272,6 +273,8 @@ function isPWA(): boolean {
 
 // Main App component
 function App() {
+  const examStudent=useAuthStore(s=>s.hasRestoredSession && s.isAuthenticated && s.user?.role==='student'?s.user.id:null);
+  useEffect(()=>examStudent?followExams(examStudent):undefined,[examStudent]);
   const hasAuthHydrated = useAuthStore((state) => state.hasHydrated);
   const hasRestoredSession = useAuthStore((state) => state.hasRestoredSession);
   const restoreSession = useAuthStore((state) => state.restoreSession);

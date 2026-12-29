@@ -15,6 +15,7 @@ import { growthReport, recordVisit } from './growth';
 import { activationReport, recordStep } from './activation';
 import { recentErrors, revisionSummary, lastStudy } from './revision';
 import { requireAuth, requireAdmin, constantTimeEqual } from './auth-middleware';
+import { examDrafts } from './exam-drafts';
 import { studio } from './studio';
 import { parseBoundedJsonBody, parseLimit, parseJsonBody } from './http';
 import type { JWTPayload } from 'hono/utils/jwt/types';
@@ -67,7 +68,7 @@ import { revisionClassroomApp } from './revision-classroom';
 import { studyRoomsApp } from './study-rooms';
 import tutorClassroomApp from './tutor-classroom';
 import { cleanupExpiredDemoData } from './demoUtils';
-import { awardPoints } from './points';
+import { awardPoints, currentPeriod, DAILY_SOURCE_CAPS, getActiveCycleForUser, SOURCE_WEIGHTS } from './points';
 import { battleWinStreakBonus, computeBattleWinStreak } from './battle-streak';
 import { rankedApp, applyRankedDelta } from './ranked';
 import { adaptiveApp } from './adaptive';
@@ -993,6 +994,7 @@ const protectedApp = new Hono<AppEnv>();
 // Authentication middleware for protected routes: verified JWT + fresh DB
 // role/status/is_active re-check (shared middleware, sets userId/userRole/user).
 protectedApp.use('*', requireAuth);
+protectedApp.on(['GET','POST'],'/exam-drafts',c=>examDrafts(c.req.raw,c.env.DB,c.get('userId')!));
 protectedApp.route('/studio', studio);
 publicApp.post('/minute/mini', async c=>{
   c.header('Cache-Control','private, no-store');
@@ -3191,7 +3193,9 @@ protectedApp.get('/streak/info', async (c) => {
   try {
     // Get user streak data
     const user = await c.env.DB.prepare(`
-      SELECT streak_days, longest_streak, streak_protections, streak_freeze_active, streak_last_activity
+      SELECT longest_streak, streak_protections, streak_freeze_active, streak_last_activity,
+        CASE WHEN date(streak_last_activity) < date('now', '-1 day')
+          AND COALESCE(streak_freeze_active, 0) = 0 THEN 0 ELSE streak_days END AS streak_days
       FROM users WHERE id = ?
     `).bind(userId).first() as Record<string, unknown> | null;
 
@@ -4708,7 +4712,7 @@ protectedApp.post('/questions/:id/attempt', async (c) => {
       String(question.question_text ?? ''),
       questionId,
     );
-    const pointsEarned = isCorrect ? (question.points as number) : 0;
+    const pointsEarned = isCorrect ? Math.max(0, Number(question.points ?? 3)) : 0;
     const progress = await prepareAttemptProgress(c.env.DB, {
       clientRequestId,
       requestFingerprint,
@@ -4719,8 +4723,64 @@ protectedApp.post('/questions/:id/attempt', async (c) => {
       userAnswer: answer,
       isCorrect,
       timeTaken: submittedTimeTaken,
-      points: (question.points as number | null) ?? 3,
+      points: pointsEarned,
     });
+
+    // The unique attempt insert gates every award in this batch. Read streak
+    // and cap counters inside the transaction, not from a preflight snapshot.
+    const db = c.env.DB;
+    progress.statements.push(db.prepare(`
+      UPDATE users SET
+        xp_points = COALESCE(xp_points, 0) + ?,
+        level = 1 + CAST((COALESCE(xp_points, 0) + ?) / 1000 AS INTEGER),
+        streak_days = CASE
+          WHEN date(streak_last_activity) = date('now') THEN streak_days
+          WHEN date(streak_last_activity) = date('now', '-1 day')
+            OR (streak_last_activity IS NOT NULL AND streak_freeze_active = 1)
+            THEN COALESCE(streak_days, 0) + 1
+          ELSE 1 END,
+        streak_freeze_active = CASE WHEN date(streak_last_activity) = date('now')
+          THEN streak_freeze_active ELSE 0 END,
+        streak_last_activity = date('now')
+      WHERE id = ?
+    `).bind(pointsEarned, pointsEarned, userId), db.prepare(`
+      UPDATE users SET longest_streak = MAX(COALESCE(longest_streak, 0), streak_days)
+      WHERE id = ?
+    `).bind(userId));
+
+    const weighted = Math.round(pointsEarned * SOURCE_WEIGHTS.question_correct);
+    if (weighted > 0) {
+      const cycle = await getActiveCycleForUser(db, userId);
+      const ledgerId = `pl_${crypto.randomUUID()}`;
+      const demo = getDemoDataFlags(userId);
+      progress.statements.push(db.prepare(`
+        INSERT INTO points_ledger (id, user_id, points, source, source_ref, cycle_id, is_demo_data, expires_at)
+        SELECT ?, ?, MIN(?, remaining), 'question_correct', ?, ?, ?, ?
+        FROM (
+          SELECT ? - COALESCE(SUM(points), 0) AS remaining FROM points_ledger
+          WHERE user_id = ? AND source = 'question_correct' AND date(created_at) = date('now')
+        ) WHERE remaining > 0
+      `).bind(ledgerId, userId, weighted, progress.attemptId, cycle?.id ?? null,
+        demo.is_demo_data, demo.expires_at, DAILY_SOURCE_CAPS.question_correct, userId),
+      db.prepare(`
+        INSERT INTO house_points (id, house_id, user_id, points, source, source_id, period, is_demo_data, expires_at)
+        SELECT ?, h.id, l.user_id, l.points, 'practice', l.source_ref, ?, l.is_demo_data, l.expires_at
+        FROM points_ledger l JOIN users u ON u.id = l.user_id JOIN houses h ON h.id = u.house
+        WHERE l.id = ?
+      `).bind(`hp_${crypto.randomUUID()}`, currentPeriod(), ledgerId));
+      if (cycle) {
+        progress.statements.push(db.prepare(`
+          INSERT OR IGNORE INTO race_crossings (cycle_id, user_id)
+          SELECT ?, ? FROM points_ledger WHERE user_id = ? AND created_at >= ?
+            AND created_at < ? AND is_demo_data = 0
+          GROUP BY user_id HAVING SUM(points) >= ?
+        `).bind(cycle.id, userId, userId, cycle.starts_at, cycle.ends_at, cycle.target_points),
+        db.prepare(`
+          UPDATE race_cycles SET target_hit_at = datetime('now') WHERE id = ? AND target_hit_at IS NULL
+          AND EXISTS (SELECT 1 FROM race_crossings WHERE cycle_id = ? AND user_id = ?)
+        `).bind(cycle.id, cycle.id, userId));
+      }
+    }
 
     let used = 0;
     let remaining = -1;
@@ -4788,35 +4848,52 @@ protectedApp.post('/questions/:id/attempt', async (c) => {
     return c.json({ success: false, error: 'Failed to submit answer' }, 500);
   }
 });
+// The dashboard and analytics must agree even before the next practice
+// attempt writes back an expired streak or a level changed by another award.
+function learnerStats(db: D1Database, userId: string) {
+  return db.prepare(`
+    SELECT xp_points, longest_streak,
+      CASE WHEN date(streak_last_activity) < date('now', '-1 day')
+        AND COALESCE(streak_freeze_active, 0) = 0 THEN 0 ELSE streak_days END AS streak_days
+    FROM users WHERE id = ?
+  `).bind(userId);
+}
+
 // Get user progress
 protectedApp.get('/progress', async (c) => {
   const userId = getUserId(c)!;
 
   try {
-    const { results: progress } = await c.env.DB.prepare(`
-      SELECT * FROM user_progress WHERE user_id = ?
-    `).bind(userId).all();
-
-    const user = await c.env.DB.prepare(`
-      SELECT xp_points, level, streak_days FROM users WHERE id = ?
-    `).bind(userId).first();
-
-    const { results: attempts } = await c.env.DB.prepare(`
-      SELECT COUNT(*) as total, SUM(is_correct) as correct
+    const [topics, profile, counts] = await c.env.DB.batch([
+      c.env.DB.prepare(`
+      SELECT p.*, t.name AS topic_name FROM user_progress p
+      LEFT JOIN topics t ON t.id = p.topic_id WHERE p.user_id = ?
+      `).bind(userId),
+      learnerStats(c.env.DB, userId),
+      c.env.DB.prepare(`
+      SELECT COUNT(*) as total, SUM(is_correct) as correct,
+        COUNT(*) FILTER (WHERE date(created_at) = date('now')) AS today_attempted,
+        SUM(is_correct) FILTER (WHERE date(created_at) = date('now')) AS today_correct
       FROM question_attempts WHERE user_id = ?
-    `).bind(userId).all();
+      `).bind(userId),
+    ]);
 
-    const stats = attempts[0] as { total: number; correct: number };
+    const user = profile.results[0] as { xp_points: number; longest_streak: number; streak_days: number } | undefined;
+    const stats = counts.results[0] as { total: number; correct: number; today_attempted: number; today_correct: number };
 
     return c.json({
       success: true,
       data: {
-        topicProgress: progress,
+        topicProgress: topics.results,
+        userId,
+        todayAttempted: stats?.today_attempted ?? 0,
+        todayCorrect: stats?.today_correct ?? 0,
+        longestStreak: user?.longest_streak ?? 0,
         totalAttempted: stats?.total || 0,
         totalCorrect: stats?.correct || 0,
         accuracy: stats?.total ? Math.round((stats.correct / stats.total) * 100) : 0,
         xp: user?.xp_points || 0,
-        level: user?.level || 1,
+        level: 1 + Math.floor(Number(user?.xp_points ?? 0) / 1000),
         streak: user?.streak_days || 0,
       },
     });
@@ -5082,9 +5159,7 @@ protectedApp.get('/analytics/user', async (c) => {
 
   try {
     // Get user basic stats
-    const user = await c.env.DB.prepare(`
-      SELECT xp_points, level, streak_days, longest_streak FROM users WHERE id = ?
-    `).bind(userId).first();
+    const user = await learnerStats(c.env.DB, userId).first();
 
     // Get weekly progress (last 7 days)
     const { results: weeklyData } = await c.env.DB.prepare(`
@@ -5093,7 +5168,7 @@ protectedApp.get('/analytics/user', async (c) => {
         COUNT(*) as questions_attempted,
         SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) as correct_answers
       FROM question_attempts
-      WHERE user_id = ? AND created_at >= date('now', '-7 days')
+      WHERE user_id = ? AND created_at >= date('now', '-6 days')
       GROUP BY date(created_at)
       ORDER BY date ASC
     `).bind(userId).all();
@@ -5145,7 +5220,7 @@ protectedApp.get('/analytics/user', async (c) => {
       success: true,
       data: {
         xp: user?.xp_points || 0,
-        level: user?.level || 1,
+        level: 1 + Math.floor(Number(user?.xp_points ?? 0) / 1000),
         streak: user?.streak_days || 0,
         longestStreak: user?.longest_streak || 0,
         weeklyProgress: weeklyData || [],
@@ -5772,14 +5847,15 @@ protectedApp.post('/papers/:id/attempt', async (c) => {
       return c.json({ success: false, error: 'You have an ongoing attempt for this paper', existingAttemptId: existing.id }, 400);
     }
 
-    const attemptId = `pa_${Date.now()}`;
+    const attemptId = `pa_${crypto.randomUUID()}`;
+    const startedAt = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
     const timeAllowed = paper.time_allowed || paper.typical_duration || 180; // Default 3 hours
     const demoFlags = getDemoDataFlags(userId);
 
     await c.env.DB.prepare(`
-      INSERT INTO paper_attempts (id, user_id, paper_id, status, time_allowed, is_demo_data, expires_at)
-      VALUES (?, ?, ?, 'in_progress', ?, ?, ?)
-    `).bind(attemptId, userId, paperId, timeAllowed, demoFlags.is_demo_data, demoFlags.expires_at).run();
+      INSERT INTO paper_attempts (id, user_id, paper_id, status, time_allowed, is_demo_data, expires_at, started_at)
+      VALUES (?, ?, ?, 'in_progress', ?, ?, ?, datetime(?))
+    `).bind(attemptId, userId, paperId, timeAllowed, demoFlags.is_demo_data, demoFlags.expires_at, startedAt).run();
 
     return c.json({
       success: true,
@@ -5787,7 +5863,7 @@ protectedApp.post('/papers/:id/attempt', async (c) => {
         attemptId,
         paperId,
         timeAllowed,
-        startedAt: new Date().toISOString(),
+        startedAt,
       },
     });
   } catch (error) {
@@ -5855,11 +5931,18 @@ protectedApp.put('/papers/attempts/:attemptId/answer', async (c) => {
 
     const answerId = `paa_${crypto.randomUUID()}`;
     const demoFlags = getDemoDataFlags(userId);
-    await c.env.DB.prepare(`
+    // Recheck status and time in the write: a submit or deadline can win
+    // between the membership lookup and this upsert.
+    const saved = await c.env.DB.prepare(`
       INSERT INTO paper_attempt_answers (
         id, paper_attempt_id, question_id, user_answer, time_taken,
         is_demo_data, expires_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      )
+      SELECT ?, ?, ?, ?, ?, ?, ?
+      FROM paper_attempts pa
+      WHERE pa.id = ? AND pa.user_id = ? AND pa.status = 'in_progress'
+        AND (pa.time_allowed IS NULL OR
+          unixepoch('now') < unixepoch(pa.started_at) + pa.time_allowed * 60)
       ON CONFLICT(paper_attempt_id, question_id) DO UPDATE SET
         user_answer = excluded.user_answer,
         time_taken = excluded.time_taken,
@@ -5872,8 +5955,13 @@ protectedApp.put('/papers/attempts/:attemptId/answer', async (c) => {
       Math.round(timeTaken),
       demoFlags.is_demo_data,
       demoFlags.expires_at,
+      attemptId,
+      userId,
     ).run();
 
+    if (saved.meta.changes !== 1) {
+      return c.json({ success: false, error: 'Answer window closed', code: 'time_limit_exceeded' }, 409);
+    }
     return c.json({ success: true, data: { saved: true } });
   } catch (error) {
     console.error('Save paper answer error:', error);
@@ -6046,6 +6134,7 @@ async function markTheoryAnswers(
   answers: Record<string, unknown>[],
   attemptId: string,
   userId: string,
+  submitClaim: string | null = null,
 ): Promise<{ outcomes: MarkingOutcome[]; statements: D1PreparedStatement[] }> {
   if (answers.length === 0) return { outcomes: [], statements: [] };
   const demoFlags = getDemoDataFlags(userId);
@@ -6098,9 +6187,11 @@ async function markTheoryAnswers(
         UPDATE paper_attempt_answers
         SET marking_status = 'graded', ai_score = ?, ai_feedback = ?, marks_earned = ?
         WHERE id = ? AND paper_attempt_id = ?
+          AND (? IS NULL OR EXISTS (SELECT 1 FROM paper_attempts pa
+            WHERE pa.id = paper_attempt_id AND pa.status = 'submitted' AND pa.submitted_at = ?))
       `).bind(
         outcome.marking.score, JSON.stringify(outcome.marking), outcome.marking.score,
-        outcome.answerId, attemptId,
+        outcome.answerId, attemptId, submitClaim, submitClaim,
       ));
       // Paper-sit essays also land in the essay pipeline so they surface in
       // essay history; paper_attempt_id links them back to this attempt.
@@ -6112,7 +6203,9 @@ async function markTheoryAnswers(
             id, user_id, question_id, paper_attempt_id, answer_text,
             grading_type, grading_status, ai_score, ai_feedback, final_score,
             ai_graded_at, is_demo_data, expires_at
-          ) VALUES (?, ?, ?, ?, ?, 'ai', 'completed', ?, ?, ?, datetime('now'), ?, ?)
+          ) SELECT ?, ?, ?, ?, ?, 'ai', 'completed', ?, ?, ?, datetime('now'), ?, ?
+            WHERE ? IS NULL OR EXISTS (SELECT 1 FROM paper_attempts
+              WHERE id = ? AND status = 'submitted' AND submitted_at = ?)
         `).bind(
           `ea_${crypto.randomUUID()}`,
           userId,
@@ -6124,13 +6217,16 @@ async function markTheoryAnswers(
           outcome.marking.score,
           demoFlags.is_demo_data,
           demoFlags.expires_at,
+          submitClaim, attemptId, submitClaim,
         ));
       }
     } else {
       statements.push(db.prepare(`
         UPDATE paper_attempt_answers SET marking_status = 'marking_failed'
         WHERE id = ? AND paper_attempt_id = ?
-      `).bind(outcome.answerId, attemptId));
+          AND (? IS NULL OR EXISTS (SELECT 1 FROM paper_attempts pa
+            WHERE pa.id = paper_attempt_id AND pa.status = 'submitted' AND pa.submitted_at = ?))
+      `).bind(outcome.answerId, attemptId, submitClaim, submitClaim));
     }
   }
 
@@ -6347,22 +6443,29 @@ protectedApp.post('/papers/attempts/:attemptId/submit', async (c) => {
       FROM paper_attempts pa
       JOIN past_papers pp ON pa.paper_id = pp.id
       JOIN exam_types et ON et.id = pp.exam_type_id
-      WHERE pa.id = ? AND pa.user_id = ? AND pa.status = 'in_progress'
+      WHERE pa.id = ? AND pa.user_id = ? AND (pa.status = 'in_progress'
+        OR (pa.status = 'submitted' AND pa.total_score IS NULL))
     `).bind(attemptId, userId).first<Record<string, unknown>>();
 
     if (!attempt) {
       return c.json({ success: false, error: 'Attempt not found or already submitted' }, 404);
     }
-    // Server-side time authority: the client timer is UX only. 5-minute grace
-    // covers submission latency; TakePaper auto-submits at 0:00 so honest
-    // users never hit this.
-    const timeAllowedMinutes = Number(attempt.time_allowed) || 0;
-    if (timeAllowedMinutes > 0 && timeUsed > timeAllowedMinutes * 60 + 300) {
-      return c.json({
-        success: false,
-        error: 'Time limit exceeded',
-        code: 'time_limit_exceeded',
-      }, 400);
+    // Freeze the saved snapshot before reading it. An interrupted Worker can
+    // be replaced after the lease expires, never reopening the answer window.
+    // A late submit still grades the frozen answers. Client time is advisory.
+    const claim = new Date().toISOString();
+    const claimed = await c.env.DB.prepare(`
+      UPDATE paper_attempts
+      SET status = 'submitted', submitted_at = ?,
+          time_used = CASE WHEN status = 'submitted' THEN time_used ELSE
+            MIN(COALESCE(time_allowed * 60, 86400),
+                MAX(0, unixepoch('now') - unixepoch(started_at))) END
+      WHERE id = ? AND user_id = ? AND (status = 'in_progress'
+        OR (status = 'submitted' AND total_score IS NULL
+            AND datetime(submitted_at) <= datetime('now', '-10 minutes')))
+    `).bind(claim, attemptId, userId).run();
+    if (claimed.meta.changes !== 1) {
+      return c.json({ success: false, error: 'Submission already in progress', code: 'attempt_busy' }, 409);
     }
 
     const { results: answers } = await c.env.DB.prepare(`
@@ -6386,12 +6489,10 @@ protectedApp.post('/papers/attempts/:attemptId/submit', async (c) => {
       const isObjective = ['multiple_choice', 'true_false'].includes(String(answerRow.question_type));
       if (!isObjective) continue;
 
-      const isCorrect = isSubmittedAnswerCorrect(
-        answerRow.question_type,
-        answerRow.options,
-        String(answerRow.user_answer ?? ''),
-        String(answerRow.correct_answer ?? ''),
-      );
+      const response = String(answerRow.user_answer ?? '').trim();
+      const key = String(answerRow.correct_answer ?? '').trim();
+      const isCorrect = response !== '' && key !== ''
+        && isSubmittedAnswerCorrect(answerRow.question_type, answerRow.options, response, key);
       const marks = Number(answerRow.marks) || 0;
       const marksEarned = isCorrect ? marks : 0;
       totalScore += marksEarned;
@@ -6400,7 +6501,9 @@ protectedApp.post('/papers/attempts/:attemptId/submit', async (c) => {
         UPDATE paper_attempt_answers
         SET is_correct = ?, marks_earned = ?
         WHERE id = ? AND paper_attempt_id = ?
-      `).bind(isCorrect ? 1 : 0, marksEarned, answerRow.id, attemptId));
+          AND EXISTS (SELECT 1 FROM paper_attempts pa
+            WHERE pa.id = paper_attempt_id AND pa.status = 'submitted' AND pa.submitted_at = ?)
+      `).bind(isCorrect ? 1 : 0, marksEarned, answerRow.id, attemptId, claim));
     }
 
     const THEORY_TYPES = new Set(['essay', 'structured', 'short_answer', 'calculation', 'direct_answer', 'comprehension']);
@@ -6410,7 +6513,10 @@ protectedApp.post('/papers/attempts/:attemptId/submit', async (c) => {
 
     let markingUnavailable = false;
     let payable = 0;
-    if (theoryAnswers.length > 0) {
+    // A paid answer is retryable for free, including after Worker interruption.
+    const alreadyPaid = theoryAnswers.filter(a => a.marking_status === 'marking_failed');
+    const unpaid = theoryAnswers.filter(a => a.marking_status !== 'marking_failed');
+    if (unpaid.length > 0) {
       const user = await c.env.DB.prepare(`
         SELECT u.ai_grading_credits, st.ai_grading_quota
         FROM users u
@@ -6424,14 +6530,25 @@ protectedApp.post('/papers/attempts/:attemptId/submit', async (c) => {
       if (quota === 0) {
         markingUnavailable = true; // tier has no AI grading — never fail the submit
       } else if (quota === -1) {
-        payable = theoryAnswers.length; // unlimited tier: no deduction
+        payable = unpaid.length; // unlimited tier: no deduction
       } else {
-        payable = Math.min(theoryAnswers.length, credits);
+        payable = Math.min(unpaid.length, Math.max(0, credits));
         if (payable > 0) {
-          const deduction = await c.env.DB.prepare(`
-            UPDATE users SET ai_grading_credits = ai_grading_credits - ?
-            WHERE id = ? AND ai_grading_credits >= ?
-          `).bind(payable, userId, payable).run();
+          // Record exactly which answers were paid in the same transaction
+          // as the existing guarded debit. changes() refers to that debit.
+          const [deduction] = await c.env.DB.batch([
+            c.env.DB.prepare(`
+              UPDATE users SET ai_grading_credits = ai_grading_credits - ?
+              WHERE id = ? AND ai_grading_credits >= ?
+                AND EXISTS (SELECT 1 FROM paper_attempts
+                  WHERE id = ? AND status = 'submitted' AND submitted_at = ?)
+            `).bind(payable, userId, payable, attemptId, claim),
+            c.env.DB.prepare(`
+              UPDATE paper_attempt_answers SET marking_status = 'marking_failed'
+              WHERE changes() = 1 AND paper_attempt_id = ?
+                AND id IN (SELECT value FROM json_each(?))
+            `).bind(attemptId, JSON.stringify(unpaid.slice(0, payable).map(a => a.id))),
+          ]);
           if (deduction.meta.changes !== 1) {
             // Concurrent spend won the race: mark nothing, leave all pending
             // (retryable via /remark), never mark for free.
@@ -6448,13 +6565,15 @@ protectedApp.post('/papers/attempts/:attemptId/submit', async (c) => {
       gradeStatements.push(c.env.DB.prepare(`
         UPDATE paper_attempt_answers SET marking_status = 'pending'
         WHERE id = ? AND paper_attempt_id = ?
-      `).bind(a.id, attemptId));
+          AND EXISTS (SELECT 1 FROM paper_attempts pa
+            WHERE pa.id = paper_attempt_id AND pa.status = 'submitted' AND pa.submitted_at = ?)
+      `).bind(a.id, attemptId, claim));
     }
 
-    const paidTheory = theoryAnswers.slice(0, payable); // question order preserved
+    const paidTheory = [...alreadyPaid, ...unpaid.slice(0, payable)];
 
     const { outcomes, statements: markingStatements } =
-      await markTheoryAnswers(c.env, c.env.DB, paidTheory, attemptId, userId);
+      await markTheoryAnswers(c.env, c.env.DB, paidTheory, attemptId, userId, claim);
     gradeStatements.push(...markingStatements);
     const gradedCount = outcomes.filter((o) => o.kind === 'graded').length;
     const failedCount = outcomes.filter((o) => o.kind === 'marking_failed').length;
@@ -6481,12 +6600,14 @@ protectedApp.post('/papers/attempts/:attemptId/submit', async (c) => {
 
     gradeStatements.push(c.env.DB.prepare(`
       UPDATE paper_attempts
-      SET status = ?, time_used = ?, total_score = ?, max_score = ?,
-          percentage = ?, grade = ?, submitted_at = datetime('now')
-      WHERE id = ? AND user_id = ? AND status = 'in_progress'
-    `).bind(attemptStatus, Math.round(timeUsed), totalScore, totalMarks, percentageScore, grade, attemptId, userId));
+      SET status = ?, total_score = ?, max_score = ?, percentage = ?, grade = ?
+      WHERE id = ? AND user_id = ? AND status = 'submitted' AND submitted_at = ?
+    `).bind(attemptStatus, totalScore, totalMarks, percentageScore, grade, attemptId, userId, claim));
 
-    await c.env.DB.batch(gradeStatements);
+    const writes = await c.env.DB.batch(gradeStatements);
+    if (writes[writes.length - 1].meta.changes !== 1) {
+      return c.json({ success: false, error: 'Submission already handled', code: 'attempt_busy' }, 409);
+    }
 
     await writePaperAnalytics(c.env, attemptId, userId);
 
@@ -6655,7 +6776,7 @@ protectedApp.get('/papers/attempts/:attemptId/results', async (c) => {
       return c.json({ success: false, error: 'Attempt not found' }, 404);
     }
 
-    if (attempt.status === 'in_progress') {
+    if (attempt.status === 'in_progress' || (attempt.status === 'submitted' && attempt.total_score == null)) {
       const { results: answers } = await c.env.DB.prepare(`
         SELECT paa.id, paa.paper_attempt_id, paa.question_id,
                paa.user_answer AS answer_text, paa.time_taken, paa.answered_at

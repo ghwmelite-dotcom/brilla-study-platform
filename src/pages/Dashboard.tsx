@@ -1,14 +1,38 @@
 import {MinuteHub} from '@/components/dashboard/MinuteHub';
-import {recentExams} from '@/lib/examRecovery';
+import {recentExams,owner,validPath} from '@/lib/examRecovery';
+import {restoreCloud,syncExams,type RemoteExam} from '@/lib/examCloud';
+import {api} from '@/lib/api';
 function ResumeExams({id}:{id:string}) {
   const exams=recentExams(id);
-  if(!exams.length)return null;
+  const [cloud,setCloud]=useState<RemoteExam[]>([]);
+  const [notice,setNotice]=useState('');
+  useEffect(()=>{
+    let active=true;
+    async function load(){
+      if(!api.getToken?.())return;
+      await syncExams(id);
+      if(!active)return;
+      const response=await api.get<RemoteExam[]>('/exam-drafts');
+      if(active && Array.isArray(response.data))setCloud(response.data.filter(row=>
+        validPath.test(row.path) && localStorage.getItem('sync:'+owner(id)+row.path)!==row.revision));
+    }
+    void load().catch(()=>{});
+    return ()=>{active=false};
+  },[id]);
+  if(!exams.length && !cloud.length)return null;
   return <section className="rounded-xl border border-primary/30 p-4">
-    <h2 className="font-semibold">Continue on this device</h2>
+    <h2 className="font-semibold">Continue your exams</h2>
     {exams.map(({path,saved})=><a key={path} href={path} className="flex flex-wrap items-center justify-between gap-2 min-h-12 text-primary underline">
       Resume {path.startsWith('/exam/')?'practice':path.startsWith('/mock-')?'mock exam':'past paper'}
       <span className="text-sm">{new Date(saved).toLocaleString()}</span>
     </a>)}
+    {cloud.map(({path,saved})=><button key={path} type="button" className="block min-h-12 text-primary underline"
+      onClick={async()=>{
+        if(exams.some(e=>e.path===path) && !window.confirm('Replace the answers on this device with the saved cloud copy?'))return;
+        if(await restoreCloud(id,path))window.location.assign(path);
+        else setNotice('Could not restore that copy. Check your connection and refresh the dashboard.');
+      }}>Resume cloud {path.startsWith('/exam/')?'practice':path.startsWith('/mock-')?'mock exam':'past paper'} · {new Date(saved).toLocaleString()}</button>)}
+    {notice && <p role="alert">{notice}</p>}
   </section>;
 }
 import { useState, useEffect } from 'react';
@@ -57,7 +81,18 @@ export function DashboardPage() {
   const { currentExamType } = useExamStore();
   const { setupComplete, userSpecifications, fetchUserSpecifications } = useExamBoardStore();
   const examConfig = getExamConfig(currentExamType);
+  const progress = useProgressStore();
+  const { fetchProgress, reset } = progress;
+  useEffect(() => {
+    if (user && user.role !== 'admin' && user.role !== 'parent') {
+      void fetchProgress(user.id);
+    } else {
+      reset();
+    }
+  }, [user?.id, user?.role, fetchProgress, reset]);
   const {
+    todayAttempted,
+    todayCorrect,
     totalQuestionsAttempted,
     totalCorrect,
     overallAccuracy,
@@ -68,7 +103,7 @@ export function DashboardPage() {
     topicProgress,
     getStrengths,
     getWeaknesses,
-  } = useProgressStore();
+  } = progress;
   const { currentSession, isQuickPlayModalOpen, openQuickPlayModal, closeQuickPlayModal } = useQuickPlayStore();
 
   // Race store
@@ -141,6 +176,16 @@ export function DashboardPage() {
     );
   }
 
+  if (progress.ownerId !== user.id || progress.isLoading) {
+    return <p role="status">Loading your progress…</p>;
+  }
+  if (progress.error) {
+    return <>
+      <div role="alert">Progress unavailable. <Button onClick={() => void fetchProgress(user.id)}>Retry</Button> <Link to="/practice">Practice</Link></div>
+      {user.role==='student' && <ResumeExams key={'resume-'+user.id} id={user.id}/>}
+    </>;
+  }
+
   // Calculate level progress
   const xpForCurrentLevel = (level - 1) * 1000;
   const xpProgress = totalXP - xpForCurrentLevel;
@@ -157,7 +202,7 @@ export function DashboardPage() {
   // Define available achievements (these would come from API in production)
   const availableAchievements = [
     { id: 'first_question', icon: '🎯', name: 'First Steps', description: 'Answer your first question', requirement: 1 },
-    { id: 'streak_3', icon: '🔥', name: 'Getting Started', description: '3 correct in a row', requirement: 3 },
+    { id: 'streak_3', icon: '🔥', name: 'Getting Started', description: '3 day streak', requirement: 3 },
     { id: 'streak_7', icon: '🔥', name: 'Week Warrior', description: '7 day streak', requirement: 7 },
     { id: 'questions_50', icon: '📚', name: 'Dedicated Learner', description: 'Answer 50 questions', requirement: 50 },
     { id: 'accuracy_90', icon: '🎯', name: 'Sharpshooter', description: 'Achieve 90% accuracy', requirement: 90 },
@@ -165,7 +210,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {user.role==='student' && <ResumeExams id={user.id}/>}
+      {user.role==='student' && <ResumeExams key={'resume-'+user.id} id={user.id}/>}
       {/* Streak Warning Banner - Show when streak is at risk */}
       {engagementStatus?.streakAtRisk && (
         <StreakWarningBanner />
@@ -231,7 +276,7 @@ export function DashboardPage() {
               <Star className="w-5 h-5 text-yellow-500" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-neutral-900">{totalXP || user.xpPoints}</p>
+              <p className="text-2xl font-bold text-neutral-900">{totalXP}</p>
               <p className="text-xs text-neutral-500">{examConfig.statsLabels.xp}</p>
             </div>
           </div>
@@ -244,7 +289,7 @@ export function DashboardPage() {
               <Award className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-neutral-900">Level {level || user.level}</p>
+              <p className="text-2xl font-bold text-neutral-900">Level {level}</p>
               <p className="text-xs text-neutral-500">{1000 - xpProgress} XP to next</p>
             </div>
           </div>
@@ -316,48 +361,48 @@ export function DashboardPage() {
           <Card className="p-6">
             <CardHeader
               title="Today's Goals"
-              subtitle={totalQuestionsAttempted > 0 ? "Keep up the momentum!" : "Start your learning journey"}
+              subtitle={todayAttempted > 0 ? "Keep up the momentum!" : "Start your learning journey"}
             />
             <div className="space-y-4">
               {/* Goal 1: Answer questions */}
               <div className={cn(
                 "flex items-center justify-between p-3 rounded-lg",
-                totalQuestionsAttempted >= 10 ? "bg-green-50" : "bg-neutral-50"
+                todayAttempted >= 10 ? "bg-green-50" : "bg-neutral-50"
               )}>
                 <div className="flex items-center gap-3">
                   <div className={cn(
                     "w-8 h-8 rounded-full flex items-center justify-center",
-                    totalQuestionsAttempted >= 10 ? "bg-green-500" : "bg-neutral-200"
+                    todayAttempted >= 10 ? "bg-green-500" : "bg-neutral-200"
                   )}>
-                    <span className={totalQuestionsAttempted >= 10 ? "text-white text-sm" : "text-neutral-500 text-sm"}>
-                      {totalQuestionsAttempted >= 10 ? "✓" : "1"}
+                    <span className={todayAttempted >= 10 ? "text-white text-sm" : "text-neutral-500 text-sm"}>
+                      {todayAttempted >= 10 ? "✓" : "1"}
                     </span>
                   </div>
                   <span className="text-neutral-700">Answer 10 questions</span>
                 </div>
-                <span className={cn("text-sm", totalQuestionsAttempted >= 10 ? "text-green-600" : "text-neutral-500")}>
-                  {Math.min(totalQuestionsAttempted, 10)}/10
+                <span className={cn("text-sm", todayAttempted >= 10 ? "text-green-600" : "text-neutral-500")}>
+                  {Math.min(todayAttempted, 10)}/10
                 </span>
               </div>
 
               {/* Goal 2: Get correct answers */}
               <div className={cn(
                 "flex items-center justify-between p-3 rounded-lg",
-                totalCorrect >= 5 ? "bg-green-50" : "bg-neutral-50"
+                todayCorrect >= 5 ? "bg-green-50" : "bg-neutral-50"
               )}>
                 <div className="flex items-center gap-3">
                   <div className={cn(
                     "w-8 h-8 rounded-full flex items-center justify-center",
-                    totalCorrect >= 5 ? "bg-green-500" : "bg-neutral-200"
+                    todayCorrect >= 5 ? "bg-green-500" : "bg-neutral-200"
                   )}>
-                    <span className={totalCorrect >= 5 ? "text-white text-sm" : "text-neutral-500 text-sm"}>
-                      {totalCorrect >= 5 ? "✓" : "2"}
+                    <span className={todayCorrect >= 5 ? "text-white text-sm" : "text-neutral-500 text-sm"}>
+                      {todayCorrect >= 5 ? "✓" : "2"}
                     </span>
                   </div>
                   <span className="text-neutral-700">Get 5 correct answers</span>
                 </div>
-                <span className={cn("text-sm", totalCorrect >= 5 ? "text-green-600" : "text-neutral-500")}>
-                  {Math.min(totalCorrect, 5)}/5
+                <span className={cn("text-sm", todayCorrect >= 5 ? "text-green-600" : "text-neutral-500")}>
+                  {Math.min(todayCorrect, 5)}/5
                 </span>
               </div>
 
@@ -375,10 +420,10 @@ export function DashboardPage() {
                       {currentStreak >= 3 ? "✓" : "3"}
                     </span>
                   </div>
-                  <span className="text-neutral-700">Build a 3-answer streak</span>
+                  <span className="text-neutral-700">Build a 3-day streak</span>
                 </div>
                 <span className={cn("text-sm", currentStreak >= 3 ? "text-green-600" : "text-neutral-500")}>
-                  {currentStreak}/3 streak
+                  {Math.min(currentStreak, 3)}/3 days
                 </span>
               </div>
 
@@ -405,7 +450,7 @@ export function DashboardPage() {
           {/* Recent Activity */}
           <Card className="p-6">
             <CardHeader
-              title="Recent Activity"
+              title="Practice History"
             />
             {totalQuestionsAttempted === 0 ? (
               <div className="text-center py-8">
@@ -426,8 +471,8 @@ export function DashboardPage() {
                       <Brain className="w-4 h-4 text-blue-500" />
                     </div>
                     <div>
-                      <p className="font-medium text-neutral-900">Practice Session</p>
-                      <p className="text-xs text-neutral-500">Questions answered</p>
+                      <p className="font-medium text-neutral-900">All practice attempts</p>
+                      <p className="text-xs text-neutral-500">Correct answers</p>
                     </div>
                   </div>
                   <div className="text-right">

@@ -1,9 +1,9 @@
 const prefix = 'brilla:exam:v1:';
 const lifetime = 7 * 86400000;
-const validPath = /^\/(?:exam\/practice(?:\?[^#]*)?|(?:mock-exams|past-papers)\/[\w%-]+)$/;
-const owner = (id:string) => prefix + encodeURIComponent(id) + ':';
+export const validPath = /^\/(?:exam\/practice(?:\?[^#]*)?|(?:mock-exams|past-papers)\/[\w%-]+)$/;
+export const owner = (id:string) => prefix + encodeURIComponent(id) + ':';
 
-function read(key:string) {
+export function read(key:string) {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return;
@@ -28,13 +28,19 @@ export function checkpoint(id:string|undefined,path:string) {
         if(read(key)?.revision!==revision?.revision) return false;
         const next={saved:Date.now(),revision:crypto.randomUUID(),data};
         localStorage.setItem(key,JSON.stringify(next));
+        window.dispatchEvent(new Event('exam-change'));
         revision=next;
         return true;
       } catch {return false;}
     },
     clear(){
       closed=true;
-      try {if(enabled && read(key)?.revision===revision?.revision)localStorage.removeItem(key);} catch { /* storage disabled */ }
+      try {
+        if(enabled && read(key)?.revision===revision?.revision){
+          localStorage.removeItem(key);
+          window.dispatchEvent(new Event('exam-change'));
+        }
+      } catch { /* storage disabled */ }
     },
   };
 }

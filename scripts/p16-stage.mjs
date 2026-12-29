@@ -3,7 +3,8 @@ import { randomBytes, pbkdf2Sync } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
-const path = '.cache/p16/';
+const exams = process.argv.includes('--exams');
+const path = exams ? '.cache/p183/' : '.cache/p16/';
 const read = (f) => readFileSync(f, 'utf8');
 const save = (f, x) => writeFileSync(path + f, JSON.stringify(x), { mode: 0o600 });
 const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
@@ -34,10 +35,10 @@ const token = () => randomBytes(32).toString('hex');
 if (phase === 'init') {
   assert(!existsSync(path));
   mkdirSync(path, { recursive: true });
-  const name = 'brilla-p16-qa-' + token().slice(0, 12);
+  const name = (exams?'brilla-p183-qa-':'brilla-p16-qa-') + token().slice(0, 12);
   const accounts = {};
   let sql = read('database/schema.sql') + '\n';
-  for (const n of ['636', '637', '638', '639', '640', '641', '642', '643', '644']) {
+  for (const n of ['636', '637', '638', '639', '640', '641', '642', '643', '644',...(exams?['645','646','647']:[])]) {
     const file = readdirSync('database/migrations').find((f) => f.startsWith(n + '_'));
     sql += read('database/migrations/' + file) + '\n';
   }
@@ -74,6 +75,15 @@ INSERT INTO topics(id,subject_id,name,slug) VALUES('topic','s','Arithmetic','ari
  INSERT INTO library_resources(id,title,resource_type,subject_id,uploaded_by,content_url) VALUES('book','Study fractions','pdf','s','admin','private-location');`;
   db.exec(extra);
   sql += extra;
+  if(exams){
+    const fixtures=`
+INSERT INTO past_papers(id,exam_type_id,subject_id,paper_type_id,year,title,time_allowed,total_marks,total_questions,is_complete) VALUES('paper','exam_wassce','s','pt',2025,'Synthetic',30,1,1,1);
+INSERT INTO questions(id,subject_id,topic_id,question_text,question_type,options,correct_answer,explanation,marks,past_paper_id) VALUES('mc','s','topic','Choose one','multiple_choice','[{"id":"A","text":"One"},{"id":"B","text":"Two"}]','A','One is the first positive integer.',1,'paper');
+INSERT INTO paper_attempts(id,user_id,paper_id,started_at,time_allowed) VALUES('expired','student','paper',datetime('now','-1 hour'),30),('active','peer','paper',datetime('now'),30);
+`;
+    db.exec(fixtures);
+    sql+=fixtures;
+  }
   db.close();
   const staging = JSON.parse(run('d1', 'info', 'brilla-db-staging', '--env', 'staging', '--json'));
   assert(
@@ -87,7 +97,7 @@ INSERT INTO topics(id,subject_id,name,slug) VALUES('topic','s','Arithmetic','ari
   assert(id && !read('wrangler.toml').includes(id));
   save('wrangler.json', {
     name,
-    main: '../../scripts/p16-edge.mjs',
+    main: exams?'../../scripts/p183-edge.mjs':'../../scripts/p16-edge.mjs',
     compatibility_date: '2026-05-12',
     workers_dev: true,
     preview_urls: false,
@@ -97,10 +107,10 @@ INSERT INTO topics(id,subject_id,name,slug) VALUES('topic','s','Arithmetic','ari
       APP_URL: 'https://' + name + '.ghwmelite.workers.dev',
       EXPIRES: String(Date.now() + 7200000),
     },
-    ai: { binding: 'AI' },
+    ...(exams?{}:{ai: { binding: 'AI' },
     r2_buckets: [{ binding: 'COMMUNITY_FILES', bucket_name: name }],
     durable_objects: { bindings: [{ name: 'COMMUNITY_LIVE', class_name: 'CommunityLive' }] },
-    migrations: [{ tag: 'v1', new_sqlite_classes: ['CommunityLive'] }],
+    migrations: [{ tag: 'v1', new_sqlite_classes: ['CommunityLive'] }]}),
     d1_databases: [{ binding: 'DB', database_name: name, database_id: id }],
   });
   console.log('Dedicated D1 created', name);
@@ -111,7 +121,7 @@ const {
   d1_databases: [target],
 } = JSON.parse(read(config));
 assert(
-  /^brilla-p16-qa-[a-f0-9]{12}$/.test(name) &&
+  (exams?/^brilla-p183-qa-[a-f0-9]{12}$/:/^brilla-p16-qa-[a-f0-9]{12}$/).test(name) &&
     target.database_name === name &&
     !read('wrangler.toml').includes(target.database_id),
 );

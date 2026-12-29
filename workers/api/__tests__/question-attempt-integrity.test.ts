@@ -98,6 +98,10 @@ function successfulDb(options: { throwAfterInsert?: boolean } = {}) {
     },
     questionHandler,
     premiumHandler,
+    { match: /UPDATE users SET/ },
+    { match: /FROM race_cycles rc/ },
+    { match: /INSERT INTO points_ledger/ },
+    { match: /INSERT INTO house_points/ },
     {
       match: /INSERT INTO question_attempts/,
       run: (binds) => {

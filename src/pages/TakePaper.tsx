@@ -121,6 +121,7 @@ function Paper({path}:{path:string}) {
     && Array.isArray(initial.marked) && initial.pending && typeof initial.pending==='object'?initial:null;
   const pending=useRef<Record<string,string>>({});
   const [saveFailed,setSaveFailed]=useState(false);
+  const [closed,setClosed]=useState(false);
   const [storageFailed,setStorageFailed]=useState(false);
   const submitting=useRef(false);
   const deadline=useRef(0);
@@ -137,7 +138,7 @@ function Paper({path}:{path:string}) {
 
   const restore=useCallback(async (id:string,details:PaperDetails,local?:PaperDraft)=>{
     const res=await api.get<{
-      attempt:{paper_id:string;status:string;started_at:string;time_allowed:number|null};
+      attempt:{paper_id:string;status:string;started_at:string;time_allowed:number|null;total_score?:number|null};
       answers:{question_id:string;answer_text:string|null}[];
     }>(`/papers/attempts/${encodeURIComponent(id)}/results`);
     if(!live.current)return;
@@ -147,6 +148,14 @@ function Paper({path}:{path:string}) {
       return;
     }
     const {attempt,answers:saved}=res.data;
+    if(attempt.status==='submitted' && attempt.total_score==null){
+      setAttemptId(id);
+      setShowStartConfirm(false);
+      setTimeRemaining(0);
+      setClosed(true);
+      setSaveFailed(true);
+      return;
+    }
     if(attempt.status!=='in_progress'){
       store.clear();
       navigate('/past-papers/results/'+encodeURIComponent(id));
@@ -346,6 +355,12 @@ function Paper({path}:{path:string}) {
         if(!questionId)return true;
         const answer=pending.current[questionId];
         const res=await api.put('/papers/attempts/'+attemptId+'/answer',{questionId,answer,userId:user.id});
+        if(res.code==='time_limit_exceeded'){
+          setClosed(true);
+          setIsTimerRunning(false);
+          setTimeRemaining(0);
+          return false;
+        }
         if(!res.success)return false;
         if(pending.current[questionId]===answer)delete pending.current[questionId];
         latestPersist.current();
@@ -361,7 +376,7 @@ function Paper({path}:{path:string}) {
   };
 
   const handleAnswerChange=(value:string)=>{
-    if(!currentQuestion || !attemptId || !user || submitting.current || Date.now()>=deadline.current)return;
+    if(!currentQuestion || !attemptId || !user || closed || submitting.current || Date.now()>=deadline.current)return;
     const id=currentQuestion.id;
     pending.current[id]=value;
     persist();
@@ -393,7 +408,7 @@ function Paper({path}:{path:string}) {
 
     setShowSubmitConfirm(false);
     setIsSubmitting(true);
-    if(!await flush() || !live.current){
+    if((!closed && !await flush()) || !live.current){
       submitting.current=false;
       setIsSubmitting(false);
       return;
@@ -410,7 +425,7 @@ function Paper({path}:{path:string}) {
       navigate(`/past-papers/results/${attemptId}`);
     } else {
       const apiError = (res as { error?: string }).error;
-      setError(apiError === 'Time limit exceeded'
+      setError(res.code==='attempt_busy'?'Marking is in progress. Reopen this paper in ten minutes to check your result.':apiError === 'Time limit exceeded'
         ? 'The time limit for this paper has passed. Your answers were not submitted.'
         : 'Failed to submit paper');
     }
@@ -842,8 +857,10 @@ function Paper({path}:{path:string}) {
       {/* Main Content */}
       {storageFailed && <p role="alert">Local recovery unavailable. Keep this tab open until saved.</p>}
       {saveFailed && <div role="alert" className="p-3 text-center bg-amber-100 text-amber-950">
-        Answers pending. Reconnect before submitting.{' '}
-        <button className="underline min-h-12" disabled={isSaving} onClick={()=>void flush()}>Retry save</button>
+        {closed ? <>Time is up. Only answers already saved by BrillaPrep can be marked.{' '}
+          <button className="underline min-h-12" disabled={isSubmitting} onClick={handleSubmit}>Submit saved answers</button></>
+          : <>Answers pending. Reconnect before submitting.{' '}
+          <button className="underline min-h-12" disabled={isSaving} onClick={()=>void flush()}>Retry save</button></>}
       </div>}
       <main className="relative z-10 flex-1 flex overflow-hidden">
         {/* Question content */}

@@ -17,7 +17,8 @@ function Exercise({identity,q,init,enabled}:{identity:string;q:string|null;init:
   const [index, set] = useState(exerciseIndex(q) ?? dayIndex());
   const [answer, choose] = useState<number>();
   const [notice,message]=useState('');
-  const [busy,loading]=useState(false);
+  // A signed-in exercise must not accept an answer before the daily state loads.
+  const [busy,loading]=useState(Boolean(identity));
   const [retry,retrySave]=useState(false);
   const [guest,guestMode]=useState(false);
   useEffect(()=>{

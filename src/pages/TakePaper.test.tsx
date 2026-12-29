@@ -51,6 +51,18 @@ it('reopens a mock with the offline draft, review flag and server clock, then sa
   await click('Finish');await click('Submit');
   expect(navigate).toHaveBeenCalledWith('/past-papers/results/attempt');
 });
+it('offers submission of server answers when the server rejects a late edit',async()=>{
+  put.mockResolvedValue({success:false,code:'time_limit_exceeded'});
+  await open();await click('Start Paper');
+  const field=host.querySelector('textarea')!;
+  await act(async()=>{
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value')!.set!.call(field,'late');
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  expect(host.textContent).toContain('Submit saved answers');
+  await click('Submit saved answers');
+  expect(navigate).toHaveBeenCalledWith('/past-papers/results/attempt');
+});
 it('routes an already submitted attempt to results without starting another',async()=>{
   await open();await click('Start Paper');close();
   status='graded';await open();
