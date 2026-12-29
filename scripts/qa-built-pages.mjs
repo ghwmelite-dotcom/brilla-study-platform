@@ -47,8 +47,23 @@ try {
     page.on('pageerror',err=> failures.push([width,new URL(page.url()).pathname,err.name]));
     for(const route of ['/','/login','/register','/reset-password','/terms','/privacy','/readiness','/study-minute','/exam-countdown','/pricing','/library']){
       if(width===320 && !['/pricing','/library'].includes(route))continue;
-      await page.goto(origin+route,{waitUntil:'networkidle2',timeout:20000});
-      await page.waitForFunction(()=>sessionStorage.getItem('brilla_splash_shown')==='true' && !document.querySelector('#initial-loader') && document.body.innerText.trim().length>70,{timeout:10000});
+      const response=await page.goto(origin+route,{waitUntil:'networkidle2',timeout:20000});
+      try {
+        await page.waitForFunction(()=>sessionStorage.getItem('brilla_splash_shown')==='true' && !document.querySelector('#initial-loader') && document.body.innerText.trim().length>70,{timeout:10000});
+      } catch (error) {
+        const headers=response?.headers() ?? {};
+        console.error('Page readiness failure', {
+          route,width,status:response?.status(),type:headers['content-type'],
+          edge:headers['cf-ray'],mitigation:headers['cf-mitigated'],
+          ...await page.evaluate(()=>({
+            root:!!document.querySelector('#root'),loader:!!document.querySelector('#initial-loader'),
+            splash:sessionStorage.getItem('brilla_splash_shown')==='true',
+            textLength:document.body.innerText.trim().length,
+            scripts:document.scripts.length,
+          })), failures:failures.slice(-8)
+        });
+        throw error;
+      }
       const state=await page.evaluate(()=>[location.pathname,document.body.innerText.trim().length,document.documentElement.scrollWidth,document.body.innerText.trim().slice(0,45).replaceAll('\n',' ')]);
       const modal = route==='/login' || route==='/register';
       const fallback = await page.evaluate(()=>document.body.innerText.includes('Something went wrong'));
