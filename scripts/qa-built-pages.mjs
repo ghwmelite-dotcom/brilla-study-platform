@@ -3,11 +3,13 @@ import puppeteer from 'puppeteer-core';
 import {readFileSync,existsSync} from 'node:fs';
 import {extname,resolve,sep} from 'node:path';
 import assert from 'node:assert/strict';
+import {runMonitor} from './journey-target.mjs';
+import {appendFileSync} from 'node:fs';
 
 const live=process.argv.includes('--public');
-const origin=live?'https://brillaprep.org':'https://qa.invalid';
 const root=resolve('dist');
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.woff2':'font/woff2'};
+async function check(origin){
 const browser=await puppeteer.launch({channel:'chrome',headless:true,args:['--disable-background-networking']});
 const failures=[];
 try {
@@ -48,6 +50,14 @@ try {
     for(const route of ['/','/login','/register','/reset-password','/terms','/privacy','/readiness','/study-minute','/exam-countdown','/pricing','/library']){
       if(width===320 && !['/pricing','/library'].includes(route))continue;
       const response=await page.goto(origin+route,{waitUntil:'networkidle2',timeout:20000});
+      if(!response?.ok()){
+        const status=response?.status();
+        const mitigation=response?.headers()['cf-mitigated'];
+        const error=new Error(`${origin}${route} HTTP ${status}, mitigation: ${mitigation??'none'}`);
+        // Only the initial document can select another host. Never discard earlier failures.
+        if(width===320 && route==='/pricing')Object.assign(error,{status,mitigation});
+        throw error;
+      }
       try {
         await page.waitForFunction(()=>sessionStorage.getItem('brilla_splash_shown')==='true' && !document.querySelector('#initial-loader') && document.body.innerText.trim().length>70,{timeout:10000});
       } catch (error) {
@@ -98,3 +108,14 @@ try {
   }
 } finally {await browser.close();}
 assert.deepEqual(failures,[]);
+}
+
+if(live){
+  const target=await runMonitor(check);
+  const report='All 24 public checks passed on '+target;
+  console.log(report);
+  if(process.env.GITHUB_STEP_SUMMARY){
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY,report+'\n'+
+      (target.endsWith('.pages.dev')?'Custom domain unverified: Cloudflare challenged this runner.\n':''));
+  }
+}else await check('https://qa.invalid');
