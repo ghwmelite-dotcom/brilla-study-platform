@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 const secret = randomUUID();
+let testMessages = 0;
 const result = await build({
   stdin: {
     contents:
@@ -33,11 +34,21 @@ const mf = new Miniflare(
         modules: true,
         script: result.outputFiles[0].text,
         compatibilityDate: '2026-05-12',
-        bindings: { JWT_SECRET: secret, P17_ENABLED:'true',TELEGRAM_STUDY_ENABLED:'true',TELEGRAM_BOT_TOKEN:secret,TELEGRAM_WEBHOOK_SECRET:secret, COUNSELOR_BRIE_ENABLED: 'true' },
+        bindings: { JWT_SECRET: secret, MINUTE_TEST_STUDENT_ID:'three', P17_ENABLED:'true',TELEGRAM_STUDY_ENABLED:'true',TELEGRAM_BOT_TOKEN:secret,TELEGRAM_WEBHOOK_SECRET:secret, COUNSELOR_BRIE_ENABLED: 'true' },
         d1Databases: ['DB'],
         r2Buckets: ['COMMUNITY_FILES'],
         durableObjects: { COMMUNITY_LIVE: { className: 'CommunityLive', useSQLite: true } },
-        outboundService: () => new LocalResponse(JSON.stringify({ok:true})),
+        outboundService: async req => {
+          if(req.url.endsWith('/sendMessage')){
+            const payload=await req.json();
+            if(payload.text?.includes('Test reminder')){
+              assert.equal(payload.chat_id,'1003');
+              testMessages++;
+              return new LocalResponse(JSON.stringify({ok:true,result:{message_id:1,chat:{type:'private',id:1003}}}));
+            }
+          }
+          return new LocalResponse(JSON.stringify({ok:true}));
+        },
       },
     ],
   }),
@@ -151,8 +162,23 @@ try {
   await request('two',api,{index:board.index,choice:daily[board.index].key});
   assert.equal((await request('two',api,{})).rank,1);
   assert.deepEqual((await set('two',{compete:false})).leaders,[]);
+  const testPath='/api/admin/growth/minute/test-reminder';
+  const testSend=(who,status)=>request(who,testPath,{confirm:true},status);
+  await db.prepare("UPDATE users SET role='admin' WHERE id='outside'").run();
+  await testSend('none',401);
+  await testSend('one',403);
+  await request('outside',testPath,{confirm:true,chat_id:'1001'},400);
+  await testSend('outside',409);
   await db.prepare("INSERT INTO telegram_links(user_id,chat_id) VALUES('three','1003')").run();
+  await testSend('outside',409);
   await set('three',{remind:true,exam:'WASSCE'});
+  const beforeTest=await request('three',api,{});
+  assert.deepEqual(await testSend('outside',200),{accepted:true});
+  await testSend('outside',429);
+  assert.equal(testMessages,1);
+  assert.deepEqual(await request('three',api,{}),beforeTest);
+  await db.prepare("UPDATE users SET role='student' WHERE id='outside'").run();
+  console.log('PASS private admin reminder, eligibility, rate limit and unchanged progress');
   const bundle=await build({entryPoints:['workers/api/minute.ts'],format:'esm',bundle:true,write:false});
   const {reminders,saveMinute,plan}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
   const evening=new Date().setUTCHours(18,0,0,0);

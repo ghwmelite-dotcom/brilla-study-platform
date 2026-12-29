@@ -151,6 +151,7 @@ export interface Env {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_STUDY_ENABLED?: string;
   P17_ENABLED?: string;
+  MINUTE_TEST_STUDENT_ID?: string;
   TELEGRAM_DAILY_ENABLED?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
   TELEGRAM_PLATFORM_CHANNEL_ID?: string;
@@ -8320,6 +8321,39 @@ adminApp.get('/growth/insights',async c=>{
   c.header('Cache-Control','private, no-store');
   if(c.env.P106_INSIGHTS!=='true')return c.json({success:false},404);
   return c.json({success:true,data:await insights(c.env.DB)});
+});
+adminApp.post('/growth/minute/test-reminder', async c => {
+  c.header('Cache-Control', 'private, no-store');
+  const { DB, MINUTE_TEST_STUDENT_ID: id, TELEGRAM_BOT_TOKEN } = c.env;
+  if (c.env.P17_ENABLED !== 'true' || !id || !TELEGRAM_BOT_TOKEN) {
+    return c.json({ success: false, error: 'Test reminders are not configured.' }, 404);
+  }
+  const body = await c.req.json().catch(() => null);
+  if (body?.confirm !== true || Object.keys(body).length !== 1) {
+    return c.json({ success: false, error: 'Confirm the private reminder test.' }, 400);
+  }
+  const target = await DB.prepare(`SELECT l.chat_id FROM telegram_links l
+    JOIN users u ON u.id=l.user_id JOIN minute_preferences p ON p.student=u.id
+    WHERE u.id=? AND u.role='student' AND u.status='approved' AND u.is_active=1
+    AND coalesce(u.is_demo,0)=0 AND l.stale=0 AND p.remind=1`).bind(id).first<{chat_id:string}>();
+  if (!target || !/^[1-9]\d*$/.test(target.chat_id)) {
+    return c.json({ success: false, error: 'The test student needs an active private link and reminders enabled.' }, 409);
+  }
+  const limit = await checkRateLimit(DB, id, 'minute-test-reminder', {
+    maxRequests: 1, windowMs: 60 * 60 * 1000, failureMode: 'closed',
+  });
+  if (!limit.allowed) return c.json({ success: false, error: 'Test unavailable. Limit: one per hour.' }, 429);
+  const response = await telegramApi(c.env, 'sendMessage', {
+    chat_id: target.chat_id,
+    text: 'Study Minute · Test reminder\n\nTap Study Minute below to practise today’s question. Your daily reminder settings are unchanged.',
+  });
+  const envelope = response.result as {ok?:boolean;result?:{message_id?:number;chat?:{id:number;type:string}}} | null;
+  const message = envelope?.result;
+  if (!response.ok || envelope?.ok !== true || !message?.message_id ||
+      message.chat?.type !== 'private' || String(message.chat.id) !== target.chat_id) {
+    return c.json({ success: false, error: 'Telegram delivery unconfirmed. Check the private chat before retrying.' }, 502);
+  }
+  return c.json({ success: true, data: { accepted: true } });
 });
 adminApp.get('/growth/minute',async c=>{
   c.header('Cache-Control','private, no-store');
