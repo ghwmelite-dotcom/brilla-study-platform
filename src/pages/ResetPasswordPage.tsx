@@ -312,7 +312,7 @@ function PasswordField({
 
 function PageShell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary/5 via-white to-secondary/5 p-4">
+    <main id="main-content" tabIndex={-1} className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary/5 via-white to-secondary/5 p-4">
       <div className="w-full max-w-md">{children}</div>
     </main>
   );

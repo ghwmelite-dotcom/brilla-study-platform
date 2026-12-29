@@ -33,6 +33,11 @@ try {
       await page.waitForFunction(()=>sessionStorage.getItem('brilla_splash_shown')==='true' && !document.querySelector('#initial-loader') && document.body.innerText.trim().length>70,{timeout:10000});
       const state=await page.evaluate(()=>[location.pathname,document.body.innerText.trim().length,document.documentElement.scrollWidth,document.body.innerText.trim().slice(0,45).replaceAll('\n',' ')]);
       const modal = route==='/login' || route==='/register';
+      const fallback = await page.evaluate(()=>document.body.innerText.includes('Something went wrong'));
+      if(fallback) failures.push([width,route,'error boundary']);
+      if(route==='/reset-password'||route==='/terms'){
+        await page.waitForSelector('main[tabindex="-1"] h1',{visible:true,timeout:3000});
+      }
       if(modal) await page.waitForSelector(route==='/login'?'input[type=password]':'button h3',{visible:true,timeout:5000});
       if(state[0]!== (modal?'/':route)||state[2]>width)failures.push([width,route,state]);
       if (!modal) {
