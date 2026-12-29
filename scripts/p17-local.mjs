@@ -101,7 +101,7 @@ try {
   assert.deepEqual(await readCredit('fresh'),{house:'house_blue',xp_points:100,credits:1,links:1,bonuses:1});
   console.log('PASS canonical house, legacy partial award, rollback and concurrent retry');
   const tokens = {};
-  for (const id of ['one', 'two', 'outside', 'three', 'four', 'five', 'six']) {
+  for (const id of ['one', 'two', 'outside', 'three', 'four', 'five', 'six','seven']) {
     await db
       .prepare(
         "INSERT INTO users(id,name,email,status,subscription_tier_id) VALUES(?,?,?,'approved',NULL)",
@@ -216,4 +216,10 @@ try {
     await db.prepare("INSERT INTO subjects(id,name,slug,icon,color,exam_type_id) VALUES(?,?,?,'book','green','exam_bece')").bind(name,name,name).run();
   }
   if(process.argv.includes('--browser'))await (await import('./p17-browser.mjs')).browserQA(mf,tokens);
+  if(process.argv[2]?.endsWith('.sql')) {
+    const migration=readFileSync('database/migrations/637_practice_question_versions.sql','utf8');
+    for(const [trigger] of migration.matchAll(/CREATE TRIGGER[^]*?\nEND;/g)) await db.prepare(trigger).run();
+    for(const [index] of schema.matchAll(/CREATE UNIQUE INDEX IF NOT EXISTS idx_(?:practice_sessions|question_attempts)_user_client_request[^;]*;/g)) await db.prepare(index).run();
+    await (await import('./qa-subjects.mjs')).verifySubjects(db,request,tokens,secret);
+  }
 } finally {await mf.dispose()}

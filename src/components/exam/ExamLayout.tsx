@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, ReactNode } from 'react';
+import { useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import {
   Clock,
   X,
@@ -107,23 +107,24 @@ export function ExamLayout({
 
   const colors = accentColors[examType] || accentColors.practice;
 
-  // Timer effect
+  // Keep the countdown independent of callback changes when an answer settles.
+  const expired = useRef(false);
+  const running = timeLimit > 0 && timeRemaining > 0 && !isPaused;
   useEffect(() => {
-    if (timeLimit === 0 || isPaused) return;
+    if (!running) return;
 
     const interval = setInterval(() => {
-      setTimeRemaining((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          onSubmit();
-          return 0;
-        }
-        return prev - 1;
-      });
+      setTimeRemaining(prev => Math.max(0, prev - 1));
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [timeLimit, isPaused, onSubmit]);
+  }, [running]);
+
+  useEffect(() => {
+    if (!timeLimit || timeRemaining !== 0 || expired.current) return;
+    expired.current = true;
+    onSubmit();
+  }, [timeLimit, timeRemaining, onSubmit]);
 
   // Time warning at 5 minutes
   useEffect(() => {

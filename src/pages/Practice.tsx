@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import {
   Zap,
@@ -17,7 +17,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Card, Button, Badge, Select } from '@/components/common';
-import { TopicDrill, SpeedRace, Flashcard } from '@/components/practice';
+import { Flashcard } from '@/components/practice';
 import { MyDecks } from '@/components/flashcards';
 import { DailyUsageIndicator, LimitReachedModal } from '@/components/subscription';
 import { useExamStore } from '@/stores/examStore';
@@ -25,47 +25,10 @@ import { useUsageStore } from '@/stores/usageStore';
 import { getExamConfig, isCoreSubject } from '@/config';
 import { cn } from '@/utils';
 import { api } from '@/lib/api';
-import { getPracticeSubjectOption, getQuestionBankError } from '@/lib/subjectAvailability';
-import type { Question, GhanaExamTypeSlug } from '@/types';
+import { getPracticeSubjectOption } from '@/lib/subjectAvailability';
+import type { GhanaExamTypeSlug } from '@/types';
 import { isGhanaExam } from '@/types';
 import type { LucideIcon } from 'lucide-react';
-
-// Transform snake_case API response to camelCase Question type
-interface ApiQuestion {
-  id: string;
-  topic_id: string | null;
-  subject_id: string;
-  question_text: string;
-  question_type: string;
-  round_type: string;
-  options: unknown[] | null;
-  correct_answer?: string;
-  explanation?: string | null;
-  difficulty: string;
-  points: number;
-  marks: number;
-  time_limit: number;
-  image_url: string | null;
-}
-
-const transformQuestion = (q: ApiQuestion): Question => ({
-  id: q.id,
-  topicId: q.topic_id || '',
-  subjectId: q.subject_id,
-  questionText: q.question_text,
-  questionType: q.question_type as Question['questionType'],
-  roundType: q.round_type as Question['roundType'],
-  options: q.options as Question['options'],
-  correctAnswer: q.correct_answer || '',
-  explanation: q.explanation || undefined,
-  difficulty: q.difficulty as Question['difficulty'],
-  points: q.points,
-  marks: q.marks,
-  timeLimit: q.time_limit,
-  imageUrl: q.image_url || undefined,
-  createdAt: new Date().toISOString(),
-});
-
 
 // Flashcard API types
 interface ApiFlashcard {
@@ -252,16 +215,6 @@ export function PracticePage() {
     }
   }, [dailyUsage, checkLimitReached]);
 
-  // Speed race state
-  const [speedQuestions, setSpeedQuestions] = useState<Question[]>([]);
-  const [speedLoading, setSpeedLoading] = useState(false);
-  const [speedError, setSpeedError] = useState<string | null>(null);
-
-  // Topic drill state
-  const [drillQuestions, setDrillQuestions] = useState<Question[]>([]);
-  const [drillLoading, setDrillLoading] = useState(false);
-  const [drillError, setDrillError] = useState<string | null>(null);
-
   // Recent sessions state
   interface RecentSession {
     id: string;
@@ -328,73 +281,22 @@ export function PracticePage() {
     )),
   ];
 
-  // Fetch speed race questions from API
-  const fetchSpeedQuestions = async () => {
-    setSpeedLoading(true);
-    setSpeedError(null);
-    try {
-      let url = `/questions?round=speed_race&limit=${questionCount}`;
-      if (selectedSubject !== 'all') {
-        url += `&subject=${selectedSubject}`;
-      }
-      if (selectedDifficulty !== 'all') {
-        url += `&difficulty=${selectedDifficulty}`;
-      }
-      const res = await api.get<ApiQuestion[]>(url);
-      const data = res.success ? res.data : null;
-      if (data && Array.isArray(data) && data.length > 0) {
-        // Transform snake_case to camelCase
-        const transformedQuestions = data.map(transformQuestion);
-        setSpeedQuestions(transformedQuestions);
-      } else {
-        setSpeedError(getQuestionBankError(res, 'No speed race questions available. Try different filters.'));
-      }
-    } catch (err) {
-      console.error('Failed to fetch speed race questions:', err);
-      setSpeedError('Failed to load questions. Please try again.');
-    } finally {
-      setSpeedLoading(false);
-    }
+  // Invalidate pending deck responses when the student chooses another mode or deck.
+  const deckRequest = useRef(0);
+  const changeMode = (mode: PracticeMode) => {
+    deckRequest.current++;
+    setFlashcardLoading(false);
+    setActiveMode(mode);
   };
 
-  // Fetch topic drill questions from API
-  const fetchDrillQuestions = async () => {
-    setDrillLoading(true);
-    setDrillError(null);
-    try {
-      let url = `/questions?limit=${questionCount}`;
-      if (selectedSubject !== 'all') {
-        // Find subject ID from exam subjects, or use the slug directly
-        const subject = examSubjects.find(s => s.slug === selectedSubject);
-        const subjectId = subject?.id || selectedSubject;
-        url += `&subject=${subjectId}`;
-      }
-      if (selectedDifficulty !== 'all') {
-        url += `&difficulty=${selectedDifficulty}`;
-      }
-      const res = await api.get<ApiQuestion[]>(url);
-      const data = res.success ? res.data : null;
-      if (data && Array.isArray(data) && data.length > 0) {
-        const transformedQuestions = data.map(transformQuestion);
-        setDrillQuestions(transformedQuestions);
-      } else {
-        setDrillError(getQuestionBankError(res, 'No questions available for these filters. Try different settings.'));
-      }
-    } catch (err) {
-      console.error('Failed to fetch drill questions:', err);
-      setDrillError('Failed to load questions. Please try again.');
-    } finally {
-      setDrillLoading(false);
-    }
-  };
-
-  // Fetch flashcards from API
   const fetchFlashcards = async () => {
+    const request = ++deckRequest.current;
     setFlashcardLoading(true);
     setFlashcardError(null);
     try {
       // Fetch public flashcard decks
       const decksRes = await api.get<ApiFlashcardDeck[]>('/flashcards/public');
+      if (request !== deckRequest.current) return;
       const decks = decksRes.success ? decksRes.data : null;
 
       if (decks && Array.isArray(decks) && decks.length > 0) {
@@ -414,6 +316,7 @@ export function PracticePage() {
         if (selectedDeck) {
           // Fetch the deck with cards
           const deckRes = await api.get<{ cards: ApiFlashcard[] }>(`/flashcards/decks/${selectedDeck.id}/cards`);
+          if (request !== deckRequest.current) return;
           const deckWithCards = deckRes.success ? deckRes.data : null;
 
           if (deckWithCards && deckWithCards.cards && deckWithCards.cards.length > 0) {
@@ -436,10 +339,14 @@ export function PracticePage() {
         setFlashcardError('No flashcard decks available. Check back later!');
       }
     } catch (err) {
+      if (request !== deckRequest.current) return;
       console.error('Failed to fetch flashcards:', err);
       setFlashcardError('Failed to load flashcards. Please try again.');
     } finally {
-      setFlashcardLoading(false);
+      if (request === deckRequest.current) {
+        setFlashcardLoading(false);
+        setIsSessionActive(true);
+      }
     }
   };
 
@@ -482,16 +389,13 @@ export function PracticePage() {
     }
 
     // For flashcards, use inline mode
-    setActiveMode(mode);
-    if (mode === 'flashcard') {
-      await fetchFlashcards();
-    }
-    setIsSessionActive(true);
+    changeMode(mode);
+    if (mode === 'flashcard') await fetchFlashcards();
   };
 
   const handleEndSession = () => {
     setIsSessionActive(false);
-    setActiveMode(null);
+    changeMode(null);
   };
 
   // Study a user-owned deck from the My Decks manager.
@@ -499,7 +403,7 @@ export function PracticePage() {
     setFlashcards(cards);
     setFlashcardDeckName(deckName);
     setFlashcardError(null);
-    setActiveMode('flashcard');
+    changeMode('flashcard');
     setIsSessionActive(true);
   };
 
@@ -509,158 +413,60 @@ export function PracticePage() {
     api.post(`/flashcards/${cardId}/review`, { rating }).catch(() => undefined);
   };
 
-  // Active practice session
-  if (isSessionActive && activeMode) {
-    switch (activeMode) {
-      case 'drill':
-        if (drillLoading) {
-          return (
-            <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-              <Loader2 className="w-12 h-12 text-primary animate-spin" />
-              <p className="text-neutral-600">Loading practice questions...</p>
-            </div>
-          );
-        }
-        if (drillError) {
-          return (
-            <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-              <AlertTriangle className="w-12 h-12 text-amber-500" />
-              <p className="text-neutral-600">{drillError}</p>
-              <div className="flex gap-4">
-                <Button variant="outline" onClick={handleEndSession}>
-                  Back to Practice
-                </Button>
-                <Button onClick={fetchDrillQuestions}>
-                  Try Again
-                </Button>
-              </div>
-            </div>
-          );
-        }
-        if (drillQuestions.length === 0) {
-          return (
-            <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-              <AlertTriangle className="w-12 h-12 text-amber-500" />
-              <p className="text-neutral-600">No questions loaded. Please try again.</p>
-              <div className="flex gap-4">
-                <Button variant="outline" onClick={handleEndSession}>
-                  Back to Practice
-                </Button>
-                <Button onClick={fetchDrillQuestions}>
-                  Reload Questions
-                </Button>
-              </div>
-            </div>
-          );
-        }
-        return (
-          <TopicDrill
-            questions={drillQuestions}
-            topicName={selectedSubject !== 'all' ? subjectOptions.find(s => s.value === selectedSubject)?.label || 'Mixed Topics' : 'Mixed Topics'}
-            onExit={handleEndSession}
-          />
-        );
-      case 'speed':
-        if (speedLoading) {
-          return (
-            <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-              <Loader2 className="w-12 h-12 text-primary animate-spin" />
-              <p className="text-neutral-600">Loading speed race questions...</p>
-            </div>
-          );
-        }
-        if (speedError) {
-          return (
-            <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-              <AlertTriangle className="w-12 h-12 text-amber-500" />
-              <p className="text-neutral-600">{speedError}</p>
-              <div className="flex gap-4">
-                <Button variant="outline" onClick={handleEndSession}>
-                  Back to Practice
-                </Button>
-                <Button onClick={fetchSpeedQuestions}>
-                  Try Again
-                </Button>
-              </div>
-            </div>
-          );
-        }
-        if (speedQuestions.length === 0) {
-          return (
-            <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-              <AlertTriangle className="w-12 h-12 text-amber-500" />
-              <p className="text-neutral-600">No questions loaded. Please try again.</p>
-              <div className="flex gap-4">
-                <Button variant="outline" onClick={handleEndSession}>
-                  Back to Practice
-                </Button>
-                <Button onClick={fetchSpeedQuestions}>
-                  Reload Questions
-                </Button>
-              </div>
-            </div>
-          );
-        }
-        return (
-          <SpeedRace
-            questions={speedQuestions}
-            onExit={handleEndSession}
-          />
-        );
-      case 'flashcard':
-        if (flashcardLoading) {
-          return (
-            <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-              <Loader2 className="w-12 h-12 text-primary animate-spin" />
-              <p className="text-neutral-600">Loading flashcards...</p>
-            </div>
-          );
-        }
-        if (flashcardError) {
-          return (
-            <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-              <AlertTriangle className="w-12 h-12 text-amber-500" />
-              <p className="text-neutral-600">{flashcardError}</p>
-              <div className="flex gap-4">
-                <Button variant="outline" onClick={handleEndSession}>
-                  Back to Practice
-                </Button>
-                <Button onClick={fetchFlashcards}>
-                  Try Again
-                </Button>
-              </div>
-            </div>
-          );
-        }
-        if (flashcards.length === 0) {
-          return (
-            <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-              <BookOpen className="w-12 h-12 text-neutral-400" />
-              <p className="text-neutral-600">No flashcards loaded. Please try again.</p>
-              <div className="flex gap-4">
-                <Button variant="outline" onClick={handleEndSession}>
-                  Back to Practice
-                </Button>
-                <Button onClick={fetchFlashcards}>
-                  Reload Flashcards
-                </Button>
-              </div>
-            </div>
-          );
-        }
-        return (
-          <div className="space-y-4">
-            <Button variant="ghost" onClick={handleEndSession}>
-              ← Back to Practice
-            </Button>
-            <Flashcard
-              cards={flashcards}
-              title={flashcardDeckName}
-              onRateCard={handleRateCard}
-            />
-          </div>
-        );
+  // Drill, speed and adaptive sessions are owned by /exam/practice.
+  if (isSessionActive && activeMode === 'flashcard') {
+    if (flashcardLoading) {
+      return (
+        <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+          <Loader2 className="w-12 h-12 text-primary animate-spin" />
+          <p className="text-neutral-600">Loading flashcards...</p>
+        </div>
+      );
     }
+    if (flashcardError) {
+      return (
+        <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+          <AlertTriangle className="w-12 h-12 text-amber-500" />
+          <p className="text-neutral-600">{flashcardError}</p>
+          <div className="flex gap-4">
+            <Button variant="outline" onClick={handleEndSession}>
+              Back to Practice
+            </Button>
+            <Button onClick={fetchFlashcards}>
+              Try Again
+            </Button>
+          </div>
+        </div>
+      );
+    }
+    if (flashcards.length === 0) {
+      return (
+        <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+          <BookOpen className="w-12 h-12 text-neutral-400" />
+          <p className="text-neutral-600">No flashcards loaded. Please try again.</p>
+          <div className="flex gap-4">
+            <Button variant="outline" onClick={handleEndSession}>
+              Back to Practice
+            </Button>
+            <Button onClick={fetchFlashcards}>
+              Reload Flashcards
+            </Button>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-4">
+        <Button variant="ghost" onClick={handleEndSession}>
+          ← Back to Practice
+        </Button>
+        <Flashcard
+          cards={flashcards}
+          title={flashcardDeckName}
+          onRateCard={handleRateCard}
+        />
+      </div>
+    );
   }
 
   return (
@@ -720,7 +526,7 @@ export function PracticePage() {
                   ? 'border-primary bg-primary-50'
                   : 'border-transparent'
               )}
-              onClick={() => setActiveMode(mode.id as PracticeMode)}
+              onClick={() => changeMode(mode.id as PracticeMode)}
             >
               <div className={cn('w-12 h-12 rounded-xl flex items-center justify-center text-white mb-4', mode.color)}>
                 <mode.icon className="w-6 h-6" />
@@ -890,7 +696,7 @@ export function PracticePage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => {
-                        setActiveMode(modeType as PracticeMode);
+                        changeMode(modeType as PracticeMode);
                         handleStartSession(modeType as PracticeMode);
                       }}
                     >

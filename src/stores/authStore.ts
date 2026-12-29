@@ -292,6 +292,11 @@ export const useAuthStore = create<AuthState>()(
 
         try {
           const response = await api.get<SessionUserResponse>('/auth/me');
+          // Logout or a replacement session wins over a late bootstrap response.
+          if (get().token !== token) {
+            set({ hasRestoredSession: true, isRestoringSession: false });
+            return;
+          }
           if (response.success && response.data) {
             const user = mapSessionUser(response.data);
             set({

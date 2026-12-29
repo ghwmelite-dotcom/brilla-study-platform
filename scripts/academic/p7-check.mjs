@@ -18,6 +18,7 @@ for(const [id,row] of tables.get('routes')) topics.set(id,row);
 for(const [id,[,subject,topic,exam,type,prompt,options,key,explanation]] of tables.get('delta'))
   questions.set(id,[id,topic,subject,exam,null,null,prompt,type,null,options,key,explanation]);
 const active=[...subjects.values()].filter(row=>row[11]===1);
+export {active,questions};
 const covered=new Set(), objective=new Set(), stems=new Set();
 let linked=0, invalid=0, missingExplanation=0;
 for(const [,topic,subject,,, ,prompt,type,,options,key,explanation] of questions.values()){

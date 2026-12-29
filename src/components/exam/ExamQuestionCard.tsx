@@ -59,16 +59,15 @@ export function ExamQuestionCard({
   useEffect(() => {
     if (!timeLimit || timeLimit === 0) return;
 
-    setLocalTimeRemaining(timeLimit);
+    let remaining = timeLimit;
+    setLocalTimeRemaining(remaining);
     const interval = setInterval(() => {
-      setLocalTimeRemaining((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          onTimeUp?.();
-          return 0;
-        }
-        return prev - 1;
-      });
+      remaining -= 1;
+      setLocalTimeRemaining(Math.max(0, remaining));
+      if (remaining <= 0) {
+        clearInterval(interval);
+        onTimeUp?.();
+      }
     }, 1000);
 
     return () => clearInterval(interval);
