@@ -57,3 +57,9 @@ jobs:
         env:
           VITE_DEPLOYMENT_TARGET: production
           VITE_API_URL: https://brilla-api.ghwmelite.workers.dev/api
+
+      - name: Exercise public pages and synthetic student journeys offline
+        run: |
+          node scripts/qa-built-pages.mjs
+          node scripts/qa-bundle-recovery.mjs
+          node scripts/qa-growth-mobile.mjs

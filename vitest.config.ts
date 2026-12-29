@@ -34,14 +34,11 @@ export default defineConfig({
         'src/vite-env.d.ts',
         'workers/api/tests/**',
       ],
-      // Thresholds ratcheted to current reality (measured 2026-08-27, full
-      // suite ~5.5min: lines 14.43%, functions 36.10%, branches 61.52%,
-      // rounded down to nearest 5). CI runs the suite once with coverage, so
-      // coverage cannot silently drop. Raise as suites grow.
+      // P18 measured 23.28% statements. Keep CI above the previous baseline.
       thresholds: {
-        lines: 10,
+        lines: 23,
         functions: 35,
-        statements: 10,
+        statements: 23.28,
         branches: 60,
       },
     },

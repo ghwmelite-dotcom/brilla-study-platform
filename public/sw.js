@@ -41,6 +41,30 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// A missing chunk may receive the SPA shell with status 200. Never serve
+// or persist it as executable code, even from a previous worker's cache.
+async function loadBundle(request, url) {
+  const allowed = url.pathname.endsWith('.css')
+    ? ['text/css']
+    : ['application/javascript', 'text/javascript', 'application/ecmascript', 'text/ecmascript'];
+  const valid = response => response?.status === 200 &&
+    allowed.includes(response.headers.get('content-type')?.split(';')[0].trim().toLowerCase());
+  const cache = await caches.open(CACHE_NAME).catch(() => null);
+  const cached = await cache?.match(request).catch(() => null);
+  if (valid(cached)) return cached;
+  if (cached) await cache.delete(request).catch(() => {});
+
+  let response = await fetch(request);
+  if (!valid(response) && (response.ok || response.status === 404)) {
+    url.searchParams.set('__brilla_retry', '1');
+    response = await fetch(new Request(url.href, request), { cache: 'no-store' });
+  }
+  if (!response.ok) return response;
+  if (!valid(response)) return Response.error();
+  await cache?.put(request, response.clone()).catch(() => {});
+  return response;
+}
+
 // Fetch event - network first, fallback to cache
 self.addEventListener('fetch', (event) => {
   const { request } = event;
@@ -50,7 +74,12 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   // Skip chrome-extension and other non-http(s) requests
-  if (!url.protocol.startsWith('http')) return;
+  if (url.origin !== self.location.origin) return;
+
+  if (url.pathname.startsWith('/assets/') && /\.(m?js|css)$/.test(url.pathname)) {
+    event.respondWith(loadBundle(request, url));
+    return;
+  }
 
   // Skip API requests - always go to network
   if (url.pathname.startsWith('/api/')) {
@@ -85,9 +114,7 @@ self.addEventListener('fetch', (event) => {
 
   // For static assets, use stale-while-revalidate strategy
   if (
-    url.pathname.match(/\.(js|css|png|jpg|jpeg|gif|svg|woff|woff2|ico)$/) ||
-    url.hostname.includes('fonts.googleapis.com') ||
-    url.hostname.includes('fonts.gstatic.com')
+    url.pathname.match(/\.(js|css|png|jpg|jpeg|gif|svg|woff|woff2|ico)$/)
   ) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) => {
