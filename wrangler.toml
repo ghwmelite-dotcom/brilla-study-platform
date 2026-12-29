@@ -3,6 +3,7 @@ main = "workers/api/entry.ts"
 compatibility_date = "2026-05-12"
 
 [vars]
+P17_ENABLED = "true"
 TELEGRAM_STUDY_ENABLED = "true"
 TELEGRAM_DAILY_ENABLED = "true"
 ENVIRONMENT = "production"
@@ -92,7 +93,7 @@ id = "33ef6c52e42143bfa5402d50b20f5cf3"
 
 [triggers]
 # Original maintenance and Monday digest, plus isolated read-only monitoring.
-crons = ["0 */6 * * *", "0 6 * * 1", "*/5 * * * *"]
+crons = ["0 */6 * * *", "0 6 * * 1", "*/5 * * * *", "*/5 18 * * *"]
 
 # Local development environment (wrangler dev --env dev)
 #

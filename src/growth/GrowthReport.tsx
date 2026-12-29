@@ -21,6 +21,7 @@ export function GrowthReport({refresh}:{refresh:boolean}) {
   const sum=(key:Exclude<keyof Row,'channel'>)=>channels.reduce((n,row)=>n+row[key],0);
   const keys=Object.keys(stages) as (keyof typeof stages)[];
   return <section className="rounded-2xl border border-admin-border bg-admin-bg-secondary p-5 space-y-4 text-admin-text">
+    {import.meta.env.VITE_P17_ENABLED==='true'&&<MinuteReport key={String(refresh)}/>}
     <h2 className="font-display text-xl font-bold">Student growth · last 30 days</h2>
     <p>All students: {t.registrations} registrations ({t.referred} referred) · {t.activated} first practices · {t.daily} / {t.monthly} practicing in 24h / 30d</p>
     <p>{t.trials} trials started · {t.converted} converted ({rate(t.converted,t.trials)}) · {t.expired} expired · {t.buyers} buyers ({t.repeat} repeat) · GHS {t.revenue.toFixed(2)} settled</p>
@@ -41,4 +42,16 @@ export function GrowthReport({refresh}:{refresh:boolean}) {
     {import.meta.env.VITE_P1212_LIBRARY==='true'&&<LibraryInsights refresh={refresh}/>}
     {import.meta.env.VITE_P106_INSIGHTS==='true'&&<Insights refresh={refresh}/>}
   </section>;
+}
+function MinuteReport(){
+  type Row={source:string;students:number;attempts:number;correct:number;referred:number;converted:number};
+  const [rows,set]=useState<Row[]|null>();
+  useEffect(()=>{let current=true;void api.get<Row[]>('/admin/growth/minute').then(r=>{if(current)set(r.data??null)});return()=>{current=false}},[]);
+  return <section>
+    <h3 className="font-semibold">Study Minute · last 30 days</h3>
+    <p>Students may use multiple channels. First paid conversions follow practice and may overlap.</p>
+    {!rows?(rows===null?'Report unavailable':'Loading…'):rows.length===0?'No linked activity yet.':rows.map(r=><p key={r.source}>
+      <strong>{r.source}</strong> · {r.students} learners · {r.referred} referred · {r.correct}/{r.attempts} correct · {r.converted} first paid ({rate(r.converted,r.students)})
+    </p>)}
+  </section>
 }

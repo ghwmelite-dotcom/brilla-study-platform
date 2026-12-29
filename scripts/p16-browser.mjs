@@ -11,6 +11,7 @@ export async function runBrowser(mf, tokens, gate) {
     await build({
       stdin: {
         contents: `
+ import {BrowserRouter} from 'react-router-dom';
  import StudyMinute from './src/pages/StudyMinute';
  import {createRoot} from 'react-dom/client';
  import {useAuthStore} from './src/stores/authStore';
@@ -19,7 +20,7 @@ export async function runBrowser(mf, tokens, gate) {
  import {useChatStore} from './src/stores/chatStore';
  const id=location.pathname.split('/').pop();
  useAuthStore.setState({user:{id,name:id,status:'approved',role:'student'},isAuthenticated:true});
- createRoot(document.querySelector('main')).render(id==='minute'?<StudyMinute/>:<><Subjects embedded/><ChatSidebar/></>);
+ createRoot(document.querySelector('main')).render(id==='minute'?<BrowserRouter><StudyMinute/></BrowserRouter>:<><Subjects embedded/><ChatSidebar/></>);
  `,
         resolveDir: process.cwd(),
         loader: 'tsx',
