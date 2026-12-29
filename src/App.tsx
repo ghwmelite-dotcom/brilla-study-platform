@@ -1,5 +1,6 @@
 import { houseLabel } from '../shared/house';
 import { Visit } from './growth/Visit';
+import { registrationSearch } from './growth/registrationIntent';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Suspense, useEffect } from 'react';
 import { useAuthStore } from '@/stores/authStore';
@@ -180,8 +181,7 @@ function RegisterPage() {
 
   // Redirect to landing page with register modal, preserving the affiliate
   // referral code (/api/affiliates/ref/:code lands users on /register?ref=CODE)
-  const ref = new URLSearchParams(window.location.search).get('ref');
-  return <Navigate to={`/?register=true${ref ? `&ref=${encodeURIComponent(ref)}` : ''}`} replace />;
+  return <Navigate to={registrationSearch(window.location.search)} replace />;
 }
 
 // Profile Page (placeholder)

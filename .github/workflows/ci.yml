@@ -62,6 +62,7 @@ jobs:
         run: |
           node scripts/qa-built-pages.mjs
           node scripts/p184-mobile.mjs
+          node scripts/p185-journey.mjs
           node scripts/qa-bundle-recovery.mjs
           node scripts/qa-growth-mobile.mjs
           node --experimental-strip-types scripts/p17-local.mjs --browser

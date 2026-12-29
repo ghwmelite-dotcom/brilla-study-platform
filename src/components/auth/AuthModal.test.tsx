@@ -9,12 +9,65 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@/stores/authStore', () => ({ useAuthStore: () => mocks }));
 vi.mock('@/lib/api', () => ({ api: mocks }));
-vi.mock('./PlanSelectionStep', () => ({ PlanSelectionStep: () => null }));
+vi.mock('./PlanSelectionStep', () => ({
+  PlanSelectionStep: ({ onSelectTier, onContinue }: { onSelectTier: (id: string) => void; onContinue: () => void }) =>
+    <button onClick={() => { onSelectTier('tier_free'); onContinue(); }}>Choose free</button>,
+}));
 vi.mock('./ExamTypeSelector', () => ({ ExamTypeSelector: () => null }));
 vi.mock('./GoogleSignInButton', () => ({
-  GoogleSignInButton: ({ disabled }: { disabled: boolean }) =>
-    <button type="button" disabled={disabled}>Google</button>,
+  GoogleSignInButton: ({ disabled, registrationData }: { disabled: boolean; registrationData?: { selectedTierId?: string } }) =>
+    <button type="button" disabled={disabled} data-tier={registrationData?.selectedTierId}>Google</button>,
 }));
+
+it('guides students through free signup and resets dependent choices when backing up', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => run(0));
+  vi.stubGlobal('turnstile', {
+    render: (_element: HTMLElement, options: { callback: (token: string) => void }) => {
+      options.callback('verified');
+      return 'signup';
+    },
+    remove: vi.fn(),
+  });
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const click = (prefix: string) => act(async () => {
+    Array.from(container.querySelectorAll('button')).find(button =>
+      (button.getAttribute('aria-label') || button.textContent)?.trim().startsWith(prefix))!.click();
+  });
+  const back = () => click('Previous registration step');
+  try {
+    await act(async () => root.render(<AuthModal isOpen initialMode="register" onClose={vi.fn()} />));
+    await click('Student');
+    expect(container.textContent).toContain('Step 2 of 4');
+    await click('Junior High');
+    expect(container.textContent).toContain('Step 3 of 4');
+    await click('Choose free');
+    expect(container.textContent).toContain('Step 4 of 4 · JHS');
+    expect(container.querySelector('[data-tier]')?.getAttribute('data-tier')).toBe('tier_free');
+    await click('Create Account');
+    expect(document.activeElement?.id.endsWith('name')).toBe(true);
+    expect(container.querySelector('input[id$="referralCode"]')?.hasAttribute('aria-invalid')).toBe(false);
+    const year = container.querySelector('select')!;
+    act(() => { year.value = '2'; year.dispatchEvent(new Event('change', { bubbles: true })); });
+    await back();
+    await back();
+    await click('International School');
+    await click('Choose free');
+    expect(container.querySelector('select')?.value).toBe('');
+    await back();
+    await back();
+    await back();
+    await click('Parent/Guardian');
+    expect(container.querySelector('[data-tier]')).toBeNull();
+    expect(container.textContent).not.toContain('School name is required');
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+});
 
 // jsdom does not implement native dialog focus containment or restoration.
 beforeEach(() => {

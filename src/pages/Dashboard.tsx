@@ -41,7 +41,6 @@ import {
   Flame,
   Star,
   Target,
-  BookOpen,
   Brain,
   Award,
   Gift,
@@ -176,14 +175,24 @@ export function DashboardPage() {
     );
   }
 
+  const student = user.role === 'student';
+  const resume = student && <ResumeExams key={'resume-' + user.id} id={user.id} />;
   if (progress.ownerId !== user.id || progress.isLoading) {
-    return <p role="status">Loading your progress…</p>;
+    return <div className="space-y-6">{resume}<p role="status">Loading your progress…</p></div>;
   }
   if (progress.error) {
-    return <>
-      <div role="alert">Progress unavailable. <Button onClick={() => void fetchProgress(user.id)}>Retry</Button> <Link to="/practice">Practice</Link></div>
-      {user.role==='student' && <ResumeExams key={'resume-'+user.id} id={user.id}/>}
-    </>;
+    return (
+      <div className="space-y-6">
+        {resume}
+        <div role="alert" className="space-y-2">
+          <p>Progress unavailable. Check your connection and try again.</p>
+          <div className="flex flex-wrap items-center gap-4">
+            <Button onClick={() => void fetchProgress(user.id)}>Retry</Button>
+            <Link className="inline-flex min-h-12 items-center text-primary underline" to="/practice">Choose a practice session</Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   // Calculate level progress
@@ -194,6 +203,12 @@ export function DashboardPage() {
   // Get real data from progress store
   const strengths = getStrengths();
   const weaknesses = getWeaknesses();
+
+  const hasAttempts = totalQuestionsAttempted > 0;
+  const focus = hasAttempts ? weaknesses[0] : undefined;
+  const practicePath = focus
+    ? '/practice?' + new URLSearchParams({ topic: focus.topicId })
+    : hasAttempts ? '/practice?mode=drill' : '/practice?mode=drill&count=5';
 
   // Check for available rewards
   const hasAvailableChest = availableChests.some(c => c.available);
@@ -210,7 +225,25 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {user.role==='student' && <ResumeExams key={'resume-'+user.id} id={user.id}/>}
+      {resume}
+      {student && (
+        <section aria-labelledby="practice-next" className="rounded-xl bg-primary-50 p-4 sm:p-6">
+          <h1 id="practice-next" className="font-display text-xl font-bold text-primary-700 break-words">
+            {focus ? `Revisit ${focus.name}` : hasAttempts ? 'Continue practicing' : 'Start your first practice session'}
+          </h1>
+          <p className="mt-2 text-primary-700">
+            {hasAttempts
+              ? `${totalCorrect} of ${totalQuestionsAttempted} correct overall. ${todayAttempted} answered today.`
+              : 'Choose a subject and try 5 questions. After you submit, check your accuracy here.'}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Link className="inline-flex min-h-12 items-center rounded-lg bg-primary px-4 font-semibold text-white hover:bg-primary-dark focus-visible:outline-offset-4" to={practicePath}>
+              {focus ? 'Practice this topic' : 'Choose a subject'}
+            </Link>
+            <Link className="inline-flex min-h-12 items-center text-primary-700 underline" to="/practice">All practice modes</Link>
+          </div>
+        </section>
+      )}
       {/* Streak Warning Banner - Show when streak is at risk */}
       {engagementStatus?.streakAtRisk && (
         <StreakWarningBanner />
@@ -227,7 +260,7 @@ export function DashboardPage() {
       )}
 
       {/* Exam-Specific Dashboard Hero */}
-      <DashboardHero />
+      {!student && <DashboardHero />}
 
       {/* Show active multiplier badge if claimed */}
       {dailyMultiplier?.claimedAt && (
@@ -243,7 +276,7 @@ export function DashboardPage() {
       <DailyTip />
 
       {/* Stats Overview */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {hasAttempts && <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-4">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-orange-100 rounded-lg">
@@ -294,7 +327,7 @@ export function DashboardPage() {
             </div>
           </div>
         </Card>
-      </div>
+      </div>}
 
       {user.role==='student'&&import.meta.env.VITE_P17_ENABLED==='true'&&<MinuteHub key={'minute-'+user.id}/>}
       {/* Student Scout network - own aggregate referral performance only */}
@@ -427,62 +460,12 @@ export function DashboardPage() {
                 </span>
               </div>
 
-              {/* Goal 4: Start practicing */}
-              <div className="flex items-center justify-between p-3 bg-primary-50 rounded-lg border border-primary-200">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center">
-                    <span className="text-primary text-sm">4</span>
-                  </div>
-                  <span className="text-neutral-700">
-                    {totalQuestionsAttempted === 0 ? "Start your first practice session" : "Continue practicing"}
-                  </span>
-                </div>
-                <Link to="/practice">
-                  <Button size="sm">Start</Button>
-                </Link>
-              </div>
             </div>
           </Card>
 
           {/* Study Plan */}
           {user.role === 'student' && <StudyPlanWidget />}
 
-          {/* Recent Activity */}
-          <Card className="p-6">
-            <CardHeader
-              title="Practice History"
-            />
-            {totalQuestionsAttempted === 0 ? (
-              <div className="text-center py-8">
-                <BookOpen className="w-12 h-12 text-neutral-300 mx-auto mb-3" />
-                <p className="text-neutral-500 font-medium">No activity yet</p>
-                <p className="text-sm text-neutral-400 mt-1">
-                  Start practicing to see your progress here
-                </p>
-                <Link to="/practice" className="inline-block mt-4">
-                  <Button size="sm">Start Practice</Button>
-                </Link>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between p-3 bg-neutral-50 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-blue-100">
-                      <Brain className="w-4 h-4 text-blue-500" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-neutral-900">All practice attempts</p>
-                      <p className="text-xs text-neutral-500">Correct answers</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-neutral-900">{totalCorrect}/{totalQuestionsAttempted}</p>
-                    <p className="text-xs text-neutral-500">{overallAccuracy}% accuracy</p>
-                  </div>
-                </div>
-              </div>
-            )}
-          </Card>
         </div>
 
         {/* Right Column */}
@@ -573,7 +556,7 @@ export function DashboardPage() {
 
 
           {/* Overall Progress */}
-          <Card className="p-6">
+          {hasAttempts && <Card className="p-6">
             <CardHeader title="Overall Progress" />
             <div className="flex justify-center mb-4">
               <CircularProgress
@@ -592,10 +575,10 @@ export function DashboardPage() {
                 <p className="text-xs text-neutral-500">Topics Covered</p>
               </div>
             </div>
-          </Card>
+          </Card>}
 
           {/* Areas to Improve */}
-          <Card className="p-6">
+          {hasAttempts && <Card className="p-6">
             <CardHeader
               title="Areas to Improve"
               action={weaknesses.length > 0 ? <Badge variant="warning" size="sm">Focus</Badge> : undefined}
@@ -613,26 +596,21 @@ export function DashboardPage() {
                     </div>
                   ))}
                 </div>
-                <Link to="/practice?filter=weak" className="block mt-4">
-                  <Button variant="outline" fullWidth size="sm">
-                    Practice Weak Topics
-                  </Button>
+                <Link to={practicePath} className="inline-flex min-h-12 items-center text-primary underline">
+                  Practice {focus?.name}
                 </Link>
               </>
             ) : (
               <div className="text-center py-4">
                 <p className="text-neutral-500 text-sm">
-                  {totalQuestionsAttempted > 0
-                    ? "Great job! No weak areas identified yet."
-                    : "Start practicing to identify areas for improvement."
-                  }
+                  No weak areas identified yet.
                 </p>
               </div>
             )}
-          </Card>
+          </Card>}
 
           {/* Strengths */}
-          <Card className="p-6">
+          {hasAttempts && <Card className="p-6">
             <CardHeader
               title="Your Strengths"
               action={strengths.length > 0 ? <Badge variant="success" size="sm">Great!</Badge> : undefined}
@@ -652,14 +630,11 @@ export function DashboardPage() {
             ) : (
               <div className="text-center py-4">
                 <p className="text-neutral-500 text-sm">
-                  {totalQuestionsAttempted > 0
-                    ? "Keep practicing to build your strengths!"
-                    : "Your strengths will appear here as you practice."
-                  }
+                  Keep practicing to build your strengths!
                 </p>
               </div>
             )}
-          </Card>
+          </Card>}
 
           {/* Achievements */}
           <Card className="p-6">

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Pricing from '../Pricing';
 
@@ -58,6 +58,11 @@ vi.mock('@/stores/subscriptionStore', () => ({
   }),
 }));
 
+function Destination() {
+  const { pathname, search } = useLocation();
+  return <output>{pathname}{search}</output>;
+}
+
 describe('Pricing', () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -67,6 +72,7 @@ describe('Pricing', () => {
       root.render(
         <MemoryRouter>
           <Pricing />
+          <Destination />
         </MemoryRouter>,
       );
     });
@@ -96,7 +102,8 @@ describe('Pricing', () => {
     expect(container.textContent?.match(/Current Plan/g)).toHaveLength(1);
     const heading = Array.from(container.querySelectorAll('h3')).find(h => h.textContent === name);
     expect(heading?.closest('.rounded-2xl')?.textContent).toContain('Current Plan');
-    expect(container.textContent).not.toContain('Get Started');
+    expect(container.textContent).not.toContain('Continue to checkout');
+    expect(container.textContent).not.toContain('Renew Subscription');
   });
 
   it.each([
@@ -107,6 +114,31 @@ describe('Pricing', () => {
     await renderPricing();
     expect(container.textContent).not.toContain('Current Plan');
     if (status === 'trial') expect(container.textContent).toContain('On Trial');
+  });
+
+  it.each([
+    ['Create a free account', '/register'],
+    ['Register to choose for Student Monthly', '/register?plan=tier_student_monthly'],
+    ['Register to choose for Student Yearly', '/register?plan=tier_student_yearly'],
+  ])('routes guests via registration: %s', async (label, path) => {
+    mocks.authenticated = false;
+    await renderPricing();
+    expect(container.textContent).not.toContain('Start Free Trial');
+    expect(container.textContent).not.toContain('Current Plan');
+    const button = Array.from(container.querySelectorAll('button')).find(b => b.textContent === label);
+    await act(async () => button?.click());
+    expect(container.querySelector('output')?.textContent).toBe(path);
+    expect(mocks.startTrial).not.toHaveBeenCalled();
+    expect(mocks.initializePayment).not.toHaveBeenCalled();
+  });
+
+  it('explains daily limits, the trial and upfront savings without starting anything', () => {
+    expect(container.textContent).toContain('10 questions a day in core subjects');
+    expect(container.textContent).toContain('14 days, once per account');
+    expect(container.textContent).toContain('Save 120 GHS vs 12 monthly payments');
+    expect(container.textContent).toContain('No automatic charges');
+    expect(mocks.startTrial).not.toHaveBeenCalled();
+    expect(mocks.initializePayment).not.toHaveBeenCalled();
   });
 
   it('offers manual renewal only after expiry and waits for an explicit plan selection', async () => {
@@ -129,7 +161,7 @@ describe('Pricing', () => {
 
   it('checks out the yearly product using its own yearly billing cycle', async () => {
     const buttons = Array.from(container.querySelectorAll('button')).filter(
-      (button) => button.textContent?.includes('Get Started'),
+      (button) => button.textContent?.includes('Continue to checkout'),
     );
 
     await act(async () => buttons[0]?.click());
@@ -139,7 +171,7 @@ describe('Pricing', () => {
 
   it('checks out the monthly product using its own monthly billing cycle', async () => {
     const buttons = Array.from(container.querySelectorAll('button')).filter(
-      (button) => button.textContent?.includes('Get Started'),
+      (button) => button.textContent?.includes('Continue to checkout'),
     );
 
     await act(async () => buttons[1]?.click());
