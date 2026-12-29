@@ -1,5 +1,6 @@
 import {PremiumPreview,insightsEnabled} from '@/components/library/PremiumPreview';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { browserRequestsDataSaver, DATA_SAVER_KEY, dataSaverPreference, subscribeToDataSaverChange } from '@/lib/dataSaver';
 import { useNavigate,useParams } from 'react-router-dom';
 import {api} from '@/lib/api';
 import {readingEnabled,original,liteEnabled} from '@/components/library/readingPlan';
@@ -18,10 +19,9 @@ import type { LibraryResource } from '@/types';
 
 export function LibraryPage() {
   const navigate = useNavigate();
-  const [lite,toggle]=useState(()=>{
-    if(!liteEnabled)return false;
-    try{return localStorage.getItem('brilla:library-lite')==='1'}catch{return false}
-  });
+  const [savedLite, toggle] = useState(dataSaverPreference);
+  const browserLite = useSyncExternalStore(subscribeToDataSaverChange, browserRequestsDataSaver, () => false);
+  const lite = browserLite || savedLite;
   const { user } = useAuthStore();
   const {resourceId}=useParams();
   const target=readingEnabled&&resourceId&&original.test(resourceId)?resourceId:null;
@@ -64,11 +64,14 @@ export function LibraryPage() {
   useEffect(() => {
     if(target)return;
     loadResources();
-    if(!lite)loadFeatured();
     if (user) {
       loadCollections();
     }
-  }, [loadResources, loadFeatured, loadCollections, user,target,lite]);
+  }, [loadResources, loadCollections, user, target]);
+
+  useEffect(() => {
+    if (!target && !lite) loadFeatured();
+  }, [loadFeatured, user, target, lite]);
 
   const handleResourceSelect = (resource: LibraryResource) => {
     if(insightsEnabled&&user?.role==='student'&&original.test(resource.id)&&resource.accessLevel==='premium'&&!resource.contentUrl){
@@ -97,7 +100,7 @@ export function LibraryPage() {
     await deleteResource(resource.id);
     // Reload resources after deletion
     loadResources();
-    loadFeatured();
+    if (!lite) loadFeatured();
   };
 
   const handleEdit = (resource: LibraryResource) => {
@@ -108,7 +111,7 @@ export function LibraryPage() {
   const handleEditSuccess = () => {
     // Reload resources after edit
     loadResources();
-    loadFeatured();
+    if (!lite) loadFeatured();
     // Also refresh the selected resource if it's the one being edited
     if (selectedResource && resourceToEdit && selectedResource.id === resourceToEdit.id) {
       selectResource(null);
@@ -117,7 +120,7 @@ export function LibraryPage() {
 
   const handleUploadSuccess = () => {
     loadResources();
-    loadFeatured();
+    if (!lite) loadFeatured();
   };
 
   return (
@@ -144,10 +147,10 @@ export function LibraryPage() {
         : <p role="status">{!owner?'Sign in to read this lesson.':resolved?'This lesson is unavailable for your account.':'Opening your lesson…'}</p>)}
       {/* Featured Section */}
       {liteEnabled&&<>
-        <label className="flex min-h-12 items-center gap-3"><input type="checkbox" checked={lite} onChange={e=>{
+        <label className="flex min-h-12 items-center gap-3"><input type="checkbox" checked={lite} disabled={browserLite} onChange={e=>{
           toggle(e.target.checked);
-          try{localStorage.setItem('brilla:library-lite',e.target.checked?'1':'0')}catch{/* tab only */}
-        }}/>Data saver · skip featured resources and thumbnails</label>
+          try{localStorage.setItem(DATA_SAVER_KEY,e.target.checked?'1':'0')}catch{/* tab only */}
+        }}/>Data saver{browserLite ? ' (enabled by your browser)' : ''} · skip featured resources, thumbnails and whiteboard audio preloads</label>
         <RevisionNotes/>
       </>}
       {!target&&!lite&&featuredResources.length > 0 && (

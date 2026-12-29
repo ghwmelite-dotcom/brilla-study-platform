@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { AuthModal } from './AuthModal';
 
 const mocks = vi.hoisted(() => ({
@@ -15,6 +15,15 @@ vi.mock('./GoogleSignInButton', () => ({
   GoogleSignInButton: ({ disabled }: { disabled: boolean }) =>
     <button type="button" disabled={disabled}>Google</button>,
 }));
+
+// jsdom does not implement native dialog focus containment or restoration.
+beforeEach(() => {
+  const proto = HTMLDialogElement.prototype;
+  const original = { showModal: proto.showModal, close: proto.close };
+  proto.showModal = function () { this.open = true; };
+  proto.close = function () { this.open = false; };
+  return () => { Object.assign(proto, original); };
+});
 
 it('refreshes single-use challenges after failures and supports email recovery without a password', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -40,11 +49,23 @@ it('refreshes single-use challenges after failures and supports email recovery w
   const email = 'student@example.org';
   try {
     mocks.login.mockRejectedValue(new Error('Invalid email or password.'));
-    await act(async () => root.render(<AuthModal isOpen onClose={vi.fn()} />));
+    const onClose = vi.fn();
+    await act(async () => root.render(<AuthModal isOpen onClose={onClose} />));
+    const dialog = container.querySelector('dialog')!;
+    expect(dialog.open).toBe(true);
+    expect(document.activeElement).toBe(dialog.querySelector('h2'));
+    expect(dialog.getAttribute('aria-labelledby')).toBe(document.activeElement?.id);
+    expect(dialog.querySelector('button[aria-label="Close dialog"]')).toBeTruthy();
+    act(() => challenges[0]('first'));
+    await click('Sign In');
+    const address = dialog.querySelector<HTMLInputElement>('input[type=email]')!;
+    expect(document.activeElement).toBe(address);
+    expect(address.labels?.[0].textContent?.trim()).toBe('Email Address');
+    expect(address.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(address.getAttribute('aria-describedby')!)?.textContent).toBe('Email is required');
     act(() => {
       fill('email', email);
       fill('password', 'wrong-password');
-      challenges[0]('first');
     });
     await click('Sign In');
     expect(container.querySelector('[role=alert]')?.textContent).toBe('Invalid email or password.');
@@ -70,6 +91,10 @@ it('refreshes single-use challenges after failures and supports email recovery w
     await click('Back to sign in');
     expect(container.querySelector<HTMLInputElement>('input[type=password]')?.value).toBe('');
     expect(button('Sign In').disabled).toBe(true);
+    await click('Sign Up');
+    expect(document.activeElement?.textContent).toBe('Create Account');
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   } finally {
     await act(async () => root.unmount());
     container.remove();

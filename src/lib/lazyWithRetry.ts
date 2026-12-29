@@ -7,7 +7,7 @@ const RELOAD_FLAG = 'brilla_chunk_reload_attempted';
  * still fails (stale deploy), force one full reload to pick up new
  * assets — guarded by sessionStorage so we never reload-loop.
  */
-export function lazyWithRetry<T extends ComponentType<unknown>>(
+export function lazyWithRetry<T extends ComponentType<object>>(
   factory: () => Promise<{ default: T }>
 ): LazyExoticComponent<T> {
   return lazy(async () => {

@@ -3,6 +3,8 @@
 // Every failure mode (no token, non-200, network error, play() rejection)
 // returns null so the caller can fall back to browser speechSynthesis.
 
+import { isDataSaverEnabled } from '@/lib/dataSaver';
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 const cache = new Map<string, Promise<string | null>>();
@@ -31,24 +33,26 @@ export async function fetchServerTtsAudioUrl(path: string, text: string, voice?:
   }
 }
 
-function fetchAudioUrl(text: string): Promise<string | null> {
-  return fetchServerTtsAudioUrl('/revision-classroom/tts', text);
+function cachedAudioUrl(text: string): Promise<string | null> {
+  const existing = cache.get(text);
+  if (existing) return existing;
+  const request = fetchServerTtsAudioUrl('/revision-classroom/tts', text);
+  cache.set(text, request);
+  return request;
 }
 
 // Fire-and-forget warm of the client cache (and, on a miss, the server-side
 // R2 cache). Errors are swallowed by design.
 export function prefetchTtsAudio(text?: string): void {
-  if (!text || typeof window === 'undefined') return;
-  if (!cache.has(text)) {
-    cache.set(text, fetchAudioUrl(text));
-  }
+  if (!text || typeof window === 'undefined' || isDataSaverEnabled()) return;
+  void cachedAudioUrl(text);
 }
 
 // Returns a started Audio element, or null when server audio is unavailable
 // (caller falls back to speechSynthesis).
 export async function playTtsAudio(text: string): Promise<HTMLAudioElement | null> {
-  prefetchTtsAudio(text);
-  const url = await cache.get(text)!;
+  if (!text || typeof window === 'undefined') return null;
+  const url = await cachedAudioUrl(text);
   if (!url) return null;
   try {
     const audio = new Audio(url);

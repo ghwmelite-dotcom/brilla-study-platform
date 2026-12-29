@@ -11,10 +11,10 @@ import {
   Flame,
   Star,
 } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useAuthStore } from '@/stores/authStore';
 import { useNotificationStore } from '@/stores/notificationStore';
-import { Button, ThemeToggle } from '@/components/common';
+import { ThemeToggle } from '@/components/common';
 import { ExamModeSwitcher } from '@/components/exam';
 import { StreakPopup, XPPopup, NotificationDropdown } from '@/components/header';
 import { formatNumber } from '@/utils';
@@ -42,6 +42,8 @@ export function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const searchToggle = useRef<HTMLButtonElement>(null);
+  const profileToggle = useRef<HTMLButtonElement>(null);
 
   // Fetch unread count on mount and periodically
   useEffect(() => {
@@ -71,21 +73,41 @@ export function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-white dark:bg-slate-900 border-b border-neutral-200 dark:border-slate-700 transition-colors duration-300">
-      <div className="flex items-center justify-between h-16 px-2 sm:px-4 lg:px-6">
+    <header
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        if (isProfileOpen) {
+          setIsProfileOpen(false);
+          profileToggle.current?.focus();
+        } else if (isSearchOpen) {
+          setIsSearchOpen(false);
+          searchToggle.current?.focus();
+        }
+      }}
+      className="sticky top-0 z-50 bg-white dark:bg-slate-900 border-b border-neutral-200 dark:border-slate-700 transition-colors duration-300"
+    >
+      <div className="flex items-center justify-between h-16 px-1 min-[360px]:px-2 sm:px-4 lg:px-6">
         {/* Left section */}
-        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+        <div className="flex min-w-0 items-center min-[360px]:gap-2 sm:gap-4">
           {/* Mobile menu button */}
           <button
-            onClick={onMenuToggle}
-            className="lg:hidden p-2 rounded-lg text-neutral-600 dark:text-slate-400 hover:bg-neutral-100 dark:hover:bg-slate-800"
+            id="site-navigation-toggle"
+            aria-expanded={isSidebarOpen}
+            aria-controls="site-navigation"
+            onClick={() => {
+              setIsSearchOpen(false);
+              setIsProfileOpen(false);
+              closeAllPopups();
+              onMenuToggle();
+            }}
+            className="lg:hidden shrink-0 p-3.5 rounded-lg text-neutral-600 dark:text-slate-400 hover:bg-neutral-100 dark:hover:bg-slate-800"
             aria-label={isSidebarOpen ? 'Close menu' : 'Open menu'}
           >
             {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
 
           {/* Logo */}
-          <Link to="/" aria-label="Brilla Prep home" className="flex shrink-0 items-center gap-2">
+          <Link to="/" aria-label="Brilla Prep home" className="flex shrink-0 min-w-12 min-h-12 justify-center items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-gradient-ghana flex items-center justify-center">
               <span className="text-white font-bold text-lg">B</span>
             </div>
@@ -104,7 +126,7 @@ export function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
         </div>
 
         {/* Center section - Search */}
-        <div className="hidden md:flex flex-1 max-w-md mx-4">
+        <div className="hidden md:flex min-w-0 flex-1 max-w-md mx-4">
           <div className="relative w-full">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400 dark:text-slate-500" />
             <input
@@ -116,15 +138,17 @@ export function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
         </div>
 
         {/* Right section */}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center min-[360px]:gap-2">
           {/* Theme Toggle */}
-          <ThemeToggle variant="switch" className="hidden sm:flex" />
-          <ThemeToggle variant="icon" className="sm:hidden" />
+          <ThemeToggle variant="switch" className="hidden sm:flex min-h-12" />
+          <ThemeToggle variant="icon" className="sm:hidden min-w-12 min-h-12 grid place-items-center" />
 
           {/* Mobile search button */}
           <button
+            ref={searchToggle}
+            aria-expanded={isSearchOpen}
             onClick={() => setIsSearchOpen(!isSearchOpen)}
-            className="md:hidden p-2 rounded-lg text-neutral-600 dark:text-slate-400 hover:bg-neutral-100 dark:hover:bg-slate-800"
+            className="md:hidden p-3.5 rounded-lg text-neutral-600 dark:text-slate-400 hover:bg-neutral-100 dark:hover:bg-slate-800"
             aria-label="Search"
           >
             <Search className="w-5 h-5" />
@@ -189,7 +213,7 @@ export function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
                     toggleNotificationPanel();
                   }}
                   className={cn(
-                    'relative p-2 rounded-lg transition-all',
+                    'relative p-3.5 rounded-lg transition-all',
                     isNotificationPanelOpen
                       ? 'bg-primary/10 text-primary'
                       : 'text-neutral-600 hover:bg-neutral-100'
@@ -213,7 +237,10 @@ export function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
               <div className="relative">
                 <button
                   onClick={handleProfileToggle}
-                  className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-slate-800"
+                  ref={profileToggle}
+                  aria-label="Profile menu"
+                  aria-expanded={isProfileOpen}
+                  className="flex items-center gap-2 p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-slate-800"
                 >
                   <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center overflow-hidden">
                     {user.avatarUrl ? (
@@ -277,14 +304,12 @@ export function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
               </div>
             </>
           ) : (
-            <div className="flex items-center gap-2">
-              <Link to="/login">
-                <Button variant="ghost" size="sm">
-                  Login
-                </Button>
+            <div className="flex items-center min-[360px]:gap-2 text-sm font-medium whitespace-nowrap">
+              <Link to="/login" className="grid place-items-center min-w-12 min-h-12 rounded-lg hover:bg-neutral-100 dark:hover:bg-slate-800 dark:text-white">
+                Login
               </Link>
-              <Link to="/register">
-                <Button size="sm">Sign Up</Button>
+              <Link to="/register" className="grid place-items-center min-h-12 px-1 sm:px-3 rounded-lg bg-primary text-white hover:bg-primary-dark">
+                Sign Up
               </Link>
             </div>
           )}
@@ -300,6 +325,7 @@ export function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
               type="text"
               placeholder="Search topics, questions..."
               className="w-full pl-10 pr-4 py-2 rounded-lg border border-neutral-200 dark:border-slate-600 bg-neutral-50 dark:bg-slate-800 text-neutral-900 dark:text-slate-100 placeholder:text-neutral-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-700 focus:border-primary focus:ring-2 focus:ring-primary/20"
+              aria-label="Search topics and questions"
               autoFocus
             />
           </div>

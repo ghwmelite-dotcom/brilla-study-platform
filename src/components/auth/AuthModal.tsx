@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId, useLayoutEffect, useRef } from 'react';
 import {
   X,
   Mail,
@@ -360,7 +360,10 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!validateForm()) return;
+    if (!validateForm()) {
+      focusInvalid.current = true;
+      return;
+    }
 
     // Verify Turnstile is completed
     if (!turnstile.isVerified || !turnstile.token) {
@@ -441,10 +444,46 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
     );
   };
 
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const focusInvalid = useRef(false);
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!isOpen || !element) return;
+    element.showModal();
+    return () => element.close();
+  }, [isOpen]);
+
+  useLayoutEffect(() => {
+    if (!isOpen || mode === 'forgot') return;
+    heading.current?.focus();
+    if (content.current) content.current.scrollTop = 0;
+  }, [isOpen, mode, registrationStep, registrationStatus]);
+
+  useLayoutEffect(() => {
+    if (!focusInvalid.current) return;
+    focusInvalid.current = false;
+    dialog.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [formErrors]);
+
+  const field = (key: string, required = true) => ({
+    id: id + key,
+    'aria-required': required || undefined,
+    'aria-invalid': formErrors[key] ? true : undefined,
+    'aria-describedby': formErrors[key] ? id + key + '-error' : undefined,
+  });
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <dialog
+      ref={dialog}
+      aria-labelledby={id + 'title'}
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      className="fixed inset-0 m-0 h-full w-full max-h-none max-w-none border-0 bg-transparent p-4 open:flex items-center justify-center backdrop:bg-transparent [&_button:focus-visible]:ring-2 [&_button:focus-visible]:ring-neutral-900 [&_button:focus-visible]:ring-offset-2"
+    >
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
@@ -457,7 +496,8 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
         <div className="relative px-6 py-5 bg-gradient-to-r from-primary via-primary to-accent text-white">
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 text-white/80 hover:text-white hover:bg-white/20 rounded-full transition-colors"
+            aria-label="Close dialog"
+            className="absolute top-2 right-1 p-3.5 text-white hover:bg-white/20 rounded-full transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -465,18 +505,20 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
           {mode === 'register' && registrationStep !== 'role' && (
             <button
               onClick={handleRegistrationBack}
-              className="absolute top-4 left-4 p-1.5 text-white/80 hover:text-white hover:bg-white/20 rounded-full transition-colors"
+              aria-label="Previous registration step"
+              className="absolute top-2 left-1 p-3.5 text-white hover:bg-white/20 rounded-full transition-colors"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
           )}
 
-          <div className="text-center">
-            <h2 className="text-xl font-bold">
+          <div className="text-center px-8">
+            <h2 ref={heading} tabIndex={-1} id={id + 'title'} className="text-xl font-bold">
               {mode === 'forgot' ? 'Reset your password' : mode === 'login'
                 ? 'Welcome Back!'
                 : registrationStep === 'role'
                   ? 'Create Account'
+                  : registrationStep === 'schoolLevel' ? 'Choose Your School Level'
                   : registrationStep === 'plan'
                     ? 'Choose Your Plan'
                     : `Register as ${selectedRole?.charAt(0).toUpperCase()}${selectedRole?.slice(1)}`
@@ -496,7 +538,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div ref={content} className="flex-1 overflow-y-auto p-4 sm:p-6">
           {mode === 'forgot' ? (
             <ForgotPasswordForm email={email} setEmail={setEmail} onBack={() => setMode('login')} />
           ) : registrationStatus === 'approved' ? (
@@ -770,49 +812,53 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
 
               {mode === 'register' && (
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">
+                  <label htmlFor={id + 'name'} className="block text-sm font-medium text-neutral-700 mb-1">
                     Full Name
                   </label>
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
                     <input
                       type="text"
+                      {...field('name')}
+                      autoComplete="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Enter your full name"
                       className={cn(
-                        'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20',
+                        'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900',
                         formErrors.name ? 'border-red-300' : 'border-neutral-300'
                       )}
                     />
                   </div>
-                  {formErrors.name && <p className="text-red-500 text-xs mt-1">{formErrors.name}</p>}
+                  {formErrors.name && <p id={id + 'name-error'} className="text-red-700 text-xs mt-1">{formErrors.name}</p>}
                 </div>
               )}
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">
+                <label htmlFor={id + 'email'} className="block text-sm font-medium text-neutral-700 mb-1">
                   Email Address
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
                   <input
                     type="email"
+                    {...field('email')}
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
                     className={cn(
-                      'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20',
+                      'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900',
                       formErrors.email ? 'border-red-300' : 'border-neutral-300'
                     )}
                   />
                 </div>
-                {formErrors.email && <p className="text-red-500 text-xs mt-1">{formErrors.email}</p>}
+                {formErrors.email && <p id={id + 'email-error'} className="text-red-700 text-xs mt-1">{formErrors.email}</p>}
               </div>
 
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1 text-sm font-medium">
-                  <label htmlFor="auth-password" className="text-neutral-700">Password</label>
+                  <label htmlFor={id + 'password'} className="text-neutral-700">Password</label>
                   {mode === 'login' && (
                     <button
                       type="button"
@@ -835,12 +881,13 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
                   <input
                     type={showPassword ? 'text' : 'password'}
-                    id="auth-password"
+                    {...field('password')}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
                     className={cn(
-                      'w-full pl-10 pr-10 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20',
+                      'w-full pl-10 pr-12 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900',
                       formErrors.password ? 'border-red-300' : 'border-neutral-300'
                     )}
                   />
@@ -848,45 +895,48 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
+                    className="absolute right-0 top-1/2 -translate-y-1/2 p-3.5 text-neutral-600 hover:text-neutral-900"
                   >
                     {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                   </button>
                 </div>
-                {formErrors.password && <p className="text-red-500 text-xs mt-1">{formErrors.password}</p>}
+                {formErrors.password && <p id={id + 'password-error'} className="text-red-700 text-xs mt-1">{formErrors.password}</p>}
               </div>
 
               {mode === 'register' && (
                 <>
                   <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-1">
+                    <label htmlFor={id + 'confirmPassword'} className="block text-sm font-medium text-neutral-700 mb-1">
                       Confirm Password
                     </label>
                     <div className="relative">
                       <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
                       <input
                         type={showPassword ? 'text' : 'password'}
+                        {...field('confirmPassword')}
+                        autoComplete="new-password"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Confirm your password"
                         className={cn(
-                          'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20',
+                          'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900',
                           formErrors.confirmPassword ? 'border-red-300' : 'border-neutral-300'
                         )}
                       />
                     </div>
-                    {formErrors.confirmPassword && <p className="text-red-500 text-xs mt-1">{formErrors.confirmPassword}</p>}
+                    {formErrors.confirmPassword && <p id={id + 'confirmPassword-error'} className="text-red-700 text-xs mt-1">{formErrors.confirmPassword}</p>}
                   </div>
 
                   {/* Optional referral attribution */}
                   <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-1">
+                    <label htmlFor={id + 'referralCode'} className="block text-sm font-medium text-neutral-700 mb-1">
                       Referral code (optional)
                     </label>
                     <div className="relative">
                       <Ticket className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
                       <input
                         type="text"
+                        {...field('referralCode', false)}
                         value={referralCode}
                         onChange={(e) => {
                           setReferralCode(e.target.value.toUpperCase());
@@ -896,7 +946,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                         onBlur={() => validateReferralCode(referralCode)}
                         placeholder="Enter a friend's share code"
                         className={cn(
-                          'w-full pl-10 pr-10 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 uppercase',
+                          'w-full pl-10 pr-12 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900 uppercase',
                           formErrors.referralCode
                             ? 'border-red-300'
                             : referralValidation === 'valid'
@@ -911,7 +961,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                         <CheckCircle2 className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-green-500" />
                       )}
                     </div>
-                    {formErrors.referralCode && <p className="text-red-500 text-xs mt-1">{formErrors.referralCode}</p>}
+                    {formErrors.referralCode && <p id={id + 'referralCode-error'} className="text-red-700 text-xs mt-1">{formErrors.referralCode}</p>}
                     {referralValidation === 'valid' && (
                       <p className="text-green-600 text-xs mt-1">
                         Code verified{referralSchoolName ? ` — ${referralSchoolName}` : ''}
@@ -925,13 +975,14 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                   {/* Student-specific fields */}
                   {selectedRole === 'student' && (
                     <>
-                      <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
+                      <fieldset>
+                        <legend className="block text-sm font-medium text-neutral-700 mb-1">
                           School Level
-                        </label>
-                        <div className="grid grid-cols-3 gap-2">
+                        </legend>
+                        <div className="grid sm:grid-cols-3 gap-2">
                           <button
                             type="button"
+                            aria-pressed={schoolLevel === 'jss'}
                             onClick={() => { setSchoolLevel('jss'); setYearGroup(''); }}
                             className={cn(
                               'p-3 border-2 rounded-lg text-center transition-all',
@@ -945,6 +996,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                           </button>
                           <button
                             type="button"
+                            aria-pressed={schoolLevel === 'shs'}
                             onClick={() => { setSchoolLevel('shs'); setYearGroup(''); }}
                             className={cn(
                               'p-3 border-2 rounded-lg text-center transition-all',
@@ -958,6 +1010,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                           </button>
                           <button
                             type="button"
+                            aria-pressed={schoolLevel === 'international'}
                             onClick={() => { setSchoolLevel('international'); setYearGroup(''); }}
                             className={cn(
                               'p-3 border-2 rounded-lg text-center transition-all',
@@ -970,21 +1023,22 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                             <span className="block text-xs text-neutral-500">IGCSE/A-Level</span>
                           </button>
                         </div>
-                        {formErrors.schoolLevel && <p className="text-red-500 text-xs mt-1">{formErrors.schoolLevel}</p>}
-                      </div>
+                        {formErrors.schoolLevel && <p id={id + 'schoolLevel-error'} className="text-red-700 text-xs mt-1">{formErrors.schoolLevel}</p>}
+                      </fieldset>
 
                       {schoolLevel && (
                         <div>
-                          <label className="block text-sm font-medium text-neutral-700 mb-1">
+                          <label htmlFor={id + 'yearGroup'} className="block text-sm font-medium text-neutral-700 mb-1">
                             {schoolLevel === 'jss' ? 'Form' : 'Year'}
                           </label>
                           <div className="relative">
                             <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
                             <select
+                              {...field('yearGroup')}
                               value={yearGroup}
                               onChange={(e) => setYearGroup(e.target.value)}
                               className={cn(
-                                'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 appearance-none bg-white',
+                                'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900 appearance-none bg-white',
                                 formErrors.yearGroup ? 'border-red-300' : 'border-neutral-300'
                               )}
                             >
@@ -1011,7 +1065,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                               )}
                             </select>
                           </div>
-                          {formErrors.yearGroup && <p className="text-red-500 text-xs mt-1">{formErrors.yearGroup}</p>}
+                          {formErrors.yearGroup && <p id={id + 'yearGroup-error'} className="text-red-700 text-xs mt-1">{formErrors.yearGroup}</p>}
                         </div>
                       )}
 
@@ -1030,33 +1084,35 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                       )}
 
                       <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
+                        <label htmlFor={id + 'schoolName'} className="block text-sm font-medium text-neutral-700 mb-1">
                           School Name
                         </label>
                         <div className="relative">
                           <School className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
                           <input
                             type="text"
+                            {...field('schoolName')}
                             value={schoolName}
                             onChange={(e) => setSchoolName(e.target.value)}
                             placeholder="e.g., Achimota School"
                             className={cn(
-                              'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20',
+                              'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900',
                               formErrors.schoolName ? 'border-red-300' : 'border-neutral-300'
                             )}
                           />
                         </div>
-                        {formErrors.schoolName && <p className="text-red-500 text-xs mt-1">{formErrors.schoolName}</p>}
+                        {formErrors.schoolName && <p id={id + 'schoolName-error'} className="text-red-700 text-xs mt-1">{formErrors.schoolName}</p>}
                       </div>
 
                       <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
+                        <label htmlFor={id + 'house'} className="block text-sm font-medium text-neutral-700 mb-1">
                           House (Optional)
                         </label>
                         <select
+                          {...field('house', false)}
                           value={house}
                           onChange={(e) => setHouse(e.target.value)}
-                          className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 appearance-none bg-white"
+                          className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900 appearance-none bg-white"
                         >
                           <option value="">Select House</option>
                           <option value="Blue House">Blue House</option>
@@ -1072,55 +1128,59 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                   {selectedRole === 'teacher' && (
                     <>
                       <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
+                        <label htmlFor={id + 'teacherLicenseNumber'} className="block text-sm font-medium text-neutral-700 mb-1">
                           GES License Number
                         </label>
                         <div className="relative">
                           <BadgeCheck className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
                           <input
                             type="text"
+                            {...field('teacherLicenseNumber')}
                             value={teacherLicenseNumber}
                             onChange={(e) => setTeacherLicenseNumber(e.target.value)}
                             placeholder="e.g., GES/2020/12345"
                             className={cn(
-                              'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20',
+                              'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900',
                               formErrors.teacherLicenseNumber ? 'border-red-300' : 'border-neutral-300'
                             )}
                           />
                         </div>
-                        {formErrors.teacherLicenseNumber && <p className="text-red-500 text-xs mt-1">{formErrors.teacherLicenseNumber}</p>}
+                        {formErrors.teacherLicenseNumber && <p id={id + 'teacherLicenseNumber-error'} className="text-red-700 text-xs mt-1">{formErrors.teacherLicenseNumber}</p>}
                         <p className="text-xs text-neutral-500 mt-1">Your Ghana Education Service registration number</p>
                       </div>
 
                       <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
+                        <label htmlFor={id + 'schoolName'} className="block text-sm font-medium text-neutral-700 mb-1">
                           School Name
                         </label>
                         <div className="relative">
                           <School className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
                           <input
                             type="text"
+                            {...field('schoolName')}
                             value={schoolName}
                             onChange={(e) => setSchoolName(e.target.value)}
                             placeholder="e.g., Achimota School"
                             className={cn(
-                              'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20',
+                              'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900',
                               formErrors.schoolName ? 'border-red-300' : 'border-neutral-300'
                             )}
                           />
                         </div>
-                        {formErrors.schoolName && <p className="text-red-500 text-xs mt-1">{formErrors.schoolName}</p>}
+                        {formErrors.schoolName && <p id={id + 'schoolName-error'} className="text-red-700 text-xs mt-1">{formErrors.schoolName}</p>}
                       </div>
 
-                      <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
+                      <fieldset aria-describedby={formErrors.subjectsTaught ? id + 'subjectsTaught-error' : undefined}>
+                        <legend className="block text-sm font-medium text-neutral-700 mb-1">
                           Subjects Taught
-                        </label>
+                        </legend>
                         <div className="flex flex-wrap gap-2 p-3 border border-neutral-300 rounded-lg max-h-32 overflow-y-auto">
                           {subjects.map((subject) => (
                             <button
                               key={subject}
                               type="button"
+                              aria-pressed={subjectsTaught.includes(subject)}
+                              aria-invalid={formErrors.subjectsTaught ? true : undefined}
                               onClick={() => toggleSubject(subject)}
                               className={cn(
                                 'px-2.5 py-1 text-xs rounded-full border transition-all',
@@ -1133,20 +1193,21 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                             </button>
                           ))}
                         </div>
-                        {formErrors.subjectsTaught && <p className="text-red-500 text-xs mt-1">{formErrors.subjectsTaught}</p>}
-                      </div>
+                        {formErrors.subjectsTaught && <p id={id + 'subjectsTaught-error'} className="text-red-700 text-xs mt-1">{formErrors.subjectsTaught}</p>}
+                      </fieldset>
 
                       <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
+                        <label htmlFor={id + 'yearsExperience'} className="block text-sm font-medium text-neutral-700 mb-1">
                           Years of Teaching Experience
                         </label>
                         <div className="relative">
                           <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
                           <select
+                            {...field('yearsExperience')}
                             value={yearsExperience}
                             onChange={(e) => setYearsExperience(e.target.value)}
                             className={cn(
-                              'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 appearance-none bg-white',
+                              'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900 appearance-none bg-white',
                               formErrors.yearsExperience ? 'border-red-300' : 'border-neutral-300'
                             )}
                           >
@@ -1158,21 +1219,22 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                             <option value="20+">20+ years</option>
                           </select>
                         </div>
-                        {formErrors.yearsExperience && <p className="text-red-500 text-xs mt-1">{formErrors.yearsExperience}</p>}
+                        {formErrors.yearsExperience && <p id={id + 'yearsExperience-error'} className="text-red-700 text-xs mt-1">{formErrors.yearsExperience}</p>}
                       </div>
 
                       <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
+                        <label htmlFor={id + 'qualifications'} className="block text-sm font-medium text-neutral-700 mb-1">
                           Qualifications (Optional)
                         </label>
                         <div className="relative">
                           <FileText className="absolute left-3 top-3 w-5 h-5 text-neutral-400" />
                           <textarea
+                            {...field('qualifications', false)}
                             value={qualifications}
                             onChange={(e) => setQualifications(e.target.value)}
                             placeholder="e.g., B.Ed Mathematics, M.A Education"
                             rows={2}
-                            className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 resize-none"
+                            className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900 resize-none"
                           />
                         </div>
                       </div>
@@ -1196,39 +1258,42 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                   {selectedRole === 'parent' && (
                     <>
                       <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
+                        <label htmlFor={id + 'phoneNumber'} className="block text-sm font-medium text-neutral-700 mb-1">
                           Phone Number
                         </label>
                         <div className="relative">
                           <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
                           <input
                             type="tel"
+                            {...field('phoneNumber')}
+                            autoComplete="tel"
                             value={phoneNumber}
                             onChange={(e) => setPhoneNumber(e.target.value)}
                             placeholder="e.g., 0244123456 or +233244123456"
                             className={cn(
-                              'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20',
+                              'w-full pl-10 pr-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900',
                               formErrors.phoneNumber ? 'border-red-300' : 'border-neutral-300'
                             )}
                           />
                         </div>
-                        {formErrors.phoneNumber && <p className="text-red-500 text-xs mt-1">{formErrors.phoneNumber}</p>}
+                        {formErrors.phoneNumber && <p id={id + 'phoneNumber-error'} className="text-red-700 text-xs mt-1">{formErrors.phoneNumber}</p>}
                         <p className="text-xs text-neutral-500 mt-1">We'll use this for important notifications about your ward</p>
                       </div>
 
                       <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
+                        <label htmlFor={id + 'parentInviteCode'} className="block text-sm font-medium text-neutral-700 mb-1">
                           Student Invite Code (Optional)
                         </label>
                         <div className="relative">
                           <Users className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
                           <input
                             type="text"
+                            {...field('parentInviteCode', false)}
                             value={parentInviteCode}
                             onChange={(e) => setParentInviteCode(e.target.value.toUpperCase())}
                             placeholder="e.g., ABC123"
                             maxLength={6}
-                            className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 uppercase"
+                            className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900 uppercase"
                           />
                         </div>
                         <p className="text-xs text-neutral-500 mt-1">
@@ -1344,7 +1409,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 

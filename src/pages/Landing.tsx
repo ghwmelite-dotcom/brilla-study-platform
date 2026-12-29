@@ -57,6 +57,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/utils';
 import { AuthModal } from '@/components/auth';
+import { isDataSaverEnabled } from '@/lib/dataSaver';
 import { communityStatsText, heroStatsText, usePublicStats } from '@/lib/publicStats';
 import {
   SITE_CONFIG,
@@ -82,10 +83,10 @@ function useScrollState() {
   useEffect(() => {
     const handleScroll = () => {
       const scrollY = window.scrollY;
-      setState({
-        isHeaderScrolled: scrollY > 50,
-        showFloatingCTA: scrollY > 500,
-      });
+      const isHeaderScrolled = scrollY > 50;
+      const showFloatingCTA = scrollY > 500;
+      setState(prev => prev.isHeaderScrolled === isHeaderScrolled && prev.showFloatingCTA === showFloatingCTA
+        ? prev : { isHeaderScrolled, showFloatingCTA });
     };
 
     // Initial check
@@ -154,6 +155,7 @@ function useMouseParallax(intensity = 0.02) {
   const rafId = useRef<number | null>(null);
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches || isDataSaverEnabled()) return;
     const handleMouseMove = (e: MouseEvent) => {
       const now = Date.now();
       // Throttle to max 60fps (16ms between updates)
@@ -744,7 +746,7 @@ export function LandingPage() {
 
   // Auto-cycle between all preview modes
   useEffect(() => {
-    if (!isAutoPlaying) return;
+    if (!isAutoPlaying || window.matchMedia('(prefers-reduced-motion: reduce)').matches || isDataSaverEnabled()) return;
 
     const interval = setInterval(() => {
       setAiPreviewMode(prev => {
@@ -787,7 +789,7 @@ export function LandingPage() {
   const audienceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
-    if (audiencePaused) return;
+    if (audiencePaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches || isDataSaverEnabled()) return;
     const interval = setInterval(() => {
       setActiveAudience(prev => (prev + 1) % audienceTabs.length);
     }, 6000);
@@ -1197,7 +1199,7 @@ export function LandingPage() {
               <div className="relative glass rounded-2xl border border-violet-400/20 shadow-2xl overflow-hidden">
                 {/* Header with mode toggle */}
                 <div className="bg-gradient-to-r from-violet-600 to-purple-600 p-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap gap-2 items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
                         {aiPreviewMode === 'chat' ? (
@@ -1226,9 +1228,11 @@ export function LandingPage() {
                       ].map(({ mode, icon: Icon, label }) => (
                         <button
                           key={mode}
+                          aria-label={label + ' preview'}
+                          aria-pressed={aiPreviewMode === mode}
                           onClick={() => handlePreviewModeChange(mode)}
                           className={cn(
-                            "px-2 sm:px-3 py-1 rounded-full text-xs font-medium transition-all flex items-center gap-1",
+                            "min-w-12 min-h-12 px-2 sm:px-3 py-1 rounded-full text-xs font-medium transition-all flex items-center justify-center gap-1",
                             aiPreviewMode === mode
                               ? "bg-white text-violet-600"
                               : "text-white/70 hover:text-white"
@@ -1379,9 +1383,9 @@ export function LandingPage() {
 
                       {/* Step navigation */}
                       <div className="absolute bottom-3 left-1/2 transform -translate-x-1/2 flex items-center gap-3">
-                        <button className="w-9 h-9 glass rounded-full flex items-center justify-center text-white/50 hover:text-white border border-white/10 hover:border-violet-400/30 transition-colors">
+                        <span aria-hidden="true" className="w-9 h-9 glass rounded-full flex items-center justify-center text-white/50 hover:text-white border border-white/10 hover:border-violet-400/30 transition-colors">
                           <ChevronLeft className="w-4 h-4" />
-                        </button>
+                        </span>
                         <div className="flex gap-1.5">
                           {[1, 2, 3, 4, 5].map((step) => (
                             <div
@@ -1393,9 +1397,9 @@ export function LandingPage() {
                             />
                           ))}
                         </div>
-                        <button className="w-9 h-9 glass rounded-full flex items-center justify-center text-white/50 hover:text-white border border-white/10 hover:border-violet-400/30 transition-colors">
+                        <span aria-hidden="true" className="w-9 h-9 glass rounded-full flex items-center justify-center text-white/50 hover:text-white border border-white/10 hover:border-violet-400/30 transition-colors">
                           <ChevronRight className="w-4 h-4" />
-                        </button>
+                        </span>
                       </div>
                     </div>
 
@@ -1403,9 +1407,9 @@ export function LandingPage() {
                     <div className="p-3 border-t border-white/10 bg-slate-900/50">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                          <button className="w-8 h-8 bg-emerald-500/20 hover:bg-emerald-500/30 rounded-lg flex items-center justify-center text-emerald-400 transition-colors">
+                          <span aria-hidden="true" className="w-8 h-8 bg-emerald-500/20 hover:bg-emerald-500/30 rounded-lg flex items-center justify-center text-emerald-400 transition-colors">
                             <Play className="w-4 h-4" />
-                          </button>
+                          </span>
                           <div className="text-xs text-white/50">0:45 / 2:30</div>
                         </div>
                         <div className="flex items-center gap-2">
@@ -1478,9 +1482,9 @@ export function LandingPage() {
                     <div className="p-3 border-t border-white/10 bg-slate-900/50">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                          <button className="w-10 h-10 bg-red-500/20 hover:bg-red-500/30 rounded-full flex items-center justify-center text-red-400 transition-colors ring-2 ring-red-500/50">
+                          <span aria-hidden="true" className="w-10 h-10 bg-red-500/20 hover:bg-red-500/30 rounded-full flex items-center justify-center text-red-400 transition-colors ring-2 ring-red-500/50">
                             <Mic className="w-5 h-5" />
-                          </button>
+                          </span>
                           <span className="text-sm text-white/70">Tap to speak</span>
                         </div>
                         <div className="flex items-center gap-2">
@@ -3439,7 +3443,7 @@ export function LandingPage() {
                           className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-white text-xs placeholder:text-white/30 focus:outline-none focus:border-pink-500/50"
                           disabled
                         />
-                        <button className="w-8 h-8 rounded-lg bg-pink-500 flex items-center justify-center text-white">
+                        <button disabled aria-label="Send message (preview)" className="w-8 h-8 rounded-lg bg-pink-500 flex items-center justify-center text-white">
                           <ArrowRight className="w-4 h-4" />
                         </button>
                       </div>

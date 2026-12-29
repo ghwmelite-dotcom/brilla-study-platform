@@ -21,7 +21,7 @@ vi.mock('@/components/library', async () => ({
   EditResourceModal: () => null,
 }));
 
-const locked = { id: 'bp12-bece_math-07-4', title: 'Advanced equations', resourceType: 'document', accessLevel: 'premium' };
+const locked = { id: 'bp12-bece_math-07-4', title: 'Advanced equations', resourceType: 'document', accessLevel: 'premium', thumbnailUrl: '/cover.webp' };
 const free = { id: 'bp12-bece_math-07-1', title: 'Simple equations', resourceType: 'document', accessLevel: 'free' };
 let root: Root;
 let el: HTMLDivElement;
@@ -112,6 +112,26 @@ it('routes locked cards to a server-approved sample without adding them to readi
   await click('Back to library');
   await click('Recently Viewed');
   expect(el.textContent).toContain('No recent resources');
+});
+
+it('respects live browser Save-Data without changing preferences or reloading the catalogue', async () => {
+  const connection = Object.assign(new EventTarget(), { saveData: true });
+  vi.stubGlobal('navigator', { connection });
+  localStorage.setItem('brilla:library-lite', '0');
+  await open();
+  expect(get).not.toHaveBeenCalledWith(expect.stringContaining('/featured'));
+  expect(el.querySelector('img')).toBeNull();
+  expect(el.querySelector('input:checked:disabled')).toBeTruthy();
+  expect(el.textContent).toContain(locked.title);
+  get.mockClear();
+  await act(async () => {
+    connection.saveData = false;
+    connection.dispatchEvent(new Event('change'));
+  });
+  expect(get).toHaveBeenCalledOnce();
+  expect(get).toHaveBeenCalledWith(expect.stringContaining('/featured'));
+  expect(el.querySelector('img[src="/cover.webp"]')?.getAttribute('loading')).toBe('lazy');
+  expect(localStorage.getItem('brilla:library-lite')).toBe('0');
 });
 
 it('does not interpret offline access failure as a premium denial', async () => {

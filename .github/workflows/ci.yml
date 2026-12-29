@@ -61,6 +61,7 @@ jobs:
       - name: Exercise public pages and synthetic student journeys offline
         run: |
           node scripts/qa-built-pages.mjs
+          node scripts/p184-mobile.mjs
           node scripts/qa-bundle-recovery.mjs
           node scripts/qa-growth-mobile.mjs
           node --experimental-strip-types scripts/p17-local.mjs --browser

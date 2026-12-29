@@ -178,13 +178,13 @@ export function ExamTypeSelector({
   }
 
   return (
-    <div className="space-y-3">
-      <label className="block text-sm font-medium text-neutral-700">
+    <fieldset className="space-y-3">
+      <legend className="block text-sm font-medium text-neutral-700">
         {isTeacher ? 'Exam Types You Teach' : 'Select Your Exam Type(s)'}
         {!isTeacher && selectedExamTypes.length > 1 && (
           <span className="ml-2 text-xs text-neutral-500">(Click star to set primary)</span>
         )}
-      </label>
+      </legend>
 
       <div className="space-y-2">
         {availableExamTypes.map((examTypeId) => {
@@ -198,21 +198,30 @@ export function ExamTypeSelector({
           return (
             <div
               key={examTypeId}
-              onClick={() => handleToggleExamType(examTypeId)}
-              className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
+              className={`relative p-3 rounded-lg border-2 transition-all ${
                 isSelected
                   ? `${config.selectedBg} ${config.selectedBorder}`
                   : `bg-white ${config.borderColor} hover:${config.bgColor}`
               }`}
             >
-              <div className="flex items-center gap-3">
+              <button
+                type="button"
+                aria-label={`Select ${config.name}: ${config.fullName}. ${config.description}`}
+                aria-pressed={isSelected}
+                aria-disabled={isSelected && selectedExamTypes.length === 1}
+                onClick={() => handleToggleExamType(examTypeId)}
+                className="absolute inset-0 w-full rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+              />
+              <div className="flex items-center gap-2">
+                <div aria-hidden="true" className="hidden sm:block">
                 <div className={`p-2 rounded-lg ${config.bgColor}`}>
                   <Icon className={`w-6 h-6 ${config.iconColor}`} />
                 </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
+                </div>
+                <div aria-hidden="true" className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className={`font-semibold ${config.textColor}`}>{config.name}</span>
-                    <span className="text-xs text-neutral-400">{config.fullName}</span>
+                    <span className="text-xs text-neutral-700">{config.fullName}</span>
                   </div>
                   <p className="text-sm text-neutral-500">{config.description}</p>
                 </div>
@@ -224,7 +233,9 @@ export function ExamTypeSelector({
                         e.stopPropagation();
                         handleSetPrimary(examTypeId);
                       }}
-                      className={`p-1.5 rounded-full transition-colors ${
+                      aria-label={`Primary exam: ${config.name}`}
+                      aria-pressed={isPrimary}
+                      className={`relative p-4 rounded-full transition-colors ${
                         isPrimary
                           ? 'bg-amber-100 text-amber-600'
                           : 'bg-neutral-100 text-neutral-400 hover:bg-amber-50 hover:text-amber-500'
@@ -256,6 +267,6 @@ export function ExamTypeSelector({
           You can switch between exams anytime.
         </p>
       )}
-    </div>
+    </fieldset>
   );
 }
