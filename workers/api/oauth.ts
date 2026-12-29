@@ -1,3 +1,4 @@
+import { houseId as canonicalHouse } from '../../shared/house';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { sign } from 'hono/jwt';
@@ -575,7 +576,7 @@ oauthApp.post('/google/callback', async (c) => {
     const schoolLevel = normalizeSchoolLevel(registrationData?.schoolLevel);
     const yearGroup = registrationData?.yearGroup || null;
     const schoolName = registrationData?.schoolName || null;
-    const house = registrationData?.house || null;
+    const house = canonicalHouse(registrationData?.house);
     const teacherLicenseNumber = registrationData?.teacherLicenseNumber || null;
     const subjectsTaught = registrationData?.subjectsTaught ? JSON.stringify(registrationData.subjectsTaught) : null;
     const yearsExperience = registrationData?.yearsExperience || null;

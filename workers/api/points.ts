@@ -44,7 +44,7 @@ const HOUSE_SOURCE_MAP: Partial<Record<PointSource, string>> = {
 };
 
 // house_points.period convention copied from index.ts /houses/points (YYYY-WW, week-of-month)
-function currentPeriod(): string {
+export function currentPeriod(): string {
   const now = new Date();
   const weekNum = Math.ceil((now.getDate() - now.getDay() + 1) / 7);
   return `${now.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
@@ -122,7 +122,7 @@ export async function awardPoints(db: D1Database, input: AwardInput): Promise<{ 
     // 3. House consistency: race score and house contribution can never visibly disagree.
     const houseSource = HOUSE_SOURCE_MAP[input.source];
     if (houseSource) {
-      const u = await db.prepare('SELECT house FROM users WHERE id = ?')
+      const u = await db.prepare('SELECT house FROM users WHERE id = ? AND house IN (SELECT id FROM houses)')
         .bind(input.userId).first<{ house: string | null }>();
       if (u?.house) {
         await db.prepare(`

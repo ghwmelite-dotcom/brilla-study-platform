@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Zap, Clock, ChevronRight, X } from 'lucide-react';
+import { Sparkles, Zap, Clock, X } from 'lucide-react';
 import { cn } from '@/utils';
-import { Button } from '@/components/common';
+
 import { useRewardStore, type DailyMultiplier } from '@/stores/rewardStore';
 
 interface DailyMultiplierBannerProps {
@@ -14,15 +14,11 @@ interface DailyMultiplierBannerProps {
 export function DailyMultiplierBanner({
   className,
   compact = false,
-  onClaim,
+
 }: DailyMultiplierBannerProps) {
-  const { dailyMultiplier, fetchDailyMultiplier, claimDailyMultiplier } = useRewardStore();
+  const dailyMultiplier = useRewardStore(s=>s.dailyMultiplier);
   const [timeRemaining, setTimeRemaining] = useState('');
   const [isDismissed, setIsDismissed] = useState(false);
-
-  useEffect(() => {
-    fetchDailyMultiplier();
-  }, [fetchDailyMultiplier]);
 
   // Update countdown timer
   useEffect(() => {
@@ -33,7 +29,7 @@ export function DailyMultiplierBanner({
       const expires = new Date(dailyMultiplier.expiresAt);
       const diff = expires.getTime() - now.getTime();
 
-      if (diff <= 0) {
+      if (!Number.isFinite(diff) || diff <= 0) {
         setTimeRemaining('Expired');
         return;
       }
@@ -54,14 +50,8 @@ export function DailyMultiplierBanner({
     return () => clearInterval(interval);
   }, [dailyMultiplier]);
 
-  const handleClaim = async () => {
-    const claimed = await claimDailyMultiplier();
-    if (claimed) {
-      onClaim?.(claimed);
-    }
-  };
-
-  if (!dailyMultiplier || isDismissed) return null;
+  if (!dailyMultiplier || isDismissed || !Number.isFinite(dailyMultiplier.multiplier) ||
+      !(Date.parse(dailyMultiplier.expiresAt)>Date.now()) || timeRemaining==='Expired') return null;
 
   const isClaimed = !!dailyMultiplier.claimedAt;
   const isExpired = new Date(dailyMultiplier.expiresAt) < new Date();
@@ -76,7 +66,7 @@ export function DailyMultiplierBanner({
   };
 
   const getAppliesText = () => {
-    if (dailyMultiplier.appliesTo === 'all') return 'all activities';
+    if (dailyMultiplier.appliesTo === 'all') return 'your next Quick Play quiz';
     if (dailyMultiplier.appliesTo === 'subject') return dailyMultiplier.targetName || 'a subject';
     if (dailyMultiplier.appliesTo === 'battles') return 'battles';
     return 'quizzes';
@@ -172,21 +162,11 @@ export function DailyMultiplierBanner({
               {/* Timer */}
               <div className="flex items-center gap-1.5 mt-2 text-white/70 text-sm">
                 <Clock className="w-4 h-4" />
-                <span>Expires in {timeRemaining}</span>
+                <span>{timeRemaining ? 'Expires in '+timeRemaining : 'Checking time…'}</span>
               </div>
             </div>
 
-            {/* Action */}
-            {!isClaimed && (
-              <Button
-                onClick={handleClaim}
-                variant="secondary"
-                className="!bg-white !text-neutral-900 hover:!bg-white/90 shadow-lg"
-              >
-                Claim Now
-                <ChevronRight className="w-4 h-4 ml-1" />
-              </Button>
-            )}
+            <span className="text-sm font-semibold">Applied automatically</span>
           </div>
         </div>
       </motion.div>

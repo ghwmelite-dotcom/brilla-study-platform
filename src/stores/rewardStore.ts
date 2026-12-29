@@ -126,7 +126,7 @@ interface RewardState {
 
   // Actions
   fetchDailyMultiplier: () => Promise<void>;
-  claimDailyMultiplier: () => Promise<DailyMultiplier | null>;
+
   fetchAvailableChests: () => Promise<void>;
   openMysteryChest: (chestId: string) => Promise<ChestReward | null>;
   fetchLuckyWheel: () => Promise<void>;
@@ -139,36 +139,13 @@ interface RewardState {
 }
 
 // Generate random multiplier
-function generateDailyMultiplier(): DailyMultiplier {
-  const multipliers = [1.5, 2, 2, 2, 2.5, 2.5, 3, 3, 5, 10];
-  const appliesOptions: DailyMultiplier['appliesTo'][] = ['all', 'subject', 'quiz_type', 'battles'];
-  const subjects = [
-    { id: 'mathematics', name: 'Mathematics' },
-    { id: 'english', name: 'English' },
-    { id: 'science', name: 'Integrated Science' },
-    { id: 'social', name: 'Social Studies' },
-  ];
-
-  const multiplier = multipliers[Math.floor(Math.random() * multipliers.length)];
-  const appliesTo = appliesOptions[Math.floor(Math.random() * appliesOptions.length)];
-
-  let targetId: string | undefined;
-  let targetName: string | undefined;
-
-  if (appliesTo === 'subject') {
-    const subject = subjects[Math.floor(Math.random() * subjects.length)];
-    targetId = subject.id;
-    targetName = subject.name;
-  }
-
-  return {
-    id: `mult_${Date.now()}`,
-    multiplier,
-    appliesTo,
-    targetId,
-    targetName,
-    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-  };
+export function activeMultiplier(value: unknown): DailyMultiplier | null {
+  if (!value || typeof value !== 'object') return null;
+  const m = value as Partial<DailyMultiplier> & {used?: boolean};
+  if (m.used || typeof m.multiplier !== 'number' || !Number.isFinite(m.multiplier) ||
+      m.multiplier <= 0 || typeof m.expiresAt !== 'string' || !(Date.parse(m.expiresAt)>Date.now())) return null;
+  return {id:m.id || m.expiresAt, multiplier:m.multiplier, expiresAt:m.expiresAt,
+    appliesTo:m.appliesTo || 'all',targetId:m.targetId,targetName:m.targetName};
 }
 
 const WHEEL_SEGMENT_COLORS = [
@@ -250,62 +227,11 @@ export const useRewardStore = create<RewardState>()(
       error: null,
 
       fetchDailyMultiplier: async () => {
-        set({ isLoading: true, error: null });
-
         try {
-          const response = await api.get<{ multiplier: DailyMultiplier }>('/rewards/daily-multiplier');
-
-          if (response.success && response.data) {
-            set({
-              dailyMultiplier: response.data.multiplier,
-              isLoading: false,
-            });
-          } else {
-            // Generate mock multiplier
-            const existing = get().dailyMultiplier;
-            if (!existing || new Date(existing.expiresAt) < new Date()) {
-              set({
-                dailyMultiplier: generateDailyMultiplier(),
-                isLoading: false,
-              });
-            } else {
-              set({ isLoading: false });
-            }
-          }
+          const response = await api.get<unknown>('/rewards/daily-multiplier');
+          set({dailyMultiplier: response.success ? activeMultiplier(response.data) : null});
         } catch {
-          const existing = get().dailyMultiplier;
-          if (!existing || new Date(existing.expiresAt) < new Date()) {
-            set({
-              dailyMultiplier: generateDailyMultiplier(),
-              isLoading: false,
-            });
-          } else {
-            set({ isLoading: false });
-          }
-        }
-      },
-
-      claimDailyMultiplier: async () => {
-        const { dailyMultiplier } = get();
-        if (!dailyMultiplier || dailyMultiplier.claimedAt) return null;
-
-        try {
-          await api.post('/rewards/daily-multiplier/claim');
-
-          const claimed = {
-            ...dailyMultiplier,
-            claimedAt: new Date().toISOString(),
-          };
-
-          set({ dailyMultiplier: claimed });
-          return claimed;
-        } catch {
-          const claimed = {
-            ...dailyMultiplier,
-            claimedAt: new Date().toISOString(),
-          };
-          set({ dailyMultiplier: claimed });
-          return claimed;
+          set({dailyMultiplier:null});
         }
       },
 
@@ -498,7 +424,7 @@ export const useRewardStore = create<RewardState>()(
     {
       name: 'brilla-rewards',
       partialize: (state) => ({
-        dailyMultiplier: state.dailyMultiplier,
+
         chestProgress: state.chestProgress,
         recentRewards: state.recentRewards,
       }),
