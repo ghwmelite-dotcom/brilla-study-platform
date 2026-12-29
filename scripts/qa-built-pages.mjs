@@ -3,7 +3,7 @@ import puppeteer from 'puppeteer-core';
 import {readFileSync,existsSync} from 'node:fs';
 import {extname,resolve,sep} from 'node:path';
 import assert from 'node:assert/strict';
-import {runMonitor} from './journey-target.mjs';
+import {checkBoth,runMonitor} from './journey-target.mjs';
 import {appendFileSync} from 'node:fs';
 
 const live=process.argv.includes('--public');
@@ -112,12 +112,19 @@ try {
 assert.deepEqual(failures,[]);
 }
 
-if(live){
-  const target=await runMonitor(check);
-  const report='All 24 public checks passed on '+target;
+function summarize(target,failure){
+  const report=(failure??'All 24 public checks passed')+' on '+target;
   console.log(report);
   if(process.env.GITHUB_STEP_SUMMARY){
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY,report+'\n'+
-      (target.endsWith('.pages.dev')?'Custom domain unverified: Cloudflare challenged this runner.\n':''));
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+report+'\n');
+  }
+}
+if(live){
+  if(process.env.GITHUB_EVENT_NAME==='workflow_dispatch'||process.argv.includes('--both')){
+    await checkBoth(check,summarize);
+  }else{
+    const target=await runMonitor(check);
+    if(target.endsWith('.pages.dev'))summarize('https://brillaprep.org','Cloudflare challenge; unverified');
+    summarize(target);
   }
 }else await check('https://qa.invalid');

@@ -14,7 +14,9 @@ concurrency:
 
 jobs:
   public-pages:
-    runs-on: ubuntu-latest
+    # Keep scheduled checks unchanged. Manual QA uses an isolated GitHub-hosted
+    # Windows VM with Chrome, never a contributor workstation or WAF exemption.
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'windows-2025' || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
