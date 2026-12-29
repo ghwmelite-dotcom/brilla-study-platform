@@ -1,3 +1,4 @@
+import { useAiTutorStore } from '@/stores/aiTutorStore';
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
@@ -527,7 +528,7 @@ export default function SyllabusBrowser() {
                     </div>
                   </button>
                   <button
-                    onClick={() => navigate('/ai-tutor')}
+                    onClick={() => useAiTutorStore.getState().openChat()}
                     className="w-full flex items-center gap-3 p-3 rounded-xl bg-purple-50 hover:bg-purple-100 transition-colors text-left"
                   >
                     <Brain className="w-5 h-5 text-purple-600" />

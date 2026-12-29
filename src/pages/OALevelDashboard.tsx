@@ -1,3 +1,4 @@
+import { useAiTutorStore } from '@/stores/aiTutorStore';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -764,9 +765,9 @@ export default function OALevelDashboard() {
                   <ChevronRight className="w-5 h-5 text-neutral-300" />
                 </Link>
 
-                <Link
-                  to="/ai-tutor"
-                  className="flex items-center gap-3 p-3 rounded-xl hover:bg-neutral-50 transition-colors group"
+                <button type="button"
+                  onClick={() => useAiTutorStore.getState().openChat()}
+                  className="w-full text-left flex items-center gap-3 p-3 rounded-xl hover:bg-neutral-50 transition-colors group"
                 >
                   <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center group-hover:bg-purple-200 transition-colors">
                     <Sparkles className="w-5 h-5 text-purple-600" />
@@ -776,7 +777,7 @@ export default function OALevelDashboard() {
                     <p className="text-xs text-neutral-500">Get instant help</p>
                   </div>
                   <ChevronRight className="w-5 h-5 text-neutral-300" />
-                </Link>
+                </button>
               </div>
             </div>
 
