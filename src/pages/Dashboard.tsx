@@ -1,5 +1,6 @@
 import {MinuteHub} from '@/components/dashboard/MinuteHub';
 import {DailyGoal, milestones} from '@/growth/DailyGoal';
+import { BrieSuggestion, drillPath, StudyBrief, useStudyPulse } from '@/growth/StudyBrief';
 import {recentExams,owner,validPath} from '@/lib/examRecovery';
 import {restoreCloud,syncExams,type RemoteExam} from '@/lib/examCloud';
 import {api} from '@/lib/api';
@@ -82,6 +83,9 @@ export function DashboardPage() {
   const { setupComplete, userSpecifications, fetchUserSpecifications } = useExamBoardStore();
   const examConfig = getExamConfig(currentExamType);
   const progress = useProgressStore();
+  const pulse = useStudyPulse(user?.role === 'student' && progress.ownerId === user.id &&
+    !progress.isLoading && !progress.error ? user.id : undefined, currentExamType);
+  const rec = pulse?.recommendation;
   const { fetchProgress, reset } = progress;
   useEffect(() => {
     if (user && user.role !== 'admin' && user.role !== 'parent') {
@@ -206,8 +210,8 @@ export function DashboardPage() {
   const weaknesses = getWeaknesses();
 
   const hasAttempts = totalQuestionsAttempted > 0;
-  const focus = hasAttempts ? weaknesses[0] : undefined;
-  const practicePath = focus
+  const focus = hasAttempts && !pulse ? weaknesses[0] : undefined;
+  const practicePath = rec ? drillPath(rec) : focus
     ? '/practice?' + new URLSearchParams({ topic: focus.topicId })
     : hasAttempts ? '/practice?mode=drill' : '/practice?mode=drill&count=5';
 
@@ -223,8 +227,11 @@ export function DashboardPage() {
       {student && (
         <section aria-labelledby="practice-next" className="rounded-xl bg-primary-50 p-4 sm:p-6">
           <h1 id="practice-next" className="font-display text-xl font-bold text-primary-700 break-words">
-            {focus ? `Revisit ${focus.name}` : hasAttempts ? 'Continue practicing' : 'Start your first practice session'}
+            {rec ? 'Today’s mission: ' + rec.topic : focus ? `Revisit ${focus.name}` : hasAttempts ? 'Continue practicing' : 'Start your first practice session'}
           </h1>
+          {rec && <p className="mt-2 text-primary-700">{rec.subject} · {rec.difficulty} · {rec.dueInDays
+            ? 'Review in ' + rec.dueInDays + (rec.dueInDays === 1 ? ' day' : ' days') + ' or practise early'
+            : 'Ready for review'}</p>}
           <p className="mt-2 text-primary-700">
             {hasAttempts
               ? `${totalCorrect} of ${totalQuestionsAttempted} correct overall. ${todayAttempted} answered today.`
@@ -232,12 +239,14 @@ export function DashboardPage() {
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
             <Link className="inline-flex min-h-12 items-center rounded-lg bg-primary px-4 font-semibold text-white hover:bg-primary-dark focus-visible:outline-offset-4" to={practicePath}>
-              {focus ? 'Practice this topic' : 'Choose a subject'}
+              {rec ? 'Practise ' + rec.count + (rec.count === 1 ? ' question' : ' questions') : focus ? 'Practice this topic' : 'Choose a subject'}
             </Link>
+            {rec && <BrieSuggestion rec={rec} owner={user.id}/>}
             <Link className="inline-flex min-h-12 items-center text-primary-700 underline" to="/practice">All practice modes</Link>
             <a href="#practice-milestones" className="inline-flex min-h-12 items-center text-primary-700 underline">Milestones</a>
           </div>
           <DailyGoal key={user.id} student={user.id} attempted={todayAttempted} correct={todayCorrect}/>
+          {pulse && <StudyBrief key={currentExamType} pulse={pulse} exam={examConfig.shortName}/>}
         </section>
       )}
       {/* Streak Warning Banner - Show when streak is at risk */}
@@ -328,7 +337,7 @@ export function DashboardPage() {
       {user.role==='student'&&import.meta.env.VITE_P17_ENABLED==='true'&&<MinuteHub key={'minute-'+user.id}/>}
       {/* Student Scout network - own aggregate referral performance only */}
       {import.meta.env.VITE_P104_CLASSES==='true'&&user.role==='student'&&<a className="block py-3 font-semibold text-emerald-800 underline" href="/class-practice">Enter a teacher’s practice code</a>}
-      {user.role === 'student' && <ExamDesk exam={currentExamType} student={user.id}/>}
+      {user.role === 'student' && <ExamDesk exam={currentExamType} student={user.id} hidePreview={Boolean(rec)}/>}
       {user.role === 'student' && <Revision key={user.id} id={user.id} />}
       {user.role === 'student' && <MistakeBank key={'review-'+user.id} />}
       {user.role === 'student' && <ScoutNetworkCard />}
