@@ -214,7 +214,8 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
 
   markAsRead: async (notificationId: string) => {
     try {
-      await api.post(`/notifications/${notificationId}/read`, {});
+      const response = await api.post(`/notifications/${notificationId}/read`, {});
+      if (!response.success || !get().notifications.some(n => n.id === notificationId && !n.isRead)) return;
       set((state) => ({
         notifications: state.notifications.map((n) =>
           n.id === notificationId ? { ...n, isRead: true } : n
@@ -228,7 +229,8 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
 
   markAllAsRead: async () => {
     try {
-      await api.post('/notifications/read-all', {});
+      const response = await api.post('/notifications/read-all', {});
+      if (!response.success) return;
       set((state) => ({
         notifications: state.notifications.map((n) => ({ ...n, isRead: true })),
         unreadCount: 0,
@@ -240,7 +242,8 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
 
   deleteNotification: async (notificationId: string) => {
     try {
-      await api.delete(`/notifications/${notificationId}`);
+      const response = await api.delete(`/notifications/${notificationId}`);
+      if (!response.success) return;
       const notification = get().notifications.find((n) => n.id === notificationId);
       set((state) => ({
         notifications: state.notifications.filter((n) => n.id !== notificationId),

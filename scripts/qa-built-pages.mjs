@@ -1,10 +1,11 @@
-// Smoke-test the production bundle without a server, profile or live traffic.
+// Offline by default. --public checks only public documents and static files.
 import puppeteer from 'puppeteer-core';
 import {readFileSync,existsSync} from 'node:fs';
 import {extname,resolve,sep} from 'node:path';
 import assert from 'node:assert/strict';
 
-const origin='https://qa.invalid';
+const live=process.argv.includes('--public');
+const origin=live?'https://brillaprep.org':'https://qa.invalid';
 const root=resolve('dist');
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.woff2':'font/woff2'};
 const browser=await puppeteer.launch({channel:'chrome',headless:true,args:['--disable-background-networking']});
@@ -14,10 +15,17 @@ try {
     const page=await browser.newPage();
     await page.setViewport({width,height:800});
     await page.setBypassServiceWorker(true);
+    await page.evaluateOnNewDocument(()=>{
+      delete Navigator.prototype.serviceWorker;
+    });
     await page.setRequestInterception(true);
     page.on('request',req=>{
       const url=new URL(req.url());
-      if(url.origin!==origin)return req.abort();
+      if(url.origin!==origin || req.method()!=='GET' || url.pathname.startsWith('/api/'))return req.abort();
+      if(live){
+        if(!['document','script','stylesheet','image','font','manifest'].includes(req.resourceType()))return req.abort();
+        return req.continue();
+      }
       const path=resolve(root,'.'+url.pathname);
       if(!path.startsWith(root+sep) && path!==root)return req.abort();
       if(req.isNavigationRequest())return req.respond({status:200,contentType:'text/html',body:readFileSync('dist/index.html')});
@@ -27,7 +35,16 @@ try {
       }
       return req.respond({status:200,contentType:types[extname(path)]||'application/octet-stream',body:readFileSync(path)});
     });
-    page.on('pageerror',err=> failures.push([width,new URL(page.url()).pathname,err.message.slice(0,90)]));
+    page.on('response',response=>{
+      const path=new URL(response.url()).pathname;
+      const type=response.headers()['content-type']?.split(';')[0].trim().toLowerCase();
+      if(response.status()===304)return;
+      if(response.status()>=400 || (/\.m?js$/.test(path) && !['application/javascript','text/javascript'].includes(type)) ||
+         (path.endsWith('.css') && type!=='text/css')){
+        failures.push([width,path,response.status(),type]);
+      }
+    });
+    page.on('pageerror',err=> failures.push([width,new URL(page.url()).pathname,err.name]));
     for(const route of ['/','/login','/register','/reset-password','/terms','/privacy','/readiness','/study-minute','/exam-countdown','/pricing','/library']){
       await page.goto(origin+route,{waitUntil:'networkidle2',timeout:20000});
       await page.waitForFunction(()=>sessionStorage.getItem('brilla_splash_shown')==='true' && !document.querySelector('#initial-loader') && document.body.innerText.trim().length>70,{timeout:10000});
