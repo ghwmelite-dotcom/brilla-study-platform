@@ -1,4 +1,16 @@
 import {MinuteHub} from '@/components/dashboard/MinuteHub';
+import {recentExams} from '@/lib/examRecovery';
+function ResumeExams({id}:{id:string}) {
+  const exams=recentExams(id);
+  if(!exams.length)return null;
+  return <section className="rounded-xl border border-primary/30 p-4">
+    <h2 className="font-semibold">Continue on this device</h2>
+    {exams.map(({path,saved})=><a key={path} href={path} className="flex flex-wrap items-center justify-between gap-2 min-h-12 text-primary underline">
+      Resume {path.startsWith('/exam/')?'practice':path.startsWith('/mock-')?'mock exam':'past paper'}
+      <span className="text-sm">{new Date(saved).toLocaleString()}</span>
+    </a>)}
+  </section>;
+}
 import { useState, useEffect } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import {
@@ -153,6 +165,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {user.role==='student' && <ResumeExams id={user.id}/>}
       {/* Streak Warning Banner - Show when streak is at risk */}
       {engagementStatus?.streakAtRisk && (
         <StreakWarningBanner />

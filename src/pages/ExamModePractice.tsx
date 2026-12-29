@@ -1,4 +1,6 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useLayoutEffect } from "react";
+import {checkpoint} from "@/lib/examRecovery";
+import {useAuthStore} from "@/stores/authStore";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { AlertCircle, Loader2, Sparkles } from "lucide-react";
 import { ExamLayout, ExamQuestionCard } from "@/components/exam";
@@ -78,7 +80,30 @@ interface PendingAttemptRequest {
   clientRequestId: string;
 }
 
-export default function ExamModePractice() {
+interface DrillDraft {
+  questions:Question[]; focusAreas:AdaptiveFocusArea[]; currentIndex:number;
+  answers:Record<string,string>; marked:string[]; results:PracticeResult[];
+  showFeedback:boolean; startTime:number; questionStartTime:number; clientRequestId:string;
+  pending:Record<string,PendingAttemptRequest>; exhausted:boolean; finishing:boolean;
+}
+function validDraft(value:unknown):value is DrillDraft {
+  const d=value as DrillDraft;
+  return !!d && Array.isArray(d.questions) && Number.isInteger(d.currentIndex) &&
+    !!d.questions[d.currentIndex] && d.questions.every(q=>q?.id && typeof q.questionText==='string') &&
+    Array.isArray(d.focusAreas) && Array.isArray(d.marked) && Array.isArray(d.results) &&
+    d.results.every(r=>r?.attemptId && r.questionId) && !!d.answers && !!d.pending &&
+    Number.isFinite(d.startTime) && Number.isFinite(d.questionStartTime) && !!d.clientRequestId;
+}
+export default function ExamModePractice(){
+  const {user}=useAuthStore();
+  const [params]=useSearchParams();
+  const path='/exam/practice'+(params.size?'?'+params.toString():'');
+  return <Drill key={JSON.stringify([user?.id,path])} id={user?.id} path={path}/>;
+}
+function Drill({id,path}:{id?:string;path:string}) {
+  const [store]=useState(()=>checkpoint(id,path));
+  const draft=validDraft(store.initial)?store.initial:null;
+  const [unsaved,warn]=useState(false);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const location = useLocation();
@@ -94,7 +119,7 @@ export default function ExamModePractice() {
 
   } = useUsageStore();
   const [blocked,setBlocked]=useState<Reason|null>(null);
-  const [exhausted,setExhausted]=useState(false);
+  const [exhausted,setExhausted]=useState(draft?.exhausted??false);
 
   // Get params from URL or state
   const mode = searchParams.get("mode") || "drill"; // drill, speed
@@ -105,33 +130,42 @@ export default function ExamModePractice() {
   const subject = searchParams.get("subject") || "all";
   const difficulty = searchParams.get("difficulty") || "all";
   const count = parseInt(searchParams.get("count") || "10", 10);
-  const passedQuestions = (location.state as { questions?: Question[] })
+  const passedQuestions = draft?.questions ?? (location.state as { questions?: Question[] })
     ?.questions;
 
   const [questions, setQuestions] = useState<Question[]>(passedQuestions || []);
-  const [focusAreas, setFocusAreas] = useState<AdaptiveFocusArea[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [answeredSet, setAnsweredSet] = useState<Set<string>>(new Set());
+  const [focusAreas, setFocusAreas] = useState<AdaptiveFocusArea[]>(draft?.focusAreas??[]);
+  const [currentIndex, setCurrentIndex] = useState(draft?.currentIndex??0);
+  const [answers, setAnswers] = useState<Record<string, string>>(draft?.answers??{});
+  const [answeredSet, setAnsweredSet] = useState<Set<string>>(new Set(draft?.results.map(r=>r.questionId)));
   const [markedForReview, setMarkedForReview] = useState<Set<string>>(
-    new Set(),
+    new Set(draft?.marked),
   );
-  const [results, setResults] = useState<PracticeResult[]>([]);
+  const [results, setResults] = useState<PracticeResult[]>(draft?.results??[]);
   const [isLoading, setIsLoading] = useState(!passedQuestions);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitAfterAnswer = useRef(false);
   const savingSession = useRef(false);
   const [isAnswerSubmitting, setIsAnswerSubmitting] = useState(false);
-  const [showFeedback, setShowFeedback] = useState(false);
-  const [attemptError, setAttemptError] = useState<string | null>(null);
+  const [showFeedback, setShowFeedback] = useState(draft?.showFeedback??false);
+  const [attemptError, setAttemptError] = useState<string | null>(draft?.pending[draft.questions[draft.currentIndex].id]?"Answer not yet confirmed.":null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [startTime] = useState(Date.now());
-  const [questionStartTime, setQuestionStartTime] = useState(Date.now());
-  const [clientRequestId] = useState(() => crypto.randomUUID());
+  const [startTime] = useState(draft?.startTime??Date.now());
+  const [questionStartTime, setQuestionStartTime] = useState(draft?.questionStartTime??Date.now());
+  const [clientRequestId] = useState(() => draft?.clientRequestId??crypto.randomUUID());
   const pendingAttemptRequests = useRef<Record<string, PendingAttemptRequest>>(
-    {},
+    draft?.pending??{},
   );
+  const finishing=useRef(draft?.finishing??false);
+  const snapshot=useCallback(():DrillDraft=>({
+    questions,focusAreas,currentIndex,answers,marked:[...markedForReview],results,showFeedback,
+    startTime,questionStartTime,clientRequestId,pending:pendingAttemptRequests.current,exhausted,
+    finishing:finishing.current
+  }),[questions,focusAreas,currentIndex,answers,markedForReview,results,showFeedback,startTime,questionStartTime,clientRequestId,exhausted]);
+  useLayoutEffect(()=>{
+    if(id && questions.length && !isLoading && !savingSession.current)warn(!store.write(snapshot()));
+  },[snapshot,id,isLoading,questions.length,store]);
 
   // Fetch daily usage on mount
   useEffect(() => {
@@ -232,6 +266,8 @@ export default function ExamModePractice() {
 
       const existingRequest =
         pendingAttemptRequests.current[currentQuestion.id];
+      if((finishing.current || (mode==="speed" && Date.now()>=startTime+count*10000))
+        && existingRequest?.answer!==answer)return;
       const pendingRequest =
         existingRequest?.answer === answer
           ? existingRequest
@@ -242,6 +278,7 @@ export default function ExamModePractice() {
               clientRequestId: crypto.randomUUID(),
             };
       pendingAttemptRequests.current[currentQuestion.id] = pendingRequest;
+      if(id)warn(!store.write({...snapshot(),answers:{...answers,[currentQuestion.id]:answer}}));
 
       setAttemptError(null);
       setIsAnswerSubmitting(true);
@@ -334,6 +371,7 @@ export default function ExamModePractice() {
     [
       currentQuestion,
       questionStartTime,
+      id,store,snapshot,answers,count,startTime,
       showFeedback,
       isAnswerSubmitting,
       mode,
@@ -385,7 +423,23 @@ export default function ExamModePractice() {
       return;
     }
 
+    const pendingIndex=questions.findIndex(q=>pendingAttemptRequests.current[q.id]);
+    if(pendingIndex>=0 && !exhausted){
+      setCurrentIndex(pendingIndex);
+      setShowFeedback(false);
+      setAttemptError("Confirm this answer before finishing.");
+      return;
+    }
+    if(!results.length){
+      if(mode==="speed" && Date.now()>=startTime+count*10000){
+        store.clear();
+        navigate("/practice");
+      }else setSubmitError("Check at least one answer before submitting.");
+      return;
+    }
     savingSession.current = true;
+    finishing.current=true;
+    if(id)warn(!store.write(snapshot()));
     setIsSubmitting(true);
     setSubmitError(null);
     const totalTime = Math.floor((Date.now() - startTime) / 1000);
@@ -424,6 +478,7 @@ export default function ExamModePractice() {
       }
 
       // Navigate only after the Worker confirms persistence.
+      store.clear();
       navigate("/practice/results", {
         state: {
           mode,
@@ -448,6 +503,7 @@ export default function ExamModePractice() {
   }, [
     isAnswerSubmitting,
     retryQuery,
+    id,store,snapshot,count,
     exhausted,
     review,
     startTime,
@@ -461,6 +517,13 @@ export default function ExamModePractice() {
     clientRequestId,
   ]);
 
+  const replay=useRef(draft?.finishing??false);
+  useEffect(()=>{
+    if(replay.current){
+      replay.current=false;
+      if(mode!=="speed" || Date.now()<startTime+count*10000)void handleSubmit();
+    }
+  },[handleSubmit,mode,startTime,count]);
   // The clock can expire before the final attempt ID arrives.
   useEffect(() => {
     if (!submitAfterAnswer.current || isAnswerSubmitting) return;
@@ -609,6 +672,7 @@ export default function ExamModePractice() {
       answeredQuestions={answeredByIndex}
       markedForReview={markedByIndex}
       timeLimit={mode === "speed" ? count * 10 : 0} // 10 seconds per question in speed mode
+      startedAt={startTime}
       onExit={handleExit}
       onSubmit={handleSubmit}
       onPrevious={handlePrevious}
@@ -621,6 +685,8 @@ export default function ExamModePractice() {
       ))}
       examType={mode === "speed" ? "speed" : "practice"}
     >
+      {unsaved && <p role="alert">Recovery unavailable. Keep this tab open and close other copies of this drill.</p>}
+      {draft && !unsaved && <p role="status" className="px-6 py-2">Practice restored on this device.</p>}
       {focusAreas.length > 0 && (
         <div
           className={cn(
@@ -646,6 +712,7 @@ export default function ExamModePractice() {
         questionText={currentQuestion.questionText}
         questionType={currentQuestion.questionType}
         onDraftChange={(value) => {
+          if(finishing.current || (mode==="speed" && Date.now()>=startTime+count*10000))return;
           setAttemptError(null);
           setAnswers((prev) => ({ ...prev, [currentQuestion.id]: value }));
         }}
@@ -673,8 +740,9 @@ export default function ExamModePractice() {
         timeLimit={
           mode === "speed" ? currentQuestion.timeLimit || 10 : undefined
         }
-        onTimeUp={mode === "speed" ? handleNext : undefined}
-        isSubmitting={isAnswerSubmitting || isSubmitting}
+        startedAt={questionStartTime}
+        onTimeUp={mode === "speed" && !attemptError && !isAnswerSubmitting ? handleNext : undefined}
+        isSubmitting={isAnswerSubmitting || isSubmitting || finishing.current || (mode==="speed" && Date.now()>=startTime+count*10000)}
       />
 
       {isAnswerSubmitting && (

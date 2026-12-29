@@ -33,6 +33,7 @@ export interface ExamLayoutProps {
   answeredQuestions: Set<string> | number;
   markedForReview?: Set<string>;
   timeLimit?: number; // in seconds, 0 = no limit
+  startedAt?:number;
   onExit: () => void;
   onSubmit: () => void;
   onPrevious?: () => void;
@@ -55,6 +56,7 @@ export function ExamLayout({
   answeredQuestions,
   markedForReview = new Set(),
   timeLimit = 0,
+  startedAt,
   onExit,
   onSubmit,
   onPrevious,
@@ -67,7 +69,7 @@ export function ExamLayout({
   showQuestionNav = true,
   examType = 'practice',
 }: ExamLayoutProps) {
-  const [timeRemaining, setTimeRemaining] = useState(timeLimit);
+  const [timeRemaining, setTimeRemaining] = useState(()=>startedAt===undefined?timeLimit:Math.max(0,timeLimit-Math.floor((Date.now()-startedAt)/1000)));
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -114,11 +116,11 @@ export function ExamLayout({
     if (!running) return;
 
     const interval = setInterval(() => {
-      setTimeRemaining(prev => Math.max(0, prev - 1));
+      setTimeRemaining(prev => Math.max(0,startedAt===undefined?prev-1:Math.min(prev,timeLimit-Math.floor((Date.now()-startedAt)/1000))));
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [running]);
+  }, [running,startedAt,timeLimit]);
 
   useEffect(() => {
     if (!timeLimit || timeRemaining !== 0 || expired.current) return;
@@ -290,7 +292,7 @@ export function ExamLayout({
 
               {/* Control buttons */}
               <div className="hidden lg:flex items-center gap-1">
-                {timeLimit > 0 && (
+                {timeLimit > 0 && startedAt===undefined && (
                   <button
                     onClick={() => setIsPaused(!isPaused)}
                     className={cn(
