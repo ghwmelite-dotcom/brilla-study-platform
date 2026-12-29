@@ -1,3 +1,5 @@
 database/migrations/*.sql text eol=lf
 database/rollbacks/*.sql text eol=lf
+database/manifests/**/*.json text eol=lf
+database/preflight/*.sql text eol=lf
 content/batches/*.json text eol=lf

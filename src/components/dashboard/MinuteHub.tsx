@@ -24,7 +24,7 @@ export function MinuteHub(){
     <header className="p-5 bg-primary text-white flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="font-display font-bold text-xl">Study Minute</h2>
       <p>{item ? item.exam+' · '+item.topic : 'One question a day'}</p></div>
-      {state&&<p>{state.streak} days in a row · {state.xp} XP</p>}
+      {state&&<p>{state.streak} {state.streak===1?'day':'days'} in a row · {state.xp} XP</p>}
     </header>
     <div className="p-4">
       {error&&<p role="alert">Progress unavailable. <button className={action} onClick={()=>load()}>Retry</button></p>}
@@ -45,7 +45,7 @@ export function MinuteHub(){
       {state&&<div className="border-t mt-3 pt-4 space-y-3">
         <h3 className="font-display font-semibold">Weekly challenge · practise on 5 days</h3>
         <progress className="w-full h-2 rounded-full overflow-hidden accent-primary [&::-webkit-progress-bar]:bg-neutral-100 [&::-webkit-progress-value]:bg-primary" aria-label="Weekly practice days" max={5} value={Math.min(5,state.week)}/>
-        <p>{state.week} days this week {state.week>=5?'· Goal reached':''} {state.rank?'· Rank '+state.rank:''}</p>
+        <p>{state.week} {state.week===1?'day':'days'} this week {state.week>=5?'· Goal reached':''} {state.rank?'· Rank '+state.rank:''}</p>
         <details><summary className="py-3 cursor-pointer font-semibold">Personalise practice and reminders</summary>
           <fieldset disabled={busy}>
             <legend>Choose your exam. We revisit subjects you missed.</legend>

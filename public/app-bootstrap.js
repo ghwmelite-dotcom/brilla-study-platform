@@ -2,6 +2,18 @@
 // script and the two inline `onload=` handler attributes so that
 // Content-Security-Policy script-src can drop 'unsafe-inline'.
 
+// Resolve the current route's landmark on activation, including after SPA navigation.
+var skipLink = document.getElementById('skip-link');
+if (skipLink) {
+  skipLink.addEventListener('click', function (event) {
+    var target = document.querySelector('main') || document.getElementById('root');
+    if (!target) return;
+    event.preventDefault();
+    if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
+    target.focus();
+  });
+}
+
 // Async stylesheet swaps (previously inline onload attributes)
 var fontLink = document.getElementById('google-fonts');
 if (fontLink) {

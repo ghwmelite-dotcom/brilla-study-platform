@@ -1,3 +1,4 @@
+import { SITE_CONFIG } from '@/config/landing';
 import { useState, useMemo } from 'react';
 import {
   Search,
@@ -341,7 +342,7 @@ export default function HelpCenter() {
         </button>
 
         <a
-          href="mailto:support@brilla.edu"
+          href={'mailto:' + SITE_CONFIG.supportEmail}
           className="flex items-center gap-4 p-4 bg-white border border-neutral-200 rounded-xl hover:border-primary/30 transition-colors group"
         >
           <div className="w-12 h-12 bg-neutral-100 rounded-xl flex items-center justify-center group-hover:bg-primary/10 transition-colors">
