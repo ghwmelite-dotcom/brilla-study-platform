@@ -127,7 +127,7 @@ it('shows accumulated progress and directs returning learners to weak topics', a
     ],
   }}));
   await renderDashboard();
-  for (const label of ['O/A Level Progress', '7/12 correct', '3/10', '2/5', 'Best: 6 days', '600 XP to next', 'Algebra', 'Geometry']) {
+  for (const label of ['O/A Level Progress', '7/12 correct', '3/5', '2 correct today', 'Best: 6 days', '600 XP to next', 'Algebra', 'Geometry','6/7 days in a row','12/50 questions']) {
     expect(container.textContent).toContain(label);
   }
   expect(container.textContent).not.toContain('No activity yet');

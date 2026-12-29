@@ -3,6 +3,7 @@ import {Link} from 'react-router-dom';
 import {MessagesSquare} from 'lucide-react';
 import {api} from '@/lib/api';
 import {daily} from '../../../shared/community-daily';
+import {track} from '@/growth/Visit';
 import type {MinuteState} from '../../../shared/minute';
 
 const action='inline-flex items-center min-h-12 px-2 font-semibold underline underline-offset-4';
@@ -58,7 +59,7 @@ export function MinuteHub(){
         {state.compete&&<div><h4 className="font-semibold">Leaderboard · correct first answers since Monday</h4>
           {state.leaders.length===0?'Be the first to practise.':state.leaders.map(l=><p key={l.score}>{l.score} correct · {l.players} {l.players===1?'student':'students'}</p>)}</div>}
         {state.suggest&&<p>Want more practice after a tricky week? <Link className={action} to="/practice">Keep practising free</Link>
-          <Link className={action} to="/pricing">Compare premium options</Link></p>}
+          <Link className={action} to="/pricing" onClick={()=>void track('pricing')}>Compare premium options</Link></p>}
       </div>}
       {busy&&<p role="status">Checking progress…</p>}
     </div>

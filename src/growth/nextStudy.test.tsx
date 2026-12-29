@@ -15,7 +15,8 @@ const gap={topic:'Ratio',topicId:'t',subjectId:'s',missed:2};
 const active={idle:0,paper:null};
 it('chooses one next step, keeps free study available and never links directly to checkout',()=>{
  expect(nextStudy({...active,idle:null},gap,0,undefined,'wassce')?.link).toContain('exam=WASSCE');
- expect(nextStudy({...active,idle:3},gap,4)?.link).toBe('/my-plan');
+ expect(nextStudy({...active,idle:3},undefined,4)?.link).toBe('/my-plan');
+ expect(nextStudy({...active,idle:3},gap,4)?.free).toBe('/my-plan');
  expect(nextStudy({...active,paper:'abc'},gap,4)?.link).toBe('/past-papers/results/abc');
  expect(nextStudy(active,gap,4)?.brie).toBe(true);
  expect(nextStudy(active,undefined,4)).toBeNull();
