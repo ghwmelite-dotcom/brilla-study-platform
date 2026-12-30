@@ -49,10 +49,10 @@ export const studyPlans = {
   ],
 } as const
 
-export type SearchPage = {path:string,title:string,description:string,heading:string}
+export type SearchPage = {path:string,title:string,description:string,heading:string,markup?:string,videoLinks?:string[]}
 export function searchPages(includeAgriculture:boolean):SearchPage[]{
   const base = [
-    ['/', 'BECE, WASSCE & NSMQ Practice Questions in Ghana', 'Practise for BECE, WASSCE and NSMQ with original questions and worked answers. Take a free check to see which topics to revise first.', 'What should you revise for your next exam?'],
+    ['/', 'Brilla Prep | BECE, WASSCE & NSMQ Practice in Ghana', 'Prepare for BECE, WASSCE and NSMQ in Ghana with free practice questions, step-by-step answers and short video lessons. Check what to revise first.', 'BECE, WASSCE and NSMQ practice for Ghana'],
     ['/readiness','Free Exam Readiness Test for Ghanaian Students','Choose your exam and subject, answer 10 free questions and see your score and revision topics. No account is needed to start.', 'What should you revise first?'],
     ['/bece-2027','BECE 2027 Ghana | Exam Dates & Practice Questions','Prepare for the BECE in Ghana. Check the exam window, work through Maths, English and Integrated Science examples and try a free quiz.', 'BECE 2027 preparation'],
     ['/wassce-2027','WASSCE 2027 Ghana | Exam Dates & Revision Guides','Plan WASSCE revision in Ghana. Check the latest exam window, practise Core Maths, English and science subjects and review worked solutions.', 'WASSCE 2027 preparation'],
@@ -61,7 +61,7 @@ export function searchPages(includeAgriculture:boolean):SearchPage[]{
     ['/study-minute','Study Minute | Daily Revision Question','Try a short revision question on Brilla Prep. Test yourself before revealing the answer and build a daily study habit.', 'Study Minute'],
     ['/pricing','Pricing and Student Plans in Ghana','Compare free practice with paid Brilla Prep study plans. Review current prices and features before choosing a subscription.', 'Brilla Prep pricing'],
     ['/tutors','Find a Tutor in Ghana','Search the Brilla Prep tutor directory by subject and find help with your revision in Ghana.', 'Find a tutor in Ghana'],
-  ].map(([path,title,description,heading])=>({path,title:title+' | Brilla Prep',description,heading}))
+  ].map(([path,title,description,heading])=>({path,title:path==='/'?title:title+' | Brilla Prep',description,heading}))
   const revision=visibleGuides(includeAgriculture).map(g=>({
     path:g.path,title:(g.title==='WASSCE Mathematics'?'WASSCE Core Maths':g.title)+' Practice Questions & Answers | Brilla Prep',
     heading:(g.title==='WASSCE Mathematics'?'WASSCE Core Maths':g.title)+' practice questions and answers',
@@ -80,11 +80,19 @@ export function pageFor(pathname:string,pages:SearchPage[]){
 
 export function structured(page:SearchPage){
   const home=origin+'/'
-  const brand={'@type':'Organization','@id':home+'#org',name:'Brilla Prep',url:home,logo:origin+'/icons/icon-512x512.png',sameAs:['https://www.youtube.com/@BrillaPrep']}
-  const graph:object[]=page.path==='/'?[brand,{'@type':'WebSite','@id':home+'#site',name:'Brilla Prep',alternateName:'BrillaPrep',url:home,publisher:{'@id':home+'#org'}}]:[]
+  const brand={'@type':'EducationalOrganization','@id':home+'#org',name:'Brilla Prep',alternateName:'BrillaPrep',description:page.description,areaServed:{'@type':'Country',name:'Ghana'},url:home,logo:origin+'/icons/icon-512x512.png',sameAs:['https://www.youtube.com/@BrillaPrep']}
+  const graph:object[]=page.path==='/'?[brand,{'@type':'WebSite','@id':home+'#site',name:'Brilla Prep',alternateName:['BrillaPrep','brillaprep.org'],inLanguage:'en-GH',url:home,publisher:{'@id':home+'#org'}}]:[]
   const crumbs=[['Brilla Prep',home]]
   const topic=topicFor(page.path)
-  if(topic){
+  if(page.videoLinks){
+    if(page.videoLinks.length){
+      crumbs.push(['Video revision lessons',origin+'/revision/videos/'])
+      graph.push({'@type':'LearningResource','@id':origin+page.path+'#lesson',name:page.heading,
+        url:origin+page.path,inLanguage:'en-GH',isAccessibleForFree:true,learningResourceType:'Worked example',
+        author:{'@type':'EducationalOrganization','@id':home+'#org',name:'Brilla Prep'},
+        subjectOf:page.videoLinks.map(url=>({'@type':'CreativeWork',url}))})
+    }
+  }else if(topic){
     if(topic.exam!=='NSMQ')crumbs.push([topic.exam+' 2027',origin+examPath(topic)])
     crumbs.push([topic.exam==='NSMQ'?'NSMQ speed round':topic.label,origin+parentPath(topic)])
     graph.push({'@type':'LearningResource','@id':origin+page.path+'#lesson',name:page.heading,

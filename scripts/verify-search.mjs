@@ -8,7 +8,10 @@ const documentFor = name => new JSDOM(read(name), { url: origin }).window.docume
 const sitemap = new JSDOM(read('sitemap.xml'), { contentType: 'text/xml' }).window.document
 const urls = [...sitemap.querySelectorAll('loc')].map(node => node.textContent)
 const paths = urls.map(url => new URL(url).pathname)
-const expected = ['/', '/readiness', '/exam-timetable', '/bece-2027', '/wassce-2027', '/nsmq', '/pricing', '/tutors', '/study-minute']
+const release = JSON.parse(read('revision-release.json'))
+assert.match(release.version, /^[a-f0-9]{64}$/)
+assert.equal(release.pages, paths.filter(path=>path.startsWith('/revision/videos/')).length)
+const expected = ['/revision/videos/', '/', '/readiness', '/exam-timetable', '/bece-2027', '/wassce-2027', '/nsmq', '/pricing', '/tutors', '/study-minute']
 assert.equal(new Set(paths).size, urls.length, 'Duplicate sitemap entry')
 for (const path of expected) assert(paths.includes(path), 'Missing ' + path)
 assert(paths.filter(p => p.startsWith('/revision/')).length >= 9)
@@ -16,7 +19,7 @@ assert(read('robots.txt').includes('Sitemap: ' + origin + '/sitemap.xml'))
 const live = process.env.VITE_DEPLOYMENT_TARGET === 'production' &&
   (!process.env.CF_PAGES_BRANCH || process.env.CF_PAGES_BRANCH === 'main')
 const links = new Map()
-const topicPages = paths.filter(path => /^\/revision\/[^/]+\/[^/]+\/$/.test(path))
+const topicPages = paths.filter(path => !path.startsWith('/revision/videos/') && /^\/revision\/[^/]+\/[^/]+\/$/.test(path))
 assert(topicPages.length >= 4, 'Missing topic lessons')
 const titles = new Set()
 const descriptions = new Set()
@@ -41,7 +44,21 @@ for (const url of urls) {
   titles.add(doc.title)
   descriptions.add(description)
   assert(one('#root main h1').textContent.trim(), path)
-  assert(doc.querySelector('script[type=module][src]'), path)
+  if(path.startsWith('/revision/videos/')) {
+    assert(!doc.querySelector('script[type=module][src]'), path)
+    if(path !== '/revision/videos/'){
+      assert(doc.querySelector('article details'), 'Missing worked answer ' + path)
+      assert(doc.querySelector('article a[href^="https://www.youtube.com/"]'), path)
+      assert(doc.querySelector('main a[href^="/readiness?"]'), path)
+    }
+  } else assert(doc.querySelector('script[type=module][src]'), path)
+  if(path==='/'){
+    const graph=JSON.parse(one('#brilla-schema').textContent)['@graph']
+    assert(graph.some(item=>item['@type']==='WebSite' && item.name==='Brilla Prep' && item.url===origin+'/'))
+    assert(graph.some(item=>item['@type']==='EducationalOrganization' && item.logo===origin+'/icons/icon-512x512.png'))
+    assert(one('link[rel=icon][sizes="192x192"]').href===origin+'/icons/icon-192x192.png')
+    assert(doc.title.startsWith('Brilla Prep | '))
+  }
   assert(JSON.parse(one('#brilla-schema').textContent)['@graph'].some(item => item['@type'] === 'WebPage' && item.url === url))
   if (topicPages.includes(path)) {
     assert.match(one('article a[href^="https://www.youtube.com/shorts/"]').href, /\/shorts\/[\w-]{11}$/)
