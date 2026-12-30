@@ -36,7 +36,7 @@ const profile: AffiliateProfile = {
     title: 'Scout',
     minReferrals: 0,
     maxReferrals: 5,
-    commissionRate: 0.25,
+    commissionRate: 0.20,
     badgeIcon: 'scout',
     badgeColor: 'primary',
     xpBonus: 0,
@@ -96,7 +96,7 @@ describe('affiliate onboarding', () => {
       }));
     });
 
-    expect(container.textContent).toContain('25% starting rate');
+    expect(container.textContent).toContain('20% starting rate');
     expect(container.textContent).toContain('100 reward points');
     expect(container.textContent).toContain('AMA123XY');
     expect(container.textContent).toContain('Keep referral opportunities within reach');

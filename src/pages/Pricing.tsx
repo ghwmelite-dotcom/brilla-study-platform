@@ -1,3 +1,4 @@
+import { commissionRange } from '@/config/landing';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Zap, Crown, ArrowRight, Clock, Gift, Sparkles, Building2 } from 'lucide-react';
@@ -442,8 +443,7 @@ export default function Pricing() {
         <div className="mt-16 bg-gradient-to-r from-primary to-accent rounded-2xl p-8 text-white text-center">
           <h2 className="text-2xl font-bold mb-4">Become a Brilla Ambassador</h2>
           <p className="text-white/90 mb-6 max-w-xl mx-auto">
-            Refer friends to Brilla and earn up to 50% commission on every subscription.
-            The more you share, the more you earn!
+            Earn {commissionRange} commission on each new referral’s first qualifying subscription payment. Your rate depends on your affiliate tier.
           </p>
           <button
             onClick={() => navigate('/affiliate')}
