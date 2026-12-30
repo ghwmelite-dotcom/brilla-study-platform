@@ -14,5 +14,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts","scripts/revisionPages.ts","shared/guides.ts","shared/readiness.ts","shared/readiness-extra.ts"]
+  "include": ["vite.config.ts","scripts/revisionPages.ts","shared/guides.ts","shared/searchPages.ts","shared/readiness.ts","shared/readiness-extra.ts"]
 }

@@ -1,34 +1,97 @@
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
-import {join} from 'node:path';
-import type {Plugin} from 'vite';
-import {guides} from '../shared/guides';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
+import {dirname,join} from 'node:path'
+import type {Plugin} from 'vite'
+import {examLinks,followUps,origin,searchPages,speedRound,studyPlans,structured,visibleGuides,type SearchPage} from '../shared/searchPages'
+
+const esc=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const link=(path:string,name:string)=>'<a href="'+esc(path)+'">'+esc(name)+'</a>'
+const practice=(exam:string,subject:string,quick=false)=>link('/readiness?exam='+exam+'&subject='+encodeURIComponent(subject)+(quick?'&quick=1':''),quick?'Try five free questions':'Try 10 free '+subject+' questions')
+const publicNav=[...examLinks,['/study-minute','Study Minute'],['/pricing','Pricing'],['/tutors','Find a tutor']]
+const nav='<nav aria-label="Study resources">'+publicNav.map(([path,label])=>link(path,label)).join(' · ')+'</nav>'
+
+function content(page:SearchPage,agriculture:boolean){
+ const guides=visibleGuides(agriculture)
+ const guide=guides.find(g=>g.path===page.path)
+ const related=(exam:string)=>'<nav>'+guides.filter(g=>g.exam===exam&&g!==guide).map(g=>link(g.path,g.subject+' practice')).join(' · ')+'</nav>'
+ let body='<p>'+esc(page.description)+'</p>'
+ if(guide){
+  const [question,answer,tip]=followUps[guide.slug]
+  body='<h2>'+esc(guide.question)+'</h2><p>'+esc(guide.answer)+' '+esc(guide.reason)+'</p><p>'+esc(tip)+'</p>'+
+    '<h2>'+esc(question)+'</h2><p>'+esc(answer)+'</p>'+practice(guide.exam,guide.subject,true)+related(guide.exam)
+ }else if(page.path==='/nsmq'){
+  body='<p>National Science and Maths Quiz practice. Give yourself 10 seconds for each original question.</p>'+
+   speedRound.map(([subject,q,a])=>'<h2>'+subject+'</h2><p>'+esc(q)+'</p><details><summary>Show answer and reasoning</summary><p>'+esc(a)+'</p></details>'+practice('NSMQ',subject)).join('')
+ }else if(page.path==='/'||page.path==='/readiness'){
+  body+='<h2>Choose your exam</h2><ul>'+['BECE','WASSCE','NSMQ'].map(exam=>'<li>'+link('/readiness?exam='+exam,exam+' readiness check')+'</li>').join('')+'</ul>'
+ }else if(['/bece-2027','/wassce-2027','/exam-timetable'].includes(page.path)){
+  for(const exam of ['BECE','WASSCE'] as const){
+   if(page.path==='/exam-timetable'||page.path==='/'+exam.toLowerCase()+'-2027'){
+    body+='<h2>'+exam+' practice questions and worked answers</h2>'+related(exam)
+    if(page.path!=='/exam-timetable'){
+     const plan=studyPlans[exam==='BECE'?'bece':'wassce']
+     body+='<h2>How to revise for '+exam+'</h2><ol>'+plan.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol>'
+    }
+   }
+  }
+  body+='<p>The window start may differ from your first paper. Check individual paper dates with your school.</p>'
+ }
+ return '<main id="main-content" class="search-copy">'+link('/','Brilla Prep')+'<h1>'+esc(page.heading)+'</h1>'+body+nav+'</main>'
+}
+
+const slot=/<!-- brilla-root-start -->[\s\S]*?<!-- brilla-root-end -->/
+const style='<style>.search-copy{max-width:52rem;margin:0 auto;padding:2rem 1.25rem;color:#102f26;background:white;line-height:1.6;font-family:system-ui,sans-serif}.search-copy h1{font-size:2rem;font-weight:800;line-height:1.2;margin:1rem 0}.search-copy h2{font-size:1.25rem;font-weight:700;margin:1rem 0}.search-copy a{color:#006442;text-decoration:underline;display:inline-block;padding:.6rem .25rem}.search-copy nav{margin-top:1rem}</style>'
+function render(index:string,page:SearchPage,agriculture:boolean,production:boolean){
+ const canonical=origin+page.path
+ const extra='<link rel="canonical" href="'+canonical+'">\n<script type="application/ld+json" id="brilla-schema">'+
+   JSON.stringify(structured(page)).replaceAll('<','\\u003c')+'</script>'
+ const html=index.replace(/<title>.*?<\/title>/,()=>'<title>'+esc(page.title)+'</title>'+extra+style)
+  .replace(/(<meta (?:name|property)="(?:(?:og|twitter):)?(description|url|title)" content=")[^"]*/g,(_,prefix,key)=>prefix+esc(key==='url'?canonical:key==='title'?page.title:page.description))
+  .replace('content="noindex,follow"',production?'content="index,follow,max-image-preview:large"':'content="noindex,follow"')
+  .replace(slot,()=>'<div id="root">'+content(page,agriculture)+'</div>')
+ if(!html.includes('brilla-schema')||!html.includes('class="search-copy"')||!html.includes('type="module"'))throw Error('Unexpected page shell for '+page.path)
+ return html
+}
 
 export function revisionPages():Plugin{
- let enabled=false;
+ let agriculture=false,production=false
  return {name:'revision-pages',apply:'build',
- configResolved(config){enabled=config.env.VITE_P101_GUIDES==='true'},
+ configResolved(config){
+  agriculture=config.env.VITE_P101_GUIDES==='true'
+  production=config.env.VITE_DEPLOYMENT_TARGET==='production'&&(!process.env.CF_PAGES_BRANCH||process.env.CF_PAGES_BRANCH==='main')
+ },
  writeBundle(options){
-   if(!enabled||!options.dir)return;
-   const root=options.dir;
-   const index=readFileSync(join(root,'index.html'),'utf8');
-   const sitemap=join(root,'sitemap.xml');
-   const urls=[];
-   for(const g of guides){
-     const canonical='https://brillaprep.org'+g.path;
-     const title=g.title+' practice questions and answers | BrillaPrep';
-     const description=g.question+' See the worked answer and try five free questions for 2027 revision.';
-     const links=guides.filter(p=>p.exam===g.exam&&p!==g).map(p=>'<a href="'+p.path+'">'+p.subject+'</a>').join(' · ');
-     const content='<main><h1>'+g.title+' practice questions and answers</h1><h2>'+g.question+'</h2><p>'+g.answer+'</p><p>'+g.reason+'</p><a href="/readiness?quick=1&amp;exam='+g.exam+'&amp;subject='+encodeURIComponent(g.subject)+'">Try five free questions</a><nav>'+links+'</nav></main>';
-     const html=index.replace(/<title>.*?<\/title>/,'<title>'+title+'</title><link rel="canonical" href="'+canonical+'">')
-       .replace(/(<meta (?:name|property)="(?:(?:og|twitter):)?(description|url|title)" content=")[^"]*/g,(_,prefix,key)=>prefix+(key==='url'?canonical:key==='title'?title:description))
-       .replace(/<div id="root">[\s\S]*?<\/div>\s*<script type="module"/,'<div id="root">'+content+'</div><script type="module"');
-     const page=html.includes(content)?html:html.replace(/<div id="root">[\s\S]*?<\/div>\s*<!-- Service Worker/,'<div id="root">'+content+'</div><!-- Service Worker');
-     if(!page.includes(content)||!page.includes('type="module"'))throw Error('Unexpected SPA shell');
-     const dir=join(root,'revision',g.slug);
-     mkdirSync(dir,{recursive:true});
-     writeFileSync(join(dir,'index.html'),page);
-     urls.push('<url><loc>'+canonical+'</loc></url>');
-   }
-   writeFileSync(sitemap,readFileSync(sitemap,'utf8').replace('</urlset>',urls.join('\n')+'\n</urlset>'));
- }};
+  if(!options.dir)throw Error('Missing site output')
+  const out=options.dir
+  const write=(name:string,value:string)=>{
+   const dest=join(out,name)
+   mkdirSync(dirname(dest),{recursive:true})
+   writeFileSync(dest,value)
+  }
+  const index=readFileSync(join(out,'index.html'),'utf8')
+  const pages=searchPages(agriculture)
+  for(const page of pages){
+    const filename=page.path.slice(1)+(page.path.endsWith('/')?'index.html':'.html')
+    write(filename,render(index,page,agriculture,production))
+  }
+  // Keep countdown bookmarks and queries alive, with one canonical timetable.
+  write('exam-countdown.html',render(index,pages.find(p=>p.path==='/exam-timetable')!,agriculture,production))
+  write('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
+    pages.map(p=>'  <url><loc>'+esc(origin+p.path)+'</loc></url>').join('\n')+'\n</urlset>\n')
+  // Only known application routes get the client shell. Misspelled links must return a real 404.
+  const app=readFileSync('src/App.tsx','utf8')
+  const [main,admin]=app.split('path="admin"')
+  if(!admin)throw Error('Check admin routes')
+  const paths=(source:string,prefix='')=>[...source.matchAll(/\bpath="([^"]+)"/g)]
+    .map(m=>prefix+'/'+m[1].replace(/^\//,'')).filter(p=>!p.includes('*'))
+  const routes=new Set([...paths(main),'/admin',...paths(admin,'/admin'),'/q/:code'])
+  const rewrites:string[]=[]
+  for(const path of routes){
+   if(path==='/revision/:slug'||pages.some(p=>p.path===path))continue
+   if(path.includes(':'))rewrites.push(path+' /app-shell 200')
+   else write(path.slice(1)+'.html',index)
+  }
+  write('app-shell.html',index)
+  write('_redirects',rewrites.join('\n')+'\n')
+  write('404.html','<!doctype html><html lang="en-GH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Page not found | Brilla Prep</title>'+style+'</head><body><main class="search-copy">'+link('/','Brilla Prep')+'<h1>Page not found</h1><p>Check the link or choose an exam to continue.</p>'+nav+'</main></body></html>')
+ }}
 }
