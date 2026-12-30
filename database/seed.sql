@@ -48,11 +48,11 @@ ON CONFLICT(id) DO NOTHING;
 -- AFFILIATE_TIERS (5 rows)
 -- =============================================
 INSERT INTO "affiliate_tiers" (id, name, title, min_referrals, max_referrals, commission_rate, badge_icon, badge_color, xp_bonus, perks, created_at) VALUES
-('tier_ambassador', 'ambassador', 'Ambassador', 16, 30, 0.4, '🛡️', '#8B5CF6', 1500, '["Featured on leaderboard", "Early campaign access", "Custom referral page"]', '2026-08-04T00:00:00.000Z'),
-('tier_champion', 'champion', 'Champion', 6, 15, 0.3, '⚔️', '#3B82F6', 500, '["Priority support", "Weekly payouts", "Exclusive challenges"]', '2026-08-04T00:00:00.000Z'),
-('tier_elite', 'elite', 'Brilla Elite', 51, NULL, 0.5, '💎', '#EC4899', 5000, '["All Legend perks", "Revenue share bonuses", "Exclusive events", "Merchandise"]', '2026-08-04T00:00:00.000Z'),
-('tier_legend', 'legend', 'Legend', 31, 50, 0.5, '👑', '#F59E0B', 3000, '["VIP support", "Instant payouts", "Bonus multipliers"]', '2026-08-04T00:00:00.000Z'),
-('tier_scout', 'scout', 'Scout', 0, 5, 0.25, '🔰', '#10B981', 0, '["Basic referral tracking", "Monthly payouts"]', '2026-08-04T00:00:00.000Z')
+('tier_ambassador', 'ambassador', 'Ambassador', 16, 30, 0.3, '🛡️', '#8B5CF6', 1500, '["Featured on leaderboard", "Early campaign access", "Custom referral page"]', '2026-08-04T00:00:00.000Z'),
+('tier_champion', 'champion', 'Champion', 6, 15, 0.25, '⚔️', '#3B82F6', 500, '["Priority support", "Weekly payouts", "Exclusive challenges"]', '2026-08-04T00:00:00.000Z'),
+('tier_elite', 'elite', 'Brilla Elite', 51, NULL, 0.4, '💎', '#EC4899', 5000, '["All Legend perks", "Revenue share bonuses", "Exclusive events", "Merchandise"]', '2026-08-04T00:00:00.000Z'),
+('tier_legend', 'legend', 'Legend', 31, 50, 0.35, '👑', '#F59E0B', 3000, '["VIP support", "Instant payouts", "Bonus multipliers"]', '2026-08-04T00:00:00.000Z'),
+('tier_scout', 'scout', 'Scout', 0, 5, 0.2, '🔰', '#10B981', 0, '["Basic referral tracking", "Monthly payouts"]', '2026-08-04T00:00:00.000Z')
 ON CONFLICT(id) DO NOTHING;
 
 -- =============================================

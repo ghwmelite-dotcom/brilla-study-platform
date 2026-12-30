@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, Copy, Medal, Sparkles, Users, WalletCards } from 'lucide-react';
+import { AFFILIATE_CONFIG } from '@/config/landing';
 import type { AffiliateProfile } from '@/types';
 import { ReferralEmailConsentCard } from '@/components/affiliate/ReferralEmailConsentCard';
 
@@ -15,7 +16,7 @@ export function AffiliateOnboardingSpotlight({
   onExplore,
 }: AffiliateOnboardingSpotlightProps) {
   const [copied, setCopied] = useState(false);
-  const commissionRate = Math.round((profile?.tier.commissionRate ?? 0.25) * 100);
+  const commissionRate = profile ? Math.round(profile.tier.commissionRate * 100) : AFFILIATE_CONFIG.minCommission;
 
   useEffect(() => {
     setCopied(false);
@@ -74,7 +75,7 @@ export function AffiliateOnboardingSpotlight({
           <WalletCards className="mb-2 h-5 w-5 text-accent" aria-hidden="true" />
           <h4 className="text-sm font-semibold text-neutral-900">{commissionRate}% starting rate</h4>
           <p className="mt-1 text-xs leading-5 text-neutral-600">
-            Earn commission when an eligible referral buys a subscription.
+            Earn commission on a new referral’s first qualifying subscription payment.
           </p>
         </article>
         <article className="rounded-xl border border-neutral-200 bg-white p-3">
