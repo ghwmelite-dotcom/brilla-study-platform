@@ -51,6 +51,7 @@ const AdminDashboard = lazyWithRetry(() => import('@/pages/AdminDashboard'));
 const ClassPractice = import.meta.env.VITE_P104_CLASSES==='true' ? lazyWithRetry(() => import('./growth/ClassPractice')) : null;
 const FamilyProgress = import.meta.env.VITE_P103_REPORTS==='true' ? lazyWithRetry(() => import('./growth/ProgressReport')) : null;
 const Guide = lazyWithRetry(() => import('./growth/Guide'));
+const TopicPage = lazyWithRetry(() => import('./growth/TopicPage'));
 const SpeedRound = lazyWithRetry(() => import('./growth/SpeedRound'));
 const Sponsor = lazyWithRetry(() => import('./growth/Sponsor'));
 const Readiness = lazyWithRetry(() => import('./growth/Readiness'));
@@ -305,6 +306,7 @@ function App() {
         {/* Auth routes (no layout) */}
         <Route path="/study-minute" element={<LazyPage><StudyMinute/></LazyPage>} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/revision/:guide/:topic" element={<LazyPage><TopicPage /></LazyPage>} />
         <Route path="/revision/:slug" element={<LazyPage><Guide /></LazyPage>} />
         <Route path="/nsmq" element={<LazyPage><SpeedRound /></LazyPage>} />
         {ClassPractice&&<Route path="/class-practice" element={<LazyPage><ClassPractice /></LazyPage>} />}

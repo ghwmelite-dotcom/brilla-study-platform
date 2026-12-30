@@ -1,3 +1,4 @@
+import {TopicLinks} from './TopicLinks'
 import {Link,useParams} from 'react-router-dom';
 import {visibleGuides,followUps} from '../../shared/searchPages';
 import {track} from './Visit';
@@ -32,6 +33,7 @@ export default function Guide(){
        <p>{solution}</p>
      </details>
    </section>
+   <TopicLinks guide={g.slug} />
    <p>Try five original questions without signing up. Check your score and review the answers. These are independent practice exercises.</p>
    <Link className="inline-block rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white" onClick={()=>void track('guide_start',false,g.subject)} to={'/readiness?'+query}>Try five free questions</Link>
    <nav aria-label="More subjects" className="flex flex-wrap gap-x-5 border-t border-slate-300">{guides.filter(x=>x.exam===g.exam&&x!==g).map(x=><a key={x.slug} className="py-3 text-emerald-800 underline" href={x.path+location.search}>{x.subject}</a>)}</nav>

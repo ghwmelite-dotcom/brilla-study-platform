@@ -1,5 +1,9 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {dirname,join} from 'node:path'
+import {createElement} from 'react'
+import {renderToStaticMarkup} from 'react-dom/server'
+import {TopicArticle} from '../src/growth/TopicArticle'
+import {topicFor,topicPath,topics} from '../shared/revisionTopics'
 import type {Plugin} from 'vite'
 import {examLinks,followUps,origin,searchPages,speedRound,studyPlans,structured,visibleGuides,type SearchPage} from '../shared/searchPages'
 
@@ -10,6 +14,8 @@ const publicNav=[...examLinks,['/study-minute','Study Minute'],['/pricing','Pric
 const nav='<nav aria-label="Study resources">'+publicNav.map(([path,label])=>link(path,label)).join(' · ')+'</nav>'
 
 function content(page:SearchPage,agriculture:boolean){
+ const topic=topicFor(page.path)
+ if(topic)return renderToStaticMarkup(createElement(TopicArticle,{topic}))
  const guides=visibleGuides(agriculture)
  const guide=guides.find(g=>g.path===page.path)
  const related=(exam:string)=>'<nav>'+guides.filter(g=>g.exam===exam&&g!==guide).map(g=>link(g.path,g.subject+' practice')).join(' · ')+'</nav>'
@@ -35,6 +41,9 @@ function content(page:SearchPage,agriculture:boolean){
   }
   body+='<p>The window start may differ from your first paper. Check individual paper dates with your school.</p>'
  }
+ const lessons=topics.filter(t=>guide?t.guide===guide.slug:
+   page.path==='/nsmq'?t.exam==='NSMQ':t.exam!=='NSMQ'&&(page.path==='/exam-timetable'||page.path==='/'+t.exam.toLowerCase()+'-2027'))
+ if(lessons.length)body+='<nav><h2>Revise with a video</h2>'+lessons.map(t=>link(topicPath(t),t.name)).join(' | ')+'</nav>'
  return '<main id="main-content" class="search-copy">'+link('/','Brilla Prep')+'<h1>'+esc(page.heading)+'</h1>'+body+nav+'</main>'
 }
 
@@ -48,7 +57,7 @@ function render(index:string,page:SearchPage,agriculture:boolean,production:bool
   .replace(/(<meta (?:name|property)="(?:(?:og|twitter):)?(description|url|title)" content=")[^"]*/g,(_,prefix,key)=>prefix+esc(key==='url'?canonical:key==='title'?page.title:page.description))
   .replace('content="noindex,follow"',production?'content="index,follow,max-image-preview:large"':'content="noindex,follow"')
   .replace(slot,()=>'<div id="root">'+content(page,agriculture)+'</div>')
- if(!html.includes('brilla-schema')||!html.includes('class="search-copy"')||!html.includes('type="module"'))throw Error('Unexpected page shell for '+page.path)
+ if(!html.includes('brilla-schema')||!html.includes('<main id="main-content"')||!html.includes('type="module"'))throw Error('Unexpected page shell for '+page.path)
  return html
 }
 
@@ -86,7 +95,7 @@ export function revisionPages():Plugin{
   const routes=new Set([...paths(main),'/admin',...paths(admin,'/admin'),'/q/:code'])
   const rewrites:string[]=[]
   for(const path of routes){
-   if(path==='/revision/:slug'||pages.some(p=>p.path===path))continue
+   if(path.startsWith('/revision/:')||pages.some(p=>p.path===path))continue
    if(path.includes(':'))rewrites.push(path+' /app-shell 200')
    else write(path.slice(1)+'.html',index)
   }

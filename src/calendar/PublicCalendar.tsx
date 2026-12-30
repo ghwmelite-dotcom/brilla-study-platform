@@ -1,3 +1,4 @@
+import {TopicLinks} from '../growth/TopicLinks'
 import {Link,useLocation} from 'react-router-dom';
 import {displayDate,timing,type Schedule} from '../../shared/calendar';
 import {QuickStart} from '../growth/QuickStart';
@@ -32,6 +33,7 @@ export default function PublicCalendar(){
  <Countdown schedule={s} today={today}/>
  <h2 className="mt-4 text-lg font-bold">{s.exam.toUpperCase()} practice questions and worked answers</h2>
  <nav aria-label={s.exam+' practice guides'} className="flex flex-wrap gap-x-5">{guides.filter(g=>g.exam.toLowerCase()===s.exam).map(g=><a className="py-3 underline" key={g.slug} href={g.path+search}>{g.subject} practice</a>)}</nav>
+ <TopicLinks exam={s.exam.toUpperCase()}/>
  {selected&&<div className="my-4 rounded-xl bg-emerald-50 p-5">
    <h2 className="text-lg font-bold text-emerald-950">How to revise for {s.exam.toUpperCase()}</h2>
    <ol className="mt-3 list-decimal space-y-3 pl-5">{studyPlans[s.exam].map(line=><li key={line}>{line}</li>)}</ol>
