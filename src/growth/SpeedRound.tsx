@@ -1,0 +1,33 @@
+import {Link} from 'react-router-dom'
+import {speedRound} from '../../shared/searchPages'
+
+export default function SpeedRound(){
+  const ref=new URLSearchParams(location.search).get('ref')
+  return <main id="main-content" className="min-h-screen bg-slate-50 px-5 py-10 text-slate-900">
+    <article className="mx-auto max-w-3xl space-y-6">
+      <Link to="/" className="font-bold text-emerald-800 underline">Brilla Prep</Link>
+      <header className="rounded-2xl bg-emerald-950 p-6 text-white">
+        <p className="font-semibold text-amber-300">National Science and Maths Quiz</p>
+        <h1 className="my-3 font-display text-4xl font-bold">NSMQ speed round</h1>
+        <p>Give yourself 10 seconds per question. Say your answer aloud, including the units, then check the working. Score one point per correct answer.</p>
+      </header>
+      {speedRound.map(([subject,question,answer],i)=>{
+        const params=new URLSearchParams({exam:'NSMQ',subject})
+        if(ref&&/^[\w-]{1,64}$/.test(ref))params.set('ref',ref)
+        return <section key={subject} className="rounded-2xl border border-slate-200 bg-white p-6">
+          <h2 className="font-bold text-emerald-800">{i+1} / 4 · {subject}</h2>
+          <p className="my-4 text-xl font-semibold">{question}</p>
+          <details className="border-t border-slate-200">
+            <summary className="cursor-pointer py-3 font-bold text-emerald-800">Show answer and reasoning</summary>
+            <p>{answer}</p>
+          </details>
+          <Link className="mt-3 inline-block rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white" to={'/readiness?'+params}>Try 10 free {subject} questions</Link>
+        </section>
+      })}
+      <p>These are original Brilla Prep exercises for independent NSMQ training.</p>
+      <nav className="flex flex-wrap gap-5 font-semibold text-emerald-800 underline">
+        <Link to="/bece-2027">BECE revision</Link><Link to="/wassce-2027">WASSCE revision</Link>
+      </nav>
+    </article>
+  </main>
+}

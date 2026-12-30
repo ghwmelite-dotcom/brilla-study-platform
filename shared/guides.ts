@@ -1,4 +1,3 @@
-import {subjectsFor} from './readiness';
 
 const lessons:Record<string,[string,string,string]>={
  'BECE Mathematics':['How much is left after a 20% discount on GH₵45?','GH₵36','One fifth of 45 is 9. Subtract the discount from the price: 45 − 9 = 36.'],
@@ -13,9 +12,10 @@ const lessons:Record<string,[string,string,string]>={
  'WASSCE Agricultural Science':['A farmer sells 30 crates at GH₵50 each. Variable costs are GH₵900. Find the gross margin.','GH₵600','Sales bring in GH₵1,500. Subtract variable costs only. Fixed costs would also be needed to calculate net profit.']
 };
 
-export const guides=['BECE','WASSCE'].flatMap(exam=>subjectsFor(exam).filter(subject=>Object.prototype.hasOwnProperty.call(lessons,exam+' '+subject)).map(subject=>{
- const title=exam+' '+subject;
+export const guides=Object.keys(lessons).map(title=>{
+ const [exam,...parts]=title.split(' ');
+ const subject=parts.join(' ');
  const slug=title.toLowerCase().replaceAll(' ','-');
  const [question,answer,reason]=lessons[title];
  return {title,slug,exam,subject,question,answer,reason,path:'/revision/'+slug+'/'};
-}));
+});

@@ -4124,9 +4124,12 @@ export function LandingPage() {
             <div>
               <h3 className="font-semibold text-white text-sm sm:text-base mb-3 sm:mb-4">Exams & More</h3>
               <ul className="space-y-2 sm:space-y-3 text-white/50 text-sm sm:text-base">
-                <li><Link to="/competition" className="hover:text-white transition">NSMQ Prep</Link></li>
-                <li><Link to="/past-papers" className="hover:text-white transition">WASSCE Prep</Link></li>
-                <li><Link to="/past-papers" className="hover:text-white transition">BECE Prep</Link></li>
+                <li><Link to="/nsmq" className="text-white/80 hover:text-white">NSMQ practice questions</Link></li>
+                <li><Link to="/wassce-2027" className="text-white/80 hover:text-white">WASSCE 2027 revision</Link></li>
+                <li><Link to="/bece-2027" className="text-white/80 hover:text-white">BECE 2027 revision</Link></li>
+                <li><Link to="/exam-timetable" className="text-white/80 hover:text-white">Exam timetable</Link></li>
+                <li><Link to="/readiness" className="text-white/80 hover:text-white">Free readiness check</Link></li>
+                <li><Link to="/study-minute" className="text-white/80 hover:text-white">Study Minute</Link></li>
                 <li><Link to="/affiliate" className="hover:text-white transition">Earn as Affiliate</Link></li>
               </ul>
             </div>

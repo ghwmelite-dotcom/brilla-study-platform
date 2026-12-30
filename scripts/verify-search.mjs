@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { JSDOM } from 'jsdom'
+
+const origin = 'https://brillaprep.org'
+const read = name => readFileSync(new URL('../dist/' + name, import.meta.url), 'utf8')
+const documentFor = name => new JSDOM(read(name), { url: origin }).window.document
+const sitemap = new JSDOM(read('sitemap.xml'), { contentType: 'text/xml' }).window.document
+const urls = [...sitemap.querySelectorAll('loc')].map(node => node.textContent)
+const paths = urls.map(url => new URL(url).pathname)
+const expected = ['/', '/readiness', '/exam-timetable', '/bece-2027', '/wassce-2027', '/nsmq', '/pricing', '/tutors', '/study-minute']
+assert.equal(new Set(paths).size, urls.length, 'Duplicate sitemap entry')
+for (const path of expected) assert(paths.includes(path), 'Missing ' + path)
+assert(paths.filter(p => p.startsWith('/revision/')).length >= 9)
+assert(read('robots.txt').includes('Sitemap: ' + origin + '/sitemap.xml'))
+const live = process.env.VITE_DEPLOYMENT_TARGET === 'production' &&
+  (!process.env.CF_PAGES_BRANCH || process.env.CF_PAGES_BRANCH === 'main')
+const links = new Map()
+const titles = new Set()
+const descriptions = new Set()
+for (const url of urls) {
+  const path = new URL(url).pathname
+  assert.equal(url, origin + path)
+  const doc = documentFor(path.slice(1) + (path.endsWith('/') ? 'index.html' : '.html'))
+  const one = selector => {
+    const elements = doc.querySelectorAll(selector)
+    assert.equal(elements.length, 1, path + ' needs one ' + selector)
+    return elements[0]
+  }
+  assert.equal(one('link[rel=canonical]').href, url)
+  assert.equal(one('meta[property="og:url"]').content, url)
+  assert.equal(one('meta[property="og:title"]').content, one('title').textContent)
+  const robots = one('meta[name=robots]').content
+  if (live) assert.match(robots, /^index,/, path)
+  if (!live && (process.env.VITE_DEPLOYMENT_TARGET || process.env.CF_PAGES_BRANCH)) assert.match(robots, /^noindex/, path)
+  const description = one('meta[name=description]').content
+  assert(description.length > 50 && !descriptions.has(description), path)
+  assert(doc.title.length > 10 && !titles.has(doc.title), path)
+  titles.add(doc.title)
+  descriptions.add(description)
+  assert(one('#root main h1').textContent.trim(), path)
+  assert(doc.querySelector('script[type=module][src]'), path)
+  assert(JSON.parse(one('#brilla-schema').textContent)['@graph'].some(item => item['@type'] === 'WebPage' && item.url === url))
+  links.set(path, [...doc.querySelectorAll('main a[href]')].map(a => a.pathname))
+  doc.defaultView.close()
+}
+const reached = new Set(['/'])
+for (const path of reached) for (const child of links.get(path) || []) reached.add(child)
+for (const path of paths) assert(reached.has(path), 'Unlinked ' + path)
+for (const page of ['404', 'app-shell', 'login', 'register', 'practice', 'admin', 'admin/users']) {
+  assert(!paths.includes('/' + page))
+  assert.match(documentFor(page + '.html').querySelector('meta[name=robots]').content, /^noindex/)
+}
+const redirects = read('_redirects')
+assert.match(redirects, /^\/q\/:code \/app-shell 200$/m)
+assert(!redirects.includes('/* '), 'Unexpected catch-all rewrite')
+console.log('Search checks passed for ' + paths.length + ' public pages, sitemap, crawl paths and private routes.')

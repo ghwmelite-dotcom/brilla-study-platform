@@ -10,6 +10,12 @@
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
 
+/offline
+  X-Robots-Tag: noindex
+
+/branding/storefront-preview
+  X-Robots-Tag: noindex
+
 /sw.js
   Cache-Control: public, max-age=0, must-revalidate
 

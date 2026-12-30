@@ -1,10 +1,12 @@
 import {Link,useLocation} from 'react-router-dom';
 import {displayDate,timing,type Schedule} from '../../shared/calendar';
 import {QuickStart} from '../growth/QuickStart';
-import {guides} from '../../shared/guides';
+import {visibleGuides,studyPlans} from '../../shared/searchPages';
 import {SubjectLinks} from '../growth/Challenge';
 import {challenges} from '../growth/pilot';
 import {useCalendar} from './useCalendar';
+
+const guides=visibleGuides(import.meta.env.VITE_P101_GUIDES==='true');
 
 export function Countdown({schedule,today}:{schedule:Schedule;today:string}){
  const t=timing(schedule,today);
@@ -20,7 +22,7 @@ export default function PublicCalendar(){
  const selected=schedules.find(s=>pathname==='/'+s.exam+'-2027');
  const title=selected?selected.exam.toUpperCase()+' 2027 preparation':pathname==='/exam-countdown'?'Ghana exam countdown':'Ghana exam timetable';
  const links=['/bece-2027','/wassce-2027','/exam-countdown','/exam-timetable'];
- return <main className="min-h-screen bg-slate-50 text-slate-900">
+ return <main id="main-content" className="min-h-screen bg-slate-50 text-slate-900">
  <div className="mx-auto max-w-4xl px-4 py-8">
  <Link className="font-display text-xl font-bold text-emerald-800" to={'/'+search}>BrillaPrep</Link>
  <h1 className="my-5 font-display text-3xl font-bold md:text-5xl">{title}</h1>
@@ -28,7 +30,12 @@ export default function PublicCalendar(){
  {status==='offline'&&<p role="status">Live updates unavailable. Check the linked notices before planning.</p>}
  {(selected?[selected]:schedules).map(s=><section key={s.exam} className="mb-6 border-l-4 border-amber-400 bg-white p-5">
  <Countdown schedule={s} today={today}/>
- {import.meta.env.VITE_P101_GUIDES==='true'&&<nav aria-label={s.exam+' practice guides'} className="flex flex-wrap gap-x-5">{guides.filter(g=>g.exam.toLowerCase()===s.exam).map(g=><a className="py-3 underline" key={g.slug} href={g.path+search}>{g.subject} practice</a>)}</nav>}
+ <h2 className="mt-4 text-lg font-bold">{s.exam.toUpperCase()} practice questions and worked answers</h2>
+ <nav aria-label={s.exam+' practice guides'} className="flex flex-wrap gap-x-5">{guides.filter(g=>g.exam.toLowerCase()===s.exam).map(g=><a className="py-3 underline" key={g.slug} href={g.path+search}>{g.subject} practice</a>)}</nav>
+ {selected&&<div className="my-4 rounded-xl bg-emerald-50 p-5">
+   <h2 className="text-lg font-bold text-emerald-950">How to revise for {s.exam.toUpperCase()}</h2>
+   <ol className="mt-3 list-decimal space-y-3 pl-5">{studyPlans[s.exam].map(line=><li key={line}>{line}</li>)}</ol>
+ </div>}
  {challenges&&<SubjectLinks exam={s.exam.toUpperCase()} referral={new URLSearchParams(search).get('ref')}/>}
  {s.papers.length?s.papers.map(p=><div className="flex flex-wrap justify-between gap-2 border-t py-3" key={p.subjectId+p.title}>
  <strong className="min-w-0 break-words">{subjects.find(x=>x.id===p.subjectId)?.name} · {p.title}</strong><span>{displayDate(p.date)} · {p.date<today?'Past':timing({...s,papers:[p]},today,[p.subjectId]).label}</span></div>):

@@ -7,7 +7,7 @@ import { useAuthStore } from '@/stores/authStore';
 export function channel(params: URLSearchParams) {
   const source = params.get('utm_source')?.toLowerCase();
   if(params.get('ref')) return 'referral';
-  if(!source&&import.meta.env.VITE_P101_GUIDES==='true'&&/^https:\/\/(www\.)?google\.com(\.gh)?\//i.test(document.referrer))return 'google';
+  if(!source&&/^https:\/\/(www\.)?google\.com(\.gh)?\//i.test(document.referrer))return 'google';
   return !source ? 'direct' : ['whatsapp','google','facebook','instagram','tiktok','youtube','video','school'].includes(source) ? source : 'other';
 }
 

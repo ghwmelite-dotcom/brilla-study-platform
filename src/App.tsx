@@ -1,4 +1,5 @@
 import { houseLabel } from '../shared/house';
+import { SearchHead } from './growth/SearchHead';
 import { Visit } from './growth/Visit';
 import { registrationSearch } from './growth/registrationIntent';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
@@ -49,7 +50,8 @@ const AuditLog = lazyWithRetry(() => import('@/pages/AuditLog'));
 const AdminDashboard = lazyWithRetry(() => import('@/pages/AdminDashboard'));
 const ClassPractice = import.meta.env.VITE_P104_CLASSES==='true' ? lazyWithRetry(() => import('./growth/ClassPractice')) : null;
 const FamilyProgress = import.meta.env.VITE_P103_REPORTS==='true' ? lazyWithRetry(() => import('./growth/ProgressReport')) : null;
-const Guide = import.meta.env.VITE_P101_GUIDES==='true' ? lazyWithRetry(() => import('./growth/Guide')) : null;
+const Guide = lazyWithRetry(() => import('./growth/Guide'));
+const SpeedRound = lazyWithRetry(() => import('./growth/SpeedRound'));
 const Sponsor = lazyWithRetry(() => import('./growth/Sponsor'));
 const Readiness = lazyWithRetry(() => import('./growth/Readiness'));
 const ExamEditor = lazyWithRetry(() => import('./calendar/Editor'));
@@ -294,6 +296,7 @@ function App() {
   return (
     <BrowserRouter>
       <Visit />
+      <SearchHead />
       <ErrorBoundary>
       <Routes>
         {/* Landing page for guests, home for authenticated (no nested layout) */}
@@ -302,7 +305,8 @@ function App() {
         {/* Auth routes (no layout) */}
         <Route path="/study-minute" element={<LazyPage><StudyMinute/></LazyPage>} />
         <Route path="/login" element={<LoginPage />} />
-        {Guide&&<Route path="/revision/:slug" element={<LazyPage><Guide /></LazyPage>} />}
+        <Route path="/revision/:slug" element={<LazyPage><Guide /></LazyPage>} />
+        <Route path="/nsmq" element={<LazyPage><SpeedRound /></LazyPage>} />
         {ClassPractice&&<Route path="/class-practice" element={<LazyPage><ClassPractice /></LazyPage>} />}
         {FamilyProgress&&<Route path="/family-progress" element={<LazyPage><FamilyProgress /></LazyPage>} />}
         <Route path="/sponsor" element={<LazyPage><Sponsor /></LazyPage>} />
