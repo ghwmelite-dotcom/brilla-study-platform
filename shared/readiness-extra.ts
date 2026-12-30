@@ -57,4 +57,41 @@ export const extraItems:Record<string,Item[]>={Biology:biology,Chemistry:chemist
  ['Farm records','Sales are GH₵900 and total costs are GH₵650. What is the profit?','GH₵250','GH₵1,550','GH₵650','GH₵900'],
  ['Post-harvest','Why dry maize grain before storage?','Limit mould growth','Increase moisture','Encourage germination','Increase grain mass'],
  ['Post-harvest','Which practice groups tomatoes by size and quality for sale?','Grading','Threshing','Winnowing','Pruning']
- ]};
+ ],
+ Computing:[
+  ["Files","A folder holds photos of a school trip. What makes one photo easiest to find later?","A descriptive file name","A larger monitor","A new mouse","A different wallpaper"],
+  ["Files","You need the original document and a revised version. Which command creates the second file?","Save As with a new name","Close","Print preview","Undo"],
+  ["Spreadsheets","Which cell is in column C and row 5?","C5","5C","C4","E3"],
+  ["Spreadsheets","Which formula adds cells A1 through A4?","=SUM(A1:A4)","=A1+A4","=A1*A4","=AVERAGE(A1:A4)"],
+  ["Algorithms","A drawing program repeats a block four times. What controls the repetition?","A loop","A file extension","An input port","A chart"],
+  ["Algorithms","Which instruction makes a decision based on a test?","IF score ≥ 5 THEN show Pass","PRINT score","INPUT score","SET score to 0"],
+  ["Devices","Which device turns a paper drawing into a digital image?","Scanner","Projector","Speaker","Printer"],
+  ["Devices","Which item keeps a document after the computer is switched off?","Solid-state drive","RAM","Processor register","CPU cache"],
+  ["Data","Which chart best compares the number of books in four classes?","Bar chart","Flowchart","Network diagram","Organisation chart"],
+  ["Data","In a table with one row per student, what does a whole row represent?","A record","A single field name","A formula","A column heading"]
+ ],
+ 'Social Studies':[
+  ["Maps","North is at the top of a map. In which direction is the right edge?","East","West","South","North"],
+  ["Maps","A map uses 1 cm for 2 km. How far apart are towns 4 cm apart on the map?","8 km","2 km","4 km","6 km"],
+  ["Environment","How can a school reduce soil erosion on a bare slope?","Plant grass","Remove ground cover","Burn the vegetation","Direct more water down the slope"],
+  ["Environment","Which practice turns fruit peels into a soil improver?","Composting","Open burning","Dumping into drains","Mixing with plastic"],
+  ["Community","Which activity is an example of communal labour?","Residents clean a public park together","A trader prices stock","A learner reads alone","A driver washes a personal car"],
+  ["Community","Two groups want the same meeting room. Which solution is a compromise?","They agree to split the available time","One locks the other out","Both refuse to talk","One hides the key"],
+  ["Resources","Which is a human resource in a fishing community?","A trained canoe builder","A river","A fishing net","A landing beach"],
+  ["Resources","Which activity is a service?","Repairing bicycles","Growing maize","Mining gold","Harvesting cocoa"],
+  ["Citizenship","Why should a class elect its captain by secret ballot?","To protect each voter’s choice","To allow extra votes","To remove all candidates","To prevent counting"],
+  ["Citizenship","Which action shows care for public property?","Report a broken library chair","Write on a bus seat","Remove a street sign","Break a school tap"]
+ ]
+};
+export const seniorSocial:Item[]=[
+  ["Population","A district records 800 births and 300 deaths in one year. What is the natural increase?","500 people","1,100 people","300 people","800 people"],
+  ["Population","A town gains 600 residents through immigration and loses 250 through emigration. What is net migration?","+350","−350","+850","−850"],
+  ["Development","Which investment most directly develops human capital?","Training apprentices","Buying land","Building a warehouse","Importing raw timber"],
+  ["Development","Which example adds value to a local agricultural product?","Processing cocoa beans into chocolate","Shipping raw beans","Counting bags of beans","Moving beans between stores"],
+  ["Governance","An assembly publishes detailed spending records. What does this most directly improve?","Transparency","Population density","Inflation","Urbanisation"],
+  ["Governance","A neutral person helps two groups reach their own agreement. What process is this?","Mediation","Litigation","Arbitration","Voting"],
+  ["Sustainability","How does removing vegetation upstream affect a reservoir after heavy rain?","More sediment can enter the reservoir","Sediment vanishes","The catchment becomes smaller","All runoff stops"],
+  ["Sustainability","Which practice best supports a sustainable fish stock?","Protect breeding grounds","Catch juveniles","Use smaller mesh to catch fry","Remove nursery habitats"],
+  ["Research","A survey covers only bus users. What limits its conclusions about all commuters?","Selection bias","Too many transport modes","Use of a questionnaire","Recording the date"],
+  ["Research","Which source gives primary data on a market trader’s daily routine?","An interview you conduct with the trader","A textbook summary","A newspaper editorial","A review of past studies"]
+ ];

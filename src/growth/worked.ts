@@ -1,5 +1,8 @@
 // Quick checks take the first item of each topic pair, in bank order.
 const notes:Record<string,string[]>={
+ 'Computing':["A meaningful name can include the event and date.","Read the column letter first and the row number second.","A loop repeats its instructions for a set count or until a condition changes.","A scanner captures an image from paper and sends it to the computer.","Separate bars show a value for each class."],
+ 'Social Studies':["With north at the top, east lies to the right.","Grass roots bind the soil and slow runoff.","The residents share work that benefits the community.","People contribute knowledge and skills to production.","Privacy helps voters choose without pressure."],
+ 'seniorSocial':["Natural increase equals births minus deaths, excluding migration.","Training develops the skills workers bring to production.","Public records let residents inspect how funds were used.","Exposed soil is more easily carried downstream by runoff.","Commuters who use other transport were excluded."],
  'Agricultural Science':['Humus acts like a sponge, holding water that would otherwise drain away.','Cowpea is a legume. Bacteria in its root nodules convert atmospheric nitrogen into usable compounds.','Quarantine gives time to detect infection before animals join the herd.','A cash book tracks money coming in and going out by date.','Drying reduces the moisture available for mould to grow.'],
  BECE:['25% is a quarter. Divide 80 by 4.','Subtract 2 from both sides, then divide 15 by 3.','Triangle angles total 180°. Subtract 40° and 65°.','Add 2, 5 and 8, then divide the sum by 3.','There are five parts. Each is GH₵12; the smaller share takes two.'],
  secondary:['Add exponents with the same base: 2⁷ = 128.','Factor as (x − 2)(x − 3). Compare the two roots.','Use Pythagoras: √(25 + 144) = 13.','HT and TH are two of four equally likely outcomes.','Each term is three times the previous one: 54 × 3.'],
@@ -11,5 +14,5 @@ const notes:Record<string,string[]>={
  'Integrated Science':['The cell membrane selectively controls what enters and leaves.','Water passes through the filter but sand grains remain.','A photovoltaic cell converts light directly to electric current.','Contour rows slow downhill runoff and trap soil.','Evaporation occurs when molecules escape from the liquid surface.']
 };
 export function worked(exam:string,subject:string,i:number){
- return notes[subject==='Mathematics'?(exam==='BECE'||exam==='A-Level'?exam:'secondary'):subject]?.[i];
+ return notes[exam==='WASSCE'&&subject==='Social Studies'?'seniorSocial':subject==='Mathematics'?(exam==='BECE'||exam==='A-Level'?exam:'secondary'):subject]?.[i];
 }

@@ -32,7 +32,7 @@ export default function Readiness(){
   const [answers,setAnswers]=useState<number[]>([]);
   const [choice,select]=useState<number>();
   const [started,start]=useState(quick);
-  useEffect(()=>{if(started){void track('start');if(daily)void track('daily_start',false,subject)}},[started,daily,subject]);
+  useEffect(()=>{if(started){void track('start',false,subject,exam);if(daily)void track('daily_start',false,subject)}},[started,daily,subject,exam]);
   const [stored,save]=useState(false);
   const user=useAuthStore(s=>s.user);
   const subjects=subjectsFor(exam);
@@ -48,7 +48,7 @@ export default function Readiness(){
     select(undefined);
     if(list.length===1)void track('first_answer',false,subject);
     if(list.length===size){
-      void track('finish');
+      void track('finish',false,subject,exam);
       if(daily)void track('daily_finish',false,subject);
       void track('quiz_result',false,subject);
       try{

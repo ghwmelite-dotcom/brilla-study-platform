@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import {decodeVideo} from '../../shared/videoGrowth';
 import {entries,type Step} from '../../shared/activation';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
@@ -7,10 +8,10 @@ export function channel(params: URLSearchParams) {
   const source = params.get('utm_source')?.toLowerCase();
   if(params.get('ref')) return 'referral';
   if(!source&&import.meta.env.VITE_P101_GUIDES==='true'&&/^https:\/\/(www\.)?google\.com(\.gh)?\//i.test(document.referrer))return 'google';
-  return !source ? 'direct' : ['whatsapp','google','facebook','instagram','tiktok','school'].includes(source) ? source : 'other';
+  return !source ? 'direct' : ['whatsapp','google','facebook','instagram','tiktok','youtube','video','school'].includes(source) ? source : 'other';
 }
 
-export async function track(stage: 'visit'|'start'|'finish'|Step, link=false, subject?:string) {
+export async function track(stage: 'visit'|'start'|'finish'|Step, link=false, subject?:string, exam?:string) {
   try {
     const key='brilla:first-touch:v1';
     const saved = JSON.parse(localStorage.getItem(key) || 'null');
@@ -24,11 +25,16 @@ export async function track(stage: 'visit'|'start'|'finish'|Step, link=false, su
     visit.entry??=entries.find(x=>x===path)??'other';
     localStorage.setItem(key,JSON.stringify(visit));
     const step=!['visit','start','finish'].includes(stage);
+    const params=new URLSearchParams(location.search);
+    const video=decodeVideo(params.get('utm_content'));
+    const attributed=video && location.pathname==='/readiness' && !params.get('ref') &&
+      params.get('utm_source')===video.source && params.get('exam')===video.exam &&
+      params.get('subject')===video.subject && (stage==='visit'||(exam===video.exam&&subject===video.subject));
     const response=await fetch((import.meta.env.VITE_API_URL || '/api')+(step?'/growth/step':'/growth/visit'),{
       method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',keepalive:true,
       body:JSON.stringify({id:visit.id,channel:visit.channel,...(step?{
         step:stage,device:window.innerWidth<768?'small':'large',entry:visit.entry,subject
-      }:{stage})})
+      }:{stage,...(attributed?{video:video.code}:{})})})
     });
     if(response.ok && link) await api.post('/growth/link',{id:visit.id});
   } catch { /* Optional analytics must not block learning. */ }

@@ -1,4 +1,4 @@
-const channels = ['direct','referral','whatsapp','google','facebook','instagram','tiktok','school','other'];
+const channels = ['direct','referral','whatsapp','google','facebook','instagram','tiktok','youtube','video','school','other'];
 
 export async function recordVisit(db: D1Database, body: { id?: string; channel?: string; stage?: string }, student?: string) {
   if (typeof body?.id !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(body.id)) return false;
