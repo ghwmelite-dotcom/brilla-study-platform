@@ -1,3 +1,4 @@
+import {TopicLinks} from './TopicLinks'
 import {Link} from 'react-router-dom'
 import {speedRound} from '../../shared/searchPages'
 
@@ -11,6 +12,7 @@ export default function SpeedRound(){
         <h1 className="my-3 font-display text-4xl font-bold">NSMQ speed round</h1>
         <p>Give yourself 10 seconds per question. Say your answer aloud, including the units, then check the working. Score one point per correct answer.</p>
       </header>
+      <TopicLinks exam="NSMQ"/>
       {speedRound.map(([subject,question,answer],i)=>{
         const params=new URLSearchParams({exam:'NSMQ',subject})
         if(ref&&/^[\w-]{1,64}$/.test(ref))params.set('ref',ref)

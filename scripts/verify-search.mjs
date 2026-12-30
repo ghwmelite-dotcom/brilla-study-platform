@@ -16,6 +16,8 @@ assert(read('robots.txt').includes('Sitemap: ' + origin + '/sitemap.xml'))
 const live = process.env.VITE_DEPLOYMENT_TARGET === 'production' &&
   (!process.env.CF_PAGES_BRANCH || process.env.CF_PAGES_BRANCH === 'main')
 const links = new Map()
+const topicPages = paths.filter(path => /^\/revision\/[^/]+\/[^/]+\/$/.test(path))
+assert(topicPages.length >= 4, 'Missing topic lessons')
 const titles = new Set()
 const descriptions = new Set()
 for (const url of urls) {
@@ -41,6 +43,13 @@ for (const url of urls) {
   assert(one('#root main h1').textContent.trim(), path)
   assert(doc.querySelector('script[type=module][src]'), path)
   assert(JSON.parse(one('#brilla-schema').textContent)['@graph'].some(item => item['@type'] === 'WebPage' && item.url === url))
+  if (topicPages.includes(path)) {
+    assert.match(one('article a[href^="https://www.youtube.com/shorts/"]').href, /\/shorts\/[\w-]{11}$/)
+    assert(one('article a[href^="/readiness?"]').href.includes('subject='))
+    assert(doc.querySelectorAll('article details').length >= 4, 'Missing offline answers ' + path)
+    const resource = JSON.parse(one('#brilla-schema').textContent)['@graph'].find(item => item['@type'] === 'LearningResource')
+    assert.equal(resource.subjectOf.url, one('article a[href^="https://www.youtube.com/shorts/"]').href)
+  }
   links.set(path, [...doc.querySelectorAll('main a[href]')].map(a => a.pathname))
   doc.defaultView.close()
 }
@@ -53,5 +62,6 @@ for (const page of ['404', 'app-shell', 'login', 'register', 'practice', 'admin'
 }
 const redirects = read('_redirects')
 assert.match(redirects, /^\/q\/:code \/app-shell 200$/m)
+assert(!redirects.includes('/revision/:'), 'Unknown lessons must return 404')
 assert(!redirects.includes('/* '), 'Unexpected catch-all rewrite')
 console.log('Search checks passed for ' + paths.length + ' public pages, sitemap, crawl paths and private routes.')

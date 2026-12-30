@@ -1,3 +1,4 @@
+import {examPath, parentPath, shortUrl, topicFor, topicPath, topics} from './revisionTopics'
 import {guides} from './guides'
 
 export const origin = 'https://brillaprep.org'
@@ -66,7 +67,10 @@ export function searchPages(includeAgriculture:boolean):SearchPage[]{
     heading:(g.title==='WASSCE Mathematics'?'WASSCE Core Maths':g.title)+' practice questions and answers',
     description:'Practise '+g.title+' with two worked examples. '+followUps[g.slug][2]
   }))
-  return [...base,...revision]
+  const lessons=topics.map(t=>({
+    path:topicPath(t), title:t.title+' | Brilla Prep', heading:t.heading, description:t.description,
+  }))
+  return [...base,...revision,...lessons]
 }
 
 export function pageFor(pathname:string,pages:SearchPage[]){
@@ -79,7 +83,15 @@ export function structured(page:SearchPage){
   const brand={'@type':'Organization','@id':home+'#org',name:'Brilla Prep',url:home,logo:origin+'/icons/icon-512x512.png',sameAs:['https://www.youtube.com/@BrillaPrep']}
   const graph:object[]=page.path==='/'?[brand,{'@type':'WebSite','@id':home+'#site',name:'Brilla Prep',alternateName:'BrillaPrep',url:home,publisher:{'@id':home+'#org'}}]:[]
   const crumbs=[['Brilla Prep',home]]
-  if(page.path.startsWith('/revision/')){
+  const topic=topicFor(page.path)
+  if(topic){
+    if(topic.exam!=='NSMQ')crumbs.push([topic.exam+' 2027',origin+examPath(topic)])
+    crumbs.push([topic.exam==='NSMQ'?'NSMQ speed round':topic.label,origin+parentPath(topic)])
+    graph.push({'@type':'LearningResource','@id':origin+page.path+'#lesson',name:page.heading,
+      url:origin+page.path,teaches:topic.name,inLanguage:'en-GH',isAccessibleForFree:true,
+      learningResourceType:'Worked example',isPartOf:{'@id':home+'#site'},author:{'@id':home+'#org',name:'Brilla Prep','@type':'Organization'},
+      subjectOf:{'@type':'CreativeWork',url:shortUrl(topic),name:topic.prompt}})
+  }else if(page.path.startsWith('/revision/')){
     const exam=page.path.startsWith('/revision/bece-')?'BECE':'WASSCE'
     crumbs.push([exam+' 2027',origin+'/'+exam.toLowerCase()+'-2027'])
   }
