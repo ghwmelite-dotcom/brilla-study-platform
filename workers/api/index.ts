@@ -86,6 +86,7 @@ import {
 } from './email-verification-reward';
 import { raceApp, runRaceCycleMaintenance } from './race';
 import { telegramWebhookApp, telegramApi, notifyUser } from './telegram';
+import {videoVisit} from './videoGrowth';
 import { stageStudyPost } from './telegram-study-schedule';
 import { runTelegramRaceAlerts } from './race-alerts';
 import { runWeeklyParentDigests } from './weekly-digests';
@@ -1183,7 +1184,7 @@ publicApp.post('/growth/step', publicReadRateLimit, async c => {
   return c.json({success:ok},ok?200:400);
 });
 publicApp.post('/growth/visit', publicReadRateLimit, async c => {
-  const ok = await recordVisit(c.env.DB, await c.req.json().catch(() => null));
+  const ok = await videoVisit(c.env.DB, await c.req.json().catch(() => null),c.req.header('User-Agent')??'');
   return c.json({success:ok}, ok ? 200 : 400);
 });
 protectedApp.post('/growth/link', async c => {

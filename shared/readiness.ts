@@ -1,9 +1,9 @@
 export const exams=['BECE','WASSCE','NSMQ','IGCSE','A-Level'] as const;
-import {extraItems} from './readiness-extra';
+import {seniorSocial,extraItems} from './readiness-extra';
 const sciences=['Mathematics','Physics','Biology','Chemistry'];
 export function subjectsFor(exam:string){
-  if(exam==='BECE')return ['Mathematics','Integrated Science','English Language'];
-  if(exam==='WASSCE')return [...sciences,'Integrated Science','English Language','Agricultural Science'];
+  if(exam==='BECE')return ['Mathematics','Integrated Science','English Language','Computing','Social Studies'];
+  if(exam==='WASSCE')return [...sciences,'Integrated Science','English Language','Agricultural Science','Social Studies'];
   if(exam==='IGCSE')return [...sciences,'English Language'];
   return sciences;
 }
@@ -59,7 +59,7 @@ const physics:Item[]=[
  ['Electricity','Two 6 Ω resistors in parallel have what equivalent resistance?','3 Ω','12 Ω','6 Ω','36 Ω']
 ];
 export function questions(exam:string,subject:string){
-  const items=Object.prototype.hasOwnProperty.call(extraItems,subject)?extraItems[subject]:subject==='Physics'?physics:exam==='BECE'?basic:exam==='A-Level'?advanced:secondary;
+  const items=exam==='WASSCE'&&subject==='Social Studies'?seniorSocial:Object.prototype.hasOwnProperty.call(extraItems,subject)?extraItems[subject]:subject==='Physics'?physics:exam==='BECE'?basic:exam==='A-Level'?advanced:secondary;
   return items.map(([topic,prompt,...options],i)=>{
     const key=([2,0,3,1,3,2,1,0,2,1][i]+Math.max(0,Object.keys(extraItems).indexOf(subject)+1))%4;
     [options[0],options[key]]=[options[key],options[0]];

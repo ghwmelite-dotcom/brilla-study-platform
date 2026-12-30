@@ -18,12 +18,14 @@ try{
   page.setDefaultTimeout(15000);
   const origin='http://127.0.0.1:5179';
   const errors=[];
+  const visits=[];
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
   await page.setRequestInterception(true);
   page.on('request',request=>{
     const url=new URL(request.url());
     if(url.origin!==origin)return request.abort();
     if(!url.pathname.startsWith('/api/'))return request.continue();
+    if(url.pathname==='/api/growth/visit')visits.push(JSON.parse(request.postData()));
     const data=url.pathname.endsWith('/sponsor/preview')?{name:'Student Monthly',cycle:'monthly',pesewas:5000}:null;
     return request.respond({status:200,contentType:'application/json',body:JSON.stringify({success:true,data})});
   });
@@ -57,6 +59,25 @@ try{
     assert.equal(new URL(page.url()).hash,'');
     await fits();
     console.log(width,'px: assessment, registration handoff and simulated sponsor preview passed');
+  }
+  await page.setViewport({width:360,height:800});
+  for(const [code,exam,subject] of [['t2612311bc','BECE','Computing'],['y2612312nc','NSMQ','Chemistry'],['i2612313wd','WASSCE','Social Studies'],['v2612313we','WASSCE','English Language']]){
+    await page.goto(origin+'/q/'+code,{waitUntil:'domcontentloaded'});
+    await page.waitForSelector('main select');
+    assert.deepEqual(await page.$$eval('main select',items=>items.map(el=>el.value)),[exam,subject]);
+    await fits();
+    await page.click('main button');
+    for(let i=0;i<10;i++){
+      await page.waitForSelector('fieldset input');
+      await fits();
+      await page.click('fieldset label');
+      await page.waitForSelector('main button:enabled');
+      await page.click('main button');
+    }
+    await page.waitForSelector('main a[href="/register"]');
+    await fits();
+    assert.deepEqual([...new Set(visits.filter(x=>x.video===code).map(x=>x.stage))].sort(),['finish','start','visit']);
+    console.log('Video link',code,'passed through to registration');
   }
   assert.deepEqual(errors,[]);
 }finally{
