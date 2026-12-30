@@ -1,3 +1,4 @@
+import { AFFILIATE_CONFIG, PRICING_CONFIG, commissionRange, estimateCommission, formatRefRange } from '@/config/landing';
 import { useState, useEffect } from 'react';
 import {
   X,
@@ -32,14 +33,7 @@ interface AffiliateGuideProps {
   referralLink?: string;
 }
 
-// Tier data
-const TIERS = [
-  { name: 'Scout', icon: '🔰', rate: 25, minReferrals: 1, maxReferrals: 5, color: 'from-green-400 to-emerald-500', perks: ['Basic commission rate', 'Access to challenges'] },
-  { name: 'Champion', icon: '⚔️', rate: 30, minReferrals: 6, maxReferrals: 15, color: 'from-blue-400 to-indigo-500', perks: ['Higher commission', 'Early campaign access', 'Badge on profile'] },
-  { name: 'Ambassador', icon: '🛡️', rate: 40, minReferrals: 16, maxReferrals: 30, color: 'from-purple-400 to-violet-500', perks: ['Premium support', 'Exclusive resources', 'Featured on leaderboard'] },
-  { name: 'Legend', icon: '👑', rate: 50, minReferrals: 31, maxReferrals: 50, color: 'from-amber-400 to-orange-500', perks: ['Maximum commission', 'VIP events access', 'Custom promo codes'] },
-  { name: 'Elite', icon: '💎', rate: 50, minReferrals: 51, maxReferrals: null, color: 'from-pink-400 to-rose-500', perks: ['50%+ with bonuses', 'Direct support line', 'Revenue share bonuses'] },
-];
+const TIERS = AFFILIATE_CONFIG.tiers;
 
 // FAQ data
 const FAQS = [
@@ -49,7 +43,7 @@ const FAQS = [
   },
   {
     question: 'When do I earn commission?',
-    answer: 'You earn commission when someone signs up using your referral link AND subscribes to a premium plan. Trial signups become pending commissions that convert when they subscribe.',
+    answer: 'The first qualifying subscription payment earns commission at your current tier. Free trials and renewals do not earn another commission.',
   },
   {
     question: 'How long does withdrawal take?',
@@ -123,6 +117,7 @@ export default function AffiliateGuide({ isOpen, onClose, referralLink }: Affili
   const [currentStep, setCurrentStep] = useState(0);
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
   const [tipIndex, setTipIndex] = useState(0);
+  const [teacher, setTeacher] = useState(false);
   const [calcReferrals, setCalcReferrals] = useState(10);
   const [calcPlan, setCalcPlan] = useState<'monthly' | 'yearly'>('monthly');
   const [animateIn, setAnimateIn] = useState(false);
@@ -153,26 +148,11 @@ export default function AffiliateGuide({ isOpen, onClose, referralLink }: Affili
     }
   };
 
-  // Calculate commission based on tier
-  const getCommissionRate = (referrals: number) => {
-    const tier = TIERS.find(t => referrals >= t.minReferrals && (t.maxReferrals === null || referrals <= t.maxReferrals));
-    return tier?.rate || 25;
-  };
-
-  const calculateEarnings = () => {
-    const rate = getCommissionRate(calcReferrals);
-    const planPrice = calcPlan === 'monthly' ? 50 : 480;
-    return {
-      perReferral: Math.round(planPrice * (rate / 100)),
-      total: Math.round(calcReferrals * planPrice * (rate / 100)),
-      rate,
-    };
-  };
-
   if (!isOpen) return null;
 
-  const earnings = calculateEarnings();
-  const currentTier = TIERS.find(t => calcReferrals >= t.minReferrals && (t.maxReferrals === null || calcReferrals <= t.maxReferrals));
+  const plan = PRICING_CONFIG.plans.student;
+  const earnings = estimateCommission(calcReferrals, calcPlan === 'monthly' ? plan.monthlyPrice : plan.yearlyPrice, teacher);
+  const currentTier = earnings.tier;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -246,15 +226,14 @@ export default function AffiliateGuide({ isOpen, onClose, referralLink }: Affili
                 Turn Your Network Into Earnings!
               </h3>
               <p className="text-neutral-600 max-w-lg mx-auto mb-8">
-                Share Brilla with friends, classmates, and study groups. Every time someone subscribes
-                using your link, you earn up to <span className="font-bold text-primary">50% commission</span>!
+                Share your affiliate link to earn <span className="font-bold text-primary">{commissionRange} commission</span> on each new referral’s first qualifying subscription payment.
               </p>
 
               <div className="grid md:grid-cols-3 gap-4 mb-8">
                 {[
                   { icon: Share2, label: 'Share Your Link', value: 'Easy to share' },
                   { icon: Users, label: 'Friends Subscribe', value: 'They get premium' },
-                  { icon: DollarSign, label: 'You Earn Cash', value: 'Up to 50%' },
+                  { icon: DollarSign, label: 'You Earn Cash', value: commissionRange },
                 ].map((item, i) => (
                   <div
                     key={i}
@@ -299,8 +278,8 @@ export default function AffiliateGuide({ isOpen, onClose, referralLink }: Affili
                 {[
                   { icon: Share2, title: 'Share Your Link', description: 'Copy your unique referral link and share it on WhatsApp, social media, or with friends directly.', color: 'bg-blue-500' },
                   { icon: Users, title: 'Friends Sign Up', description: 'When someone clicks your link and creates an account, they\'re linked to you as the referrer.', color: 'bg-purple-500' },
-                  { icon: Play, title: 'They Start Trial', description: 'Your referral gets a 14-day free trial with full premium access. Your commission becomes "pending".', color: 'bg-amber-500' },
-                  { icon: DollarSign, title: 'They Subscribe', description: 'When they subscribe to premium, your pending commission is confirmed and added to your balance!', color: 'bg-green-500' },
+                  { icon: Play, title: 'They Start Trial', description: 'A free trial lets your referral explore Brilla Prep. A trial alone earns no commission.', color: 'bg-amber-500' },
+                  { icon: DollarSign, title: 'They Subscribe', description: 'Their first qualifying subscription payment earns commission, subject to review.', color: 'bg-green-500' },
                   { icon: Wallet, title: 'You Withdraw', description: 'Once you have 100 GHS or more, withdraw directly to your Mobile Money account anytime.', color: 'bg-pink-500' },
                 ].map((step, index) => (
                   <div
@@ -342,13 +321,13 @@ export default function AffiliateGuide({ isOpen, onClose, referralLink }: Affili
           {currentStep === 2 && (
             <div className="animate-fadeIn">
               <p className="text-center text-neutral-600 mb-6">
-                The more referrals you make, the higher your commission rate!
+                Your current tier applies to the next qualifying first payment. Each paid referral then counts towards your next tier.
               </p>
 
               <div className="space-y-4">
                 {TIERS.map((tier, index) => (
                   <div
-                    key={tier.name}
+                    key={tier.rank}
                     className="animate-slideUp"
                     style={{ animationDelay: `${index * 100}ms` }}
                   >
@@ -366,9 +345,9 @@ export default function AffiliateGuide({ isOpen, onClose, referralLink }: Affili
                             {tier.icon}
                           </div>
                           <div>
-                            <h4 className="font-bold text-neutral-900">{tier.name}</h4>
+                            <h4 className="font-bold text-neutral-900">{tier.rank}</h4>
                             <p className="text-sm text-neutral-500">
-                              {tier.minReferrals}{tier.maxReferrals ? `-${tier.maxReferrals}` : '+'} referrals
+                              {formatRefRange(tier.minRefs, tier.maxRefs)} paid referrals
                             </p>
                           </div>
                         </div>
@@ -377,17 +356,7 @@ export default function AffiliateGuide({ isOpen, onClose, referralLink }: Affili
                           <p className="text-xs text-neutral-500">commission</p>
                         </div>
                       </div>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {tier.perks.map((perk, i) => (
-                          <span
-                            key={i}
-                            className="inline-flex items-center gap-1 text-xs bg-neutral-100 text-neutral-600 px-2 py-1 rounded-full"
-                          >
-                            <CheckCircle className="w-3 h-3 text-green-500" />
-                            {perk}
-                          </span>
-                        ))}
-                      </div>
+
                     </div>
                   </div>
                 ))}
@@ -399,7 +368,7 @@ export default function AffiliateGuide({ isOpen, onClose, referralLink }: Affili
                   <div>
                     <h4 className="font-semibold text-purple-800">Teacher Bonus</h4>
                     <p className="text-sm text-purple-700">
-                      Teachers get 1.5x tier progression! 10 referrals count as 15 toward your next tier.
+                      For teachers, 10 paid referrals count as 15 towards the next tier. The separate teacher year-end bonus is excluded.
                     </p>
                   </div>
                 </div>
@@ -410,11 +379,16 @@ export default function AffiliateGuide({ isOpen, onClose, referralLink }: Affili
           {/* Step 4: Calculator */}
           {currentStep === 3 && (
             <div className="animate-fadeIn">
+              <p className="mb-3 text-sm">This example starts at Scout and applies each rate only to new first payments after you reach that tier.</p>
+              <label className="flex items-center gap-2 mb-4">
+                <input type="checkbox" checked={teacher} onChange={e => setTeacher(e.target.checked)} />
+                Use teacher progression (1.5×)
+              </label>
               <div className="bg-neutral-50 rounded-xl p-6 mb-6">
                 <div className="grid md:grid-cols-2 gap-6">
                   <div>
                     <label className="block text-sm font-medium text-neutral-700 mb-2">
-                      Number of Referrals
+                      New paid referrals
                     </label>
                     <input
                       type="range"
@@ -445,7 +419,7 @@ export default function AffiliateGuide({ isOpen, onClose, referralLink }: Affili
                             : "bg-white text-neutral-600 border border-neutral-200"
                         )}
                       >
-                        Monthly (50 GHS)
+                        Monthly ({plan.monthlyPrice} GHS)
                       </button>
                       <button
                         onClick={() => setCalcPlan('yearly')}
@@ -456,7 +430,7 @@ export default function AffiliateGuide({ isOpen, onClose, referralLink }: Affili
                             : "bg-white text-neutral-600 border border-neutral-200"
                         )}
                       >
-                        Yearly (480 GHS)
+                        Yearly ({plan.yearlyPrice} GHS)
                       </button>
                     </div>
                   </div>
@@ -465,25 +439,25 @@ export default function AffiliateGuide({ isOpen, onClose, referralLink }: Affili
 
               <div className="grid md:grid-cols-3 gap-4 mb-6">
                 <div className="bg-white rounded-xl p-4 border border-neutral-200 text-center">
-                  <p className="text-sm text-neutral-500 mb-1">Your Tier</p>
+                  <p className="text-sm text-neutral-500 mb-1">Tier after referrals</p>
                   <div className="flex items-center justify-center gap-2">
                     <span className="text-2xl">{currentTier?.icon}</span>
-                    <span className="font-bold text-neutral-900">{currentTier?.name}</span>
+                    <span className="font-bold text-neutral-900">{currentTier.rank}</span>
                   </div>
                 </div>
                 <div className="bg-white rounded-xl p-4 border border-neutral-200 text-center">
-                  <p className="text-sm text-neutral-500 mb-1">Commission Rate</p>
-                  <p className="text-2xl font-bold text-primary">{earnings.rate}%</p>
+                  <p className="text-sm text-neutral-500 mb-1">Next rate</p>
+                  <p className="text-2xl font-bold text-primary">{earnings.tier.rate}%</p>
                 </div>
                 <div className="bg-white rounded-xl p-4 border border-neutral-200 text-center">
-                  <p className="text-sm text-neutral-500 mb-1">Per Referral</p>
-                  <p className="text-2xl font-bold text-green-600">{earnings.perReferral} GHS</p>
+                  <p className="text-sm text-neutral-500 mb-1">Next commission</p>
+                  <p className="text-2xl font-bold text-green-600">{earnings.next.toFixed(2)} GHS</p>
                 </div>
               </div>
 
               <div className="bg-gradient-to-r from-green-500 to-emerald-600 rounded-xl p-6 text-white text-center">
-                <p className="text-white/80 mb-2">Your Total Earnings</p>
-                <p className="text-5xl font-bold mb-2 animate-pulse">{earnings.total} GHS</p>
+                <p className="text-white/80 mb-2">Estimated commission from Scout</p>
+                <p className="text-3xl sm:text-4xl font-bold mb-2">{earnings.total.toFixed(2)} GHS</p>
                 <p className="text-white/80">
                   from {calcReferrals} {calcPlan} subscribers
                 </p>

@@ -66,7 +66,7 @@ import {
   AFFILIATE_CONFIG,
   ANIMATION_CONFIG,
   formatRefRange,
-  formatCommissionRate,
+  commissionRange,
 } from '@/config/landing';
 
 // ============================================
@@ -3828,13 +3828,13 @@ export function LandingPage() {
                       <Gift className="w-7 h-7 sm:w-8 sm:h-8 text-white" />
                     </div>
                     <div>
-                      <h3 className="text-xl sm:text-2xl font-bold text-white">Year-End Bonus</h3>
-                      <p className="text-white/50 text-sm sm:text-base">Student Referral Program</p>
+                      <h3 className="text-xl sm:text-2xl font-bold text-white">Teacher Year-End Bonus</h3>
+                      <p className="text-white/50 text-sm sm:text-base">Separate from affiliate commissions</p>
                     </div>
                   </div>
 
                   <p className="text-white/70 text-sm sm:text-base mb-6 leading-relaxed">
-                    Refer your students to Brilla Prep and earn a percentage of their annual subscription payments at year-end.
+                    Eligible teachers can earn a year-end bonus based on their active students’ subscription payments.
                   </p>
 
                   <div className="space-y-3 mb-6">
@@ -3842,13 +3842,13 @@ export function LandingPage() {
                       <div className="w-8 h-8 rounded-lg bg-amber-500/20 flex items-center justify-center flex-shrink-0">
                         <Trophy className="w-4 h-4 text-amber-400" />
                       </div>
-                      <span className="text-sm sm:text-base">Earn <span className="text-amber-400 font-semibold">15-35%</span> based on referrals</span>
+                      <span className="text-sm sm:text-base">Earn <span className="text-amber-400 font-semibold">15%–35%</span> by active student count</span>
                     </div>
                     <div className="flex items-center gap-3 text-white/80">
                       <div className="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center flex-shrink-0">
                         <TrendingUp className="w-4 h-4 text-emerald-400" />
                       </div>
-                      <span className="text-sm sm:text-base">Higher tier = higher bonus rate</span>
+                      <span className="text-sm sm:text-base">Bonus rates depend on qualifying students</span>
                     </div>
                     <div className="flex items-center gap-3 text-white/80">
                       <div className="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center flex-shrink-0">
@@ -3876,7 +3876,7 @@ export function LandingPage() {
                       ].map((tier) => (
                         <div key={tier.refs}>
                           <div className="text-amber-400 font-bold text-xs sm:text-sm">{tier.rate}</div>
-                          <div className="text-white/40 text-[10px] sm:text-xs">{tier.refs}</div>
+                          <div className="text-white/80 text-[10px] sm:text-xs">{tier.refs}</div>
                         </div>
                       ))}
                     </div>
@@ -3928,7 +3928,7 @@ export function LandingPage() {
               <span className="block sm:inline">{' '}Program</span>
             </h2>
             <p className="text-sm sm:text-base lg:text-xl text-white/60 max-w-3xl mx-auto">
-              Share Brilla Prep with friends and earn up to {AFFILIATE_CONFIG.maxCommission}% commission on every subscription.
+              Students, parents and tutors can earn {commissionRange} commission on each new referral’s first qualifying subscription payment. Your current tier sets the rate. Paid referrals move you up for future payments.
             </p>
           </div>
 
@@ -3952,12 +3952,12 @@ export function LandingPage() {
                   <div className="relative z-10">
                     <div className="text-2xl sm:text-3xl lg:text-4xl mb-2 sm:mb-3">{tier.icon}</div>
                     <h3 className="text-sm sm:text-base lg:text-lg font-bold text-white mb-0.5 sm:mb-1">{tier.rank}</h3>
-                    <p className="text-white/50 text-xs sm:text-sm mb-2 sm:mb-3">{formatRefRange(tier.minRefs, tier.maxRefs)} refs</p>
+                    <p className="text-white/50 text-xs sm:text-sm mb-2 sm:mb-3">{formatRefRange(tier.minRefs, tier.maxRefs)} paid referrals</p>
                     <div className={cn(
                       'inline-block px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-gradient-to-r font-bold text-white text-xs sm:text-sm',
                       tier.color
                     )}>
-                      {formatCommissionRate(tier.rate, tier.bonus)}
+                      {tier.rate}%
                     </div>
                   </div>
                 </div>
@@ -4012,7 +4012,7 @@ export function LandingPage() {
                     Teacher Bonus
                   </div>
                   <h3 className="text-lg sm:text-xl lg:text-2xl font-bold text-white">Teachers get 1.5x faster tier progression!</h3>
-                  <p className="text-white/60 text-sm sm:text-base">Refer students and climb the ranks 50% faster.</p>
+                  <p className="text-white/60 text-sm sm:text-base">Each paid referral counts 1.5× towards a teacher’s next tier. The commission rate stays the same for everyone in that tier.</p>
                 </div>
               </div>
               <button

@@ -1,0 +1,32 @@
+[
+  {
+    "rank": "Scout",
+    "minRefs": 0,
+    "maxRefs": 5,
+    "rate": 25
+  },
+  {
+    "rank": "Champion",
+    "minRefs": 6,
+    "maxRefs": 15,
+    "rate": 30
+  },
+  {
+    "rank": "Ambassador",
+    "minRefs": 16,
+    "maxRefs": 30,
+    "rate": 40
+  },
+  {
+    "rank": "Legend",
+    "minRefs": 31,
+    "maxRefs": 50,
+    "rate": 50
+  },
+  {
+    "rank": "Brilla Elite",
+    "minRefs": 51,
+    "maxRefs": null,
+    "rate": 50
+  }
+]

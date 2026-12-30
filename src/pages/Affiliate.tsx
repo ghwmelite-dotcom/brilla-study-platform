@@ -1,3 +1,4 @@
+import { AFFILIATE_CONFIG, commissionRange, formatRefRange } from '@/config/landing';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -164,8 +165,7 @@ export default function Affiliate() {
               Become a Brilla Ambassador
             </h1>
             <p className="text-lg text-neutral-600 max-w-2xl mx-auto">
-              Share Brilla with your friends and classmates. Earn up to 50% commission
-              on every subscription while helping others excel in their exams!
+              Earn {commissionRange} on each new referral’s first qualifying subscription payment. Your current tier sets the rate. After a payment, the updated tier applies to the next referral.
             </p>
             <button
               onClick={() => setShowGuide(true)}
@@ -181,18 +181,12 @@ export default function Affiliate() {
 
           {/* Tier Cards */}
           <div className="grid md:grid-cols-5 gap-4 mb-12">
-            {[
-              { name: 'Scout', icon: '🔰', rate: '25%', referrals: '1-5', color: 'bg-green-100' },
-              { name: 'Champion', icon: '⚔️', rate: '30%', referrals: '6-15', color: 'bg-blue-100' },
-              { name: 'Ambassador', icon: '🛡️', rate: '40%', referrals: '16-30', color: 'bg-purple-100' },
-              { name: 'Legend', icon: '👑', rate: '50%', referrals: '31-50', color: 'bg-amber-100' },
-              { name: 'Elite', icon: '💎', rate: '50%+', referrals: '51+', color: 'bg-pink-100' },
-            ].map((tier) => (
-              <div key={tier.name} className={`${tier.color} rounded-xl p-4 text-center`}>
+            {AFFILIATE_CONFIG.tiers.map((tier) => (
+              <div key={tier.rank} className={`${tier.tile} rounded-xl p-4 text-center`}>
                 <span className="text-3xl mb-2 block">{tier.icon}</span>
-                <h3 className="font-semibold text-neutral-900">{tier.name}</h3>
-                <p className="text-2xl font-bold text-neutral-900 mt-1">{tier.rate}</p>
-                <p className="text-xs text-neutral-600">{tier.referrals} referrals</p>
+                <h3 className="font-semibold text-neutral-900">{tier.rank}</h3>
+                <p className="text-2xl font-bold text-neutral-900 mt-1">{tier.rate}%</p>
+                <p className="text-xs text-neutral-600">{formatRefRange(tier.minRefs, tier.maxRefs)} paid referrals</p>
               </div>
             ))}
           </div>
@@ -421,7 +415,7 @@ export default function Affiliate() {
                     <span className="font-bold">{profile.nextTier.title}</span>
                   </div>
                   <p className="text-white/90">
-                    {profile.nextTier.referralsNeeded} more referrals
+                    {Math.ceil(profile.nextTier.minReferrals / (profile.isTeacher ? 1.5 : 1)) - profile.stats.successfulConversions} more paid referrals
                   </p>
                 </div>
               )}
@@ -430,7 +424,7 @@ export default function Affiliate() {
             {profile.nextTier && (
               <div className="mt-4">
                 <div className="flex justify-between text-sm mb-1">
-                  <span>{profile.stats.effectiveReferrals} referrals</span>
+                  <span>{profile.stats.effectiveReferrals} towards next tier</span>
                   <span>{profile.nextTier.minReferrals} needed</span>
                 </div>
                 <div className="h-2 bg-white/30 rounded-full overflow-hidden">
