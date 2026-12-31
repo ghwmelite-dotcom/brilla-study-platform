@@ -36,7 +36,7 @@
 }
 .tg-stage:after { inset:-25% -60%; border-color:#bcf5ff1a }
 .tg-flight { position:absolute; inset:6% -23% 20% -18%; border:2px dashed #99e9ff66; border-radius:50%; transform:rotate(-30deg); pointer-events:none }
-.tg-plane { position:absolute; top:2%; left:12%; width:5rem; height:3.65rem; transform:rotate(19deg); filter:drop-shadow(0 10px 12px #00294a55) }
+.tg-plane { position:absolute; top:2%; left:5%; width:4.2rem; height:3.1rem; transform:rotate(19deg); filter:drop-shadow(0 10px 12px #00294a55) }
 .tg-plane i { position:absolute; inset:0; background:linear-gradient(145deg,#fff 36%,#a2e7ff); clip-path:polygon(0 37%,100% 0,36% 62%) }
 .tg-plane i:nth-child(2) { background:#3f9dda; clip-path:polygon(36% 62%,100% 0,42% 95%) }
 .tg-plane i:nth-child(3) { background:linear-gradient(150deg,#c4f4ff,#fff); clip-path:polygon(42% 69%,100% 0,79% 100%) }
@@ -59,6 +59,9 @@
 .tg-next { min-height:2.75rem; margin:0 auto; color:#045881; font-size:.9rem }
 .tg-next:hover { text-decoration:underline }
 .tg-show :is(a,button):focus-visible { outline:3px solid #e99004; outline-offset:2px }
+@media (min-width:961px) and (max-width:1150px) {
+  .tg-plane { left:9%; width:3.25rem; height:2.4rem }
+}
 @media (max-width: 960px) {
   .tg-panel { grid-template-columns:1fr; gap:3rem; padding:2.3rem 1.5rem }
   .tg-copy { max-width:30rem; margin:auto; text-align:center }
