@@ -109,8 +109,26 @@ export function revisionPages():Plugin{
   const paths=(source:string,prefix='')=>[...source.matchAll(/\bpath="([^"]+)"/g)]
     .map(m=>prefix+'/'+m[1].replace(/^\//,'')).filter(p=>!p.includes('*'))
   const routes=new Set([...paths(main),'/admin',...paths(admin,'/admin'),'/q/:code'])
-  // Exact absolute host + path only. Leave application, OAuth, checkout and /q routes untouched.
-  const rewrites:string[]=production?pages.map(({path})=>'https://www.brillaprep.org'+path+' '+origin+path+' 301'):[]
+  // Pages _redirects cannot match hostnames. Scope the function to public pages only.
+  const rewrites:string[]=[]
+  if(production){
+   const allowed=pages.map(p=>p.path)
+   const include=[...allowed.filter(p=>!p.startsWith('/revision/')),'/revision/*']
+   write('_routes.json',JSON.stringify({version:1,include,exclude:[]}))
+   write('_worker.js',`const paths=new Set(${JSON.stringify(allowed)})
+export default {
+ fetch(request,env){
+  const url=new URL(request.url)
+  if(url.hostname==='www.brillaprep.org' && ['GET','HEAD'].includes(request.method) && paths.has(url.pathname)
+   && !['code','state','access_token','token','trxref','reference'].some(k=>url.searchParams.has(k))){
+   url.host='brillaprep.org'
+   url.protocol='https:'
+   return new Response(null,{status:301,headers:{Location:url.href,'Cache-Control':'private, no-store'}})
+  }
+  return env.ASSETS.fetch(request)
+ }
+}`)
+  }
   for(const path of routes){
    if(path.startsWith('/revision/:')||pages.some(p=>p.path===path))continue
    if(path.includes(':'))rewrites.push(path+' /app-shell 200')
