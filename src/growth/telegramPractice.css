@@ -1,0 +1,106 @@
+.tg-page,.tg-show { background:#020617; color:#f8fafc }
+.tg-page { min-height:100vh; padding:1.25rem 0 4rem }
+.tg-page nav,.tg-guide { width:min(92%,71rem); margin:auto }
+.tg-page nav { display:flex; justify-content:space-between; gap:1rem; font-weight:700 }
+.tg-page nav a { padding:.75rem 0 }
+.tg-guide { max-width:44rem; color:#cedbee; line-height:1.75 }
+.tg-guide h2 { color:white; margin:1.6rem 0 .4rem; font:bold 1.4rem Poppins,sans-serif }
+.tg-guide a,.tg-guide code { color:#81dafa; text-decoration:underline }
+.tg-show { position:relative; padding:clamp(1rem,4vw,4rem) 1rem; scroll-margin-top:5rem; isolation:isolate }
+.tg-panel {
+  position:relative; display:grid; grid-template-columns:1.15fr 1fr; align-items:center;
+  max-width:76rem; margin:auto; padding:clamp(2rem,5vw,5rem); gap:2rem;
+  border-radius:2rem; border:1px solid #204963; overflow:hidden;
+  background:radial-gradient(ellipse at 77% 43%,#1279bf 0,transparent 46%),
+    radial-gradient(ellipse at 5% 110%,#06463e,transparent 45%),linear-gradient(115deg,#07162b 35%,#073458);
+}
+.tg-copy { position:relative; z-index:1 }
+.tg-brand,.tg-actions,.tg-actions a,.tg-top,.tg-options button,.tg-next {
+  display:flex; align-items:center; gap:.65rem; font-weight:700
+}
+.tg-brand { color:#9ae6ff; font-size:.93rem }
+.tg-brand svg { box-sizing:content-box; padding:.55rem; border-radius:50%; background:#138ace; color:white; fill:white }
+.tg-show #tg-title { font:750 clamp(2.25rem,4.2vw,3.65rem)/1.12 Poppins,system-ui,sans-serif; letter-spacing:-.05em; color:white; margin:1.45rem 0 }
+.tg-copy em { color:#72d9ff; font-style:normal }
+.tg-copy p { color:#d5e6f2; font-size:1.13rem; line-height:1.65; max-width:26rem }
+.tg-copy code { font-weight:700; color:#ffda63 }
+.tg-actions { margin:1.8rem 0 1rem; column-gap:1.5rem; flex-wrap:wrap }
+.tg-actions a { min-height:3rem; color:white; text-decoration:underline; text-underline-offset:.3rem }
+.tg-actions .tg-primary { padding:.9rem 1.3rem; border-radius:3rem; color:#042442; background:#83e2ff; box-shadow:0 8px 35px #00c3ff30; text-decoration:none }
+.tg-primary:hover { background:#c0f1ff }
+.tg-copy .tg-note { font-size:.89rem; color:#b5d1df; max-width:23rem }
+.tg-stage { position:relative; width:min(100%,22.5rem); margin:auto; isolation:isolate }
+.tg-stage:before,.tg-stage:after {
+  content:""; position:absolute; z-index:-1; pointer-events:none;
+  inset:-12% -40%; border-radius:50%; border:1px solid #bcf5ff30; transform:rotate(-32deg)
+}
+.tg-stage:after { inset:-25% -60%; border-color:#bcf5ff1a }
+.tg-flight { position:absolute; inset:6% -23% 20% -18%; border:2px dashed #99e9ff66; border-radius:50%; transform:rotate(-30deg); pointer-events:none }
+.tg-plane { position:absolute; top:2%; left:12%; width:5rem; height:3.65rem; transform:rotate(19deg); filter:drop-shadow(0 10px 12px #00294a55) }
+.tg-plane i { position:absolute; inset:0; background:linear-gradient(145deg,#fff 36%,#a2e7ff); clip-path:polygon(0 37%,100% 0,36% 62%) }
+.tg-plane i:nth-child(2) { background:#3f9dda; clip-path:polygon(36% 62%,100% 0,42% 95%) }
+.tg-plane i:nth-child(3) { background:linear-gradient(150deg,#c4f4ff,#fff); clip-path:polygon(42% 69%,100% 0,79% 100%) }
+.tg-chat { position:relative; background:#e4f2fb; color:#102f49; border:.38rem solid #071d33; border-radius:2rem; box-shadow:0 0 0 1px #ffffff55,0 25px 44px #00111f66; overflow:hidden }
+.tg-top { background:#fff; padding:1rem; line-height:1.25 }
+.tg-top img { border-radius:50% }
+.tg-top small,.tg-bubble small { display:block; font-size:.8rem; color:#14628b; font-weight:600 }
+.tg-command { margin-left:auto; color:white; background:#006da8; border-radius:1rem 1rem .25rem 1rem; padding:.46rem .8rem; font:600 .95rem monospace }
+.tg-thread { padding:1rem; background:radial-gradient(#4079aa18 1px,transparent 1px) 0 0/14px 14px }
+.tg-bubble { background:white; padding:.9rem 1rem; border-radius:.25rem 1.2rem 1.2rem; line-height:1.45; font-weight:650 }
+.tg-bubble p { margin:.3rem 0 0 }
+.tg-options { display:grid; gap:.4rem; margin:.75rem 0 }
+.tg-options button { padding:.43rem .7rem; border-radius:.8rem; min-height:2.85rem; background:#faffff; border:1px solid #b2cfe3; text-align:left; color:#123753 }
+.tg-options button:hover { border-color:#087ebc }
+.tg-options button span { display:grid; place-items:center; width:1.8rem; height:1.8rem; background:#dcf1ff; border-radius:50%; color:#07567f; font-size:.86rem }
+.tg-options button svg { margin-left:auto }
+.tg-options .tg-right { border-color:#078362; background:#d1fbe8; color:#005036 }
+.tg-options .tg-wrong { border-color:#b33846; background:#fff0ed; color:#882733 }
+.tg-feedback { font-size:.9rem; line-height:1.45; min-height:4.35em; color:#284c65 }
+.tg-next { min-height:2.75rem; margin:0 auto; color:#045881; font-size:.9rem }
+.tg-next:hover { text-decoration:underline }
+.tg-show :is(a,button):focus-visible { outline:3px solid #e99004; outline-offset:2px }
+@media (max-width: 960px) {
+  .tg-panel { grid-template-columns:1fr; gap:3rem; padding:2.3rem 1.5rem }
+  .tg-copy { max-width:30rem; margin:auto; text-align:center }
+  .tg-copy p { margin-inline:auto }
+  .tg-brand,.tg-actions { justify-content:center }
+  .tg-flight { transform:none; top:0 }
+  .tg-plane { left:auto; right:20%; top:-3.25rem; width:3.7rem; height:2.7rem; transform:rotate(-11deg) }
+}
+@media (max-width: 480px) {
+  .tg-show { padding-inline:.5rem }
+  .tg-panel { padding:2rem .7rem 1rem; gap:3.8rem; border-radius:1.5rem }
+  .tg-copy { padding:0 .25rem }
+  .tg-show #tg-title { font-size:clamp(1.65rem,8vw,2.25rem) }
+  .tg-copy p { font-size:1rem }
+  .tg-actions { margin:1.2rem auto .4rem; flex-direction:column; gap:.2rem }
+  .tg-thread,.tg-top { padding:.75rem }
+  .tg-top { gap:.4rem; font-size:.9rem }
+  .tg-top small { font-size:.72rem }
+}
+@keyframes tg-land {
+  0% { opacity:0; transform:translate(-18rem,4rem) rotate(50deg) scale(.4) }
+  55% { opacity:1; transform:translate(-5rem,-3rem) rotate(5deg) }
+}
+@keyframes tg-pop {
+  from { opacity:0; transform:translateY(.8rem) scale(.97) }
+  to { opacity:1; transform:none }
+}
+@keyframes tg-check {
+  0% { transform:scale(.5) rotate(-20deg); box-shadow:0 0 0 0 #00ad7855 }
+  55% { transform:scale(1.25) rotate(5deg) }
+  100% { transform:none; box-shadow:0 0 0 .8rem transparent }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .tg-arrive .tg-plane { animation:tg-land 1.25s cubic-bezier(.22,.75,.28,1) backwards }
+  .tg-arrive .tg-command { animation:tg-pop .35s .2s backwards }
+  .tg-arrive .tg-bubble { animation:tg-pop .38s .45s backwards }
+  .tg-arrive .tg-options button { animation:tg-pop .32s .65s backwards }
+  .tg-arrive .tg-options button:nth-child(2) { animation-delay:.75s }
+  .tg-arrive .tg-options button:nth-child(3) { animation-delay:.85s }
+  .tg-arrive .tg-feedback p:has(strong) { animation:tg-pop .25s backwards }
+  .tg-arrive .tg-primary svg:first-child { transition:transform .3s }
+  .tg-arrive .tg-primary:hover svg:first-child { transform:translate(3px,-3px) rotate(7deg) }
+  .tg-arrive .tg-thread:focus-within :is(.tg-bubble,.tg-options button) { animation:none }
+  .tg-arrive .tg-right[aria-pressed="true"] svg { border-radius:50%; animation:tg-check .55s ease-out }
+}

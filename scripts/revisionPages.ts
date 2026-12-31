@@ -14,7 +14,7 @@ import {examLinks,followUps,origin,searchPages,speedRound,studyPlans,structured,
 const esc=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const link=(path:string,name:string)=>'<a href="'+esc(path)+'">'+esc(name)+'</a>'
 const practice=(exam:string,subject:string,quick=false)=>link('/readiness?exam='+exam+'&subject='+encodeURIComponent(subject)+(quick?'&quick=1':''),quick?'Try five free questions':'Try 10 free '+subject+' questions')
-const publicNav=[...examLinks,[library,'Video lessons'],['/study-minute','Study Minute'],['/pricing','Pricing'],['/tutors','Find a tutor']]
+const publicNav=[...examLinks,[library,'Video lessons'],['/study-minute','Study Minute'],['/telegram/','Telegram practice'],['/pricing','Pricing'],['/tutors','Find a tutor']]
 const nav='<nav aria-label="Study resources">'+publicNav.map(([path,label])=>link(path,label)).join(' · ')+'</nav>'
 
 function content(page:SearchPage,agriculture:boolean){
@@ -29,6 +29,9 @@ function content(page:SearchPage,agriculture:boolean){
   const [question,answer,tip]=followUps[guide.slug]
   body='<h2>'+esc(guide.question)+'</h2><p>'+esc(guide.answer)+' '+esc(guide.reason)+'</p><p>'+esc(tip)+'</p>'+
     '<h2>'+esc(question)+'</h2><p>'+esc(answer)+'</p>'+practice(guide.exam,guide.subject,true)+related(guide.exam)
+ }else if(page.path==='/telegram/'){
+  body+='<h2>Try a question in chat</h2><p>'+link('https://t.me/BrillaPrepCommunityBot','Open Brilla Prep on Telegram')+
+    ' and tap Start. Send /quiz, choose A, B or C and check the explanation.</p><p>Send /study to open Study Minute or '+link('/study-minute','practise on the web')+'.</p>'
  }else if(page.path==='/nsmq'){
   body='<p>National Science and Maths Quiz practice for Ghana. Give yourself 10 seconds per question. Score one point for each correct answer, then check the reasoning.</p>'+
    speedRound.map(([subject,q,a])=>'<h2>'+subject+'</h2><p>'+esc(q)+'</p><details><summary>Show answer and reasoning</summary><p>'+esc(a)+'</p></details>'+practice('NSMQ',subject)).join('')

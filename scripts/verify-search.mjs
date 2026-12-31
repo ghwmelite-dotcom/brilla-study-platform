@@ -14,6 +14,7 @@ assert.equal(release.pages, paths.filter(path=>path.startsWith('/revision/videos
 const expected = ['/revision/videos/', '/', '/readiness', '/exam-timetable', '/bece-2027', '/wassce-2027', '/nsmq', '/pricing', '/tutors', '/study-minute']
 assert.equal(new Set(paths).size, urls.length, 'Duplicate sitemap entry')
 for (const path of expected) assert(paths.includes(path), 'Missing ' + path)
+assert(paths.includes('/telegram/'))
 assert(paths.filter(p => p.startsWith('/revision/')).length >= 9)
 assert(read('robots.txt').includes('Sitemap: ' + origin + '/sitemap.xml'))
 const live = process.env.VITE_DEPLOYMENT_TARGET === 'production' &&
@@ -44,6 +45,8 @@ for (const url of urls) {
   titles.add(doc.title)
   descriptions.add(description)
   assert(one('#root main h1').textContent.trim(), path)
+  if(path==='/' || path.startsWith('/revision/videos/')) one('main a[href="/telegram/"]')
+  if(path==='/telegram/') one('main a[href="https://t.me/BrillaPrepCommunityBot"]')
   if(path.startsWith('/revision/videos/')) {
     assert(!doc.querySelector('script[type=module][src]'), path)
     const graph=JSON.parse(one('#brilla-schema').textContent)['@graph']

@@ -106,6 +106,7 @@ export function TopicArticle({ topic, search = '', interactive = false, onPracti
           <h2 className="mb-2 text-xl font-bold">Ready for more {topic.label}?</h2>
           <p>Try a mixed set across the subject and review your score. No sign-up needed.</p>
           <a href={practicePath(topic, search)} onClick={onPractice} className="mt-4 inline-block rounded-xl bg-emerald-800 px-5 py-3 font-bold text-white hover:bg-emerald-900">Try {topic.exam === 'NSMQ' ? '10' : '5'} free questions</a>
+          {topic.exam !== 'NSMQ' && <a href="/telegram/" className="mt-2 block py-3 font-bold text-sky-900 underline">Try the daily quiz on Telegram</a>}
         </div>
         <p className="mt-6 text-sm text-slate-700">Further reading (PDF) <a className="font-semibold text-emerald-800 underline" href={lesson.reading[1]}>{lesson.reading[0]}</a></p>
       </div>

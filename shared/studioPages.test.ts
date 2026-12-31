@@ -22,6 +22,8 @@ it('groups related Shorts without multiplying topic URLs',()=>{
 it('exposes a navigable lesson directory and stable question references',()=>{
   const [hub,page]=createStudioPages(release([entry])).pages
   expect(hub.markup).toContain(question.prompt)
+  expect(hub.markup).toContain('href="/telegram/"')
+  expect(page.markup).toContain('href="/telegram/"')
   expect(hub.markup).toContain('Basic Education Certificate Examination')
   expect(hub.markup).not.toContain(question.reason)
   expect(hub.lessons).toHaveLength(5)

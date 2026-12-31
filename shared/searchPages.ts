@@ -65,6 +65,7 @@ export function searchPages(includeAgriculture:boolean):SearchPage[]{
     ['/exam-timetable','BECE & WASSCE 2027 Timetable for Ghana','Check the BECE and WASSCE school exam windows, see which dates are provisional and follow the linked notices for updates on individual papers.', 'Ghana exam timetable'],
     ['/nsmq','NSMQ Practice Questions & Answers in Ghana','Train for the National Science and Maths Quiz with four speed round questions. Check the reasoning for Maths, Physics, Chemistry and Biology.', 'NSMQ speed round'],
     ['/study-minute','Study Minute | Daily Revision Question','Try a short revision question on Brilla Prep. Test yourself before revealing the answer and build a daily study habit.', 'Study Minute'],
+    ['/telegram/','BECE & WASSCE Revision on Telegram','Practise a free daily BECE or WASSCE question in Telegram, check the working and review the answer in Brilla Prep’s Study Minute.', 'Practise with Brilla Prep on Telegram'],
     ['/pricing','Pricing and Student Plans in Ghana','Compare free practice with paid Brilla Prep study plans. Review current prices and features before choosing a subscription.', 'Brilla Prep pricing'],
     ['/tutors','Find a Tutor in Ghana','Search the Brilla Prep tutor directory by subject and find help with your revision in Ghana.', 'Find a tutor in Ghana'],
   ].map(([path,title,description,heading])=>({path,title:path==='/'?title:title+' | Brilla Prep',description,heading}))

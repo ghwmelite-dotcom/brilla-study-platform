@@ -45,6 +45,7 @@ function Layout({heading,intro,children,home=false}:{heading:string,intro:string
         <p className="mt-4 text-lg leading-relaxed">{intro}</p>
       </header>
       {children}
+      <a className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-sky-100 px-5 py-3 font-bold text-sky-900 hover:bg-sky-200" href="/telegram/">Try the daily BECE or WASSCE quiz on Telegram →</a>
       <nav className="mt-8 flex flex-wrap gap-5 border-t pt-5 font-bold text-emerald-800 underline">
         <a href="/bece-2027">BECE revision</a><a href="/wassce-2027">WASSCE revision</a>
         <a href="/nsmq">NSMQ practice</a><a href="/readiness">Free practice</a>

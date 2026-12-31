@@ -4,6 +4,7 @@ import { challenges } from '../growth/pilot';
 import { warsDay } from '../../shared/wars';
 import { ghToday } from '../../shared/calendar';
 import { brandSummary } from '../../shared/searchPages';
+import { TelegramPractice } from '../growth/TelegramPractice';
 import {
   BookOpen,
   Brain,
@@ -372,6 +373,7 @@ function LandingHeader({ onOpenAuth, isScrolled }: LandingHeaderProps) {
 
         {/* Desktop Navigation */}
         <nav className="hidden lg:flex items-center gap-2">
+          <Link to="/telegram/" className="px-4 py-3 font-semibold text-sky-200 hover:text-white">Telegram practice</Link>
           {/* PWA Install Button */}
           {isInstallable && (
             <button
@@ -421,6 +423,7 @@ function LandingHeader({ onOpenAuth, isScrolled }: LandingHeaderProps) {
         isMobileMenuOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'
       )}>
         <div className="p-4 space-y-3">
+          {isMobileMenuOpen && <Link to="/telegram/" className="block rounded-xl bg-sky-400/10 px-4 py-3 font-semibold text-sky-200">Telegram practice</Link>}
           {isInstallable && (
             <button
               onClick={install}
@@ -1065,6 +1068,9 @@ export function LandingPage() {
           <h1 className="mx-auto mb-5 max-w-4xl font-display text-4xl font-bold leading-tight text-white md:text-6xl">BECE, WASSCE and NSMQ practice for Ghana</h1>
           <p className="mx-auto mb-6 max-w-xl text-lg text-white">Try five free questions with Brilla Prep. See your score, worked answers and what to revise first. No sign-up needed.</p>
           <QuickStart campaign />
+          <a href="#telegram" className="mt-3 inline-flex min-h-12 items-center gap-2 font-semibold text-sky-200 underline underline-offset-4 hover:text-white">
+            <MessageCircle size={18} aria-hidden />Try a Telegram quiz
+          </a>
           <div className="mb-8 mt-4 flex flex-wrap items-center justify-center gap-5">
             <button className="py-3 font-semibold text-white" onClick={() => handleOpenAuth('register')}>Register</button>
             <button onClick={() => handleOpenAuth('login')} className="group flex items-center gap-3 px-8 py-4 glass rounded-full font-medium text-white hover:bg-white/10 transition-all">
@@ -1097,6 +1103,8 @@ export function LandingPage() {
           </div>
         </div>
       </section>
+
+      <TelegramPractice />
 
       {/* Stats Section */}
       <section
@@ -4136,6 +4144,7 @@ export function LandingPage() {
                 <li><Link to="/exam-timetable" className="text-white/80 hover:text-white">Exam timetable</Link></li>
                 <li><Link to="/readiness" className="text-white/80 hover:text-white">Free readiness check</Link></li>
                 <li><Link to="/study-minute" className="text-white/80 hover:text-white">Study Minute</Link></li>
+                <li><Link to="/telegram/" className="text-sky-200 hover:text-white">Telegram practice</Link></li>
                 <li><Link to="/affiliate" className="hover:text-white transition">Earn as Affiliate</Link></li>
               </ul>
             </div>
