@@ -724,6 +724,17 @@ const PREVIEW_MODES: PreviewMode[] = ['chat', 'whiteboard', 'voice', 'focus'];
 export function LandingPage() {
   const mousePosition = useMouseParallax(0.02);
   const scrollState = useScrollState();
+  // Keep the quiz shortcut, answer buttons and feedback clear of fixed prompts.
+  const [quizVisible, setQuizVisible] = useState(false);
+  useEffect(() => {
+    const quiz = document.getElementById('telegram');
+    if (!quiz || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(([entry]) => setQuizVisible(entry.isIntersecting), {
+      rootMargin: '0px 0px 360px 0px',
+    });
+    observer.observe(quiz);
+    return () => observer.disconnect();
+  }, []);
   const heroRef = useInView(0.1);
   const statsRef = useInView(0.3);
   const modesRef = useInView(0.2);
@@ -4171,14 +4182,10 @@ export function LandingPage() {
         </div>
       </footer>
 
-      {/* PWA Install Banner */}
-      <PWAInstallBanner />
-
-
-
-
-      {/* Floating CTA */}
-      <FloatingCTA onOpenAuth={handleOpenAuth} isVisible={scrollState.showFloatingCTA} />
+      <div hidden={quizVisible}>
+        <PWAInstallBanner />
+        <FloatingCTA onOpenAuth={handleOpenAuth} isVisible={scrollState.showFloatingCTA} />
+      </div>
     </div>
   );
 }
