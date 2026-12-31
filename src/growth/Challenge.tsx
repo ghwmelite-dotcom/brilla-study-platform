@@ -21,47 +21,56 @@ export function SubjectLinks({exam,referral}:{exam:string;referral?:string|null}
   </details>;
 }
 
-export function Scorecard({exam,subject,total,day,student,referral}:{
+export function Scorecard({exam,subject,total,day,student,referral,target,active}:{
   exam:string;subject:string;total:number;day:string;student?:string;referral:string|null
+  target?:number;active:boolean
 }){
   const [code,set]=useState('');
+  const [input,name]=useState('');
   const [error,warn]=useState(false);
+  const nickname=input.replace(/[^\p{L}\p{M} '-]/gu,'').trim().slice(0,20);
   useEffect(()=>{
-    let active=true;
+    let current=true;
     if(student)void api.get<{referralCode:string}>('/affiliates/dashboard?summary=1')
-      .then(r=>{if(active)set(r.data?.referralCode||'')}).catch(()=>{});
-    return ()=>{active=false};
+      .then(r=>{if(current)set(r.data?.referralCode||'')}).catch(()=>{});
+    return ()=>{current=false};
   },[student]);
-  const url=location.origin+challengePath(exam,subject,day,student?code:referral)+'&utm_source=whatsapp';
+  const base=location.origin+challengePath(exam,subject,day,student?code:referral);
+  const invite=base+'&utm_source=whatsapp';
+  const url=invite+'&beat='+total+'&utm_campaign='+(active?'school_wars_2027':'daily_quiz');
   const title=exam+' · '+subject;
-  const message='I scored '+total+'/5 in the '+title+' challenge on BrillaPrep. Try the same five questions free! '+url;
-  function card(){
-    const canvas=document.createElement('canvas');
-    canvas.width=1080;canvas.height=720;
-    const ctx=canvas.getContext('2d');
-    if(!ctx)return warn(true);
-    ctx.fillStyle='#065f46';ctx.fillRect(0,0,1080,720);
-    ctx.fillStyle='#ffffff';ctx.font='bold 48px sans-serif';
-    ctx.fillText('BrillaPrep    /    '+day,64,100);
-    ctx.fillText(title,64,200,940);
-    ctx.fillStyle='#facc15';ctx.font='bold 180px sans-serif';
-    ctx.fillText(total+' / 5',60,425);
-    ctx.fillStyle='#ffffff';ctx.font='42px sans-serif';
-    ctx.fillText('Try the same five questions free',64,540);
-    ctx.fillText('brillaprep.org'+challengePath(exam,subject,day),64,630,940);
-    const a=document.createElement('a');
-    a.download='BrillaPrep-'+day+'.png';
-    a.href=canvas.toDataURL();a.click();
+  const line=total===5?'Can you match me?':'Can you beat me?';
+  const message=[(nickname?nickname+' scored ':'I scored ')+total+'/5 on Brilla Prep · '+title+'.',line+' Try the same five questions free.',url].join('\n');
+  async function card(){
+    try{
+      const {scoreImage}=await import('./scoreImage');
+      const canvas=document.createElement('canvas');
+      scoreImage(canvas,{day,exam,subject,total,nickname,url:url.replace('utm_source=whatsapp','utm_source=scorecard'),campaign:active});
+      const a=document.createElement('a');
+      a.download='BrillaPrep-'+exam+'-'+day+'.png';
+      a.href=canvas.toDataURL('image/png');
+      a.click();
+      warn(false);
+    }catch{warn(true)}
   }
-  return <aside className="rounded-xl bg-emerald-900 p-5 text-white">
-    <p className="font-bold">{title} · {day}</p>
-    <h1 aria-live="polite" className="my-3 font-display text-4xl text-amber-300">{total} / 5</h1>
-    <p>Share your score and challenge a friend. {code?'Includes your Student Scout link.':''}</p>
-    <div className="flex flex-wrap gap-x-5">
-      <a className="py-3 font-bold underline" target="_blank" rel="noreferrer" onClick={()=>void track('share_intent')} href={'https://wa.me/?text='+encodeURIComponent(message)}>Share on WhatsApp</a>
-      <button className="py-3 underline" onClick={card}>Download scorecard</button>
+  return <aside className="space-y-4 rounded-2xl bg-emerald-950 p-5 text-white sm:p-7">
+    <p className="font-semibold text-emerald-100">{title} · {day}</p>
+    <h1 aria-live="polite" className="text-5xl font-bold text-amber-300">{total} / 5</h1>
+    {target!==undefined&&<p>{total===target?'You matched the target.':total>target?'You beat the target!':'Target to beat'} · {target}/5</p>}
+    <p>Challenge a friend to the same five questions. {base.includes('ref=')?'Your invitation includes a referral link.':''}</p>
+    <label className="block">Nickname on your invitation and card (optional)
+      <input maxLength={20} autoComplete="off" value={input} onChange={e=>name(e.target.value)} placeholder="Use a nickname only" className="mt-2 w-full rounded-xl bg-white p-3 text-slate-900"/>
+    </label>
+    <p className="break-words text-sm text-emerald-100">{nickname||'My challenge score'} · {total}/5 · {line}</p>
+    <div className="flex flex-wrap gap-3">
+      <a className="rounded-xl bg-amber-300 px-4 py-3 font-bold text-emerald-950" target="_blank" rel="noreferrer"
+        onClick={()=>{void track('share_intent');if(active)void track('wars_share',false,subject)}}
+        href={'https://wa.me/?text='+encodeURIComponent(message)}>Share on WhatsApp</a>
+      <button className="rounded-xl border border-emerald-200 px-4 py-3 font-bold" onClick={card}>Download Status card</button>
     </div>
-    {import.meta.env.VITE_P102_INVITES==='true'&&<Invite exam={exam} subject={subject} day={day} url={url}/>}
-    {error&&<p role="alert">Card unavailable on this device.</p>}
+    <p className="text-sm">The portrait card includes a QR code to this quiz.</p>
+    {active&&<Link to="/school-wars" className="block py-3 font-semibold underline">Earn school points in signed-in practice</Link>}
+    {import.meta.env.VITE_P102_INVITES==='true'&&<Invite exam={exam} subject={subject} day={day} url={invite}/>}
+    {error&&<p role="alert">Card unavailable on this device. You can still share the quiz link.</p>}
   </aside>;
 }

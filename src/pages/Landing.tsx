@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { challenges } from '../growth/pilot';
+import { warsDay } from '../../shared/wars';
+import { ghToday } from '../../shared/calendar';
 import { brandSummary } from '../../shared/searchPages';
 import {
   BookOpen,
@@ -4125,6 +4128,7 @@ export function LandingPage() {
             <div>
               <h3 className="font-semibold text-white text-sm sm:text-base mb-3 sm:mb-4">Exams & More</h3>
               <ul className="space-y-2 sm:space-y-3 text-white/50 text-sm sm:text-base">
+                {challenges&&!!warsDay(ghToday())&&<li><Link className="inline-flex min-h-12 items-center font-bold text-amber-300" to="/school-wars">Brilla School Wars</Link></li>}
                 <li><a href="/revision/videos/" className="text-white/80 hover:text-white">Video revision lessons</a></li>
                 <li><Link to="/nsmq" className="text-white/80 hover:text-white">NSMQ practice questions</Link></li>
                 <li><Link to="/wassce-2027" className="text-white/80 hover:text-white">WASSCE 2027 revision</Link></li>

@@ -54,6 +54,7 @@ const Guide = lazyWithRetry(() => import('./growth/Guide'));
 const TopicPage = lazyWithRetry(() => import('./growth/TopicPage'));
 const SpeedRound = lazyWithRetry(() => import('./growth/SpeedRound'));
 const Sponsor = lazyWithRetry(() => import('./growth/Sponsor'));
+const SchoolWars = lazyWithRetry(() => import('./growth/SchoolWars'));
 const Readiness = lazyWithRetry(() => import('./growth/Readiness'));
 const ExamEditor = lazyWithRetry(() => import('./calendar/Editor'));
 import { challenges } from './growth/pilot';
@@ -314,6 +315,7 @@ function App() {
         <Route path="/sponsor" element={<LazyPage><Sponsor /></LazyPage>} />
         {['/bece-2027','/wassce-2027','/exam-countdown','/exam-timetable'].map(path=>
           <Route key={path} path={path} element={<LazyPage><PublicCalendar /></LazyPage>} />)}
+        {challenges && <Route path="/school-wars" element={<LazyPage><SchoolWars /></LazyPage>} />}
         {challenges && <Route path="/challenge/:exam/:subject" element={<LazyPage><Readiness key={location.pathname+location.search}/></LazyPage>} />}
         <Route path="/readiness" element={<LazyPage><Readiness /></LazyPage>} />
         <Route path="/register" element={<RegisterPage />} />

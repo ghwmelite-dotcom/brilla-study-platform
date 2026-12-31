@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import {challengeRoute,warsDay} from '../../shared/wars';
 import {decodeVideo} from '../../shared/videoGrowth';
 import {entries,type Step} from '../../shared/activation';
 import { api } from '@/lib/api';
@@ -19,7 +20,7 @@ export async function track(stage: 'visit'|'start'|'finish'|Step, link=false, su
       id:crypto.randomUUID(),channel:channel(new URLSearchParams(location.search)),expires:Date.now()+30*86400000
     };
     const route=location.pathname.slice(1).replace(/\/$/,'').toLowerCase();
-    const match=/^challenge\/(bece|wassce)\//.exec(route);
+    const match=/^challenge\/(bece|wassce|nsmq)\//.exec(route);
     const guide=/^revision\/(bece|wassce)-/.exec(route);
     const path=guide?guide[1]+'-guide':match?match[1]+'-challenge':route||'home';
     visit.entry??=entries.find(x=>x===path)??'other';
@@ -27,7 +28,9 @@ export async function track(stage: 'visit'|'start'|'finish'|Step, link=false, su
     const step=!['visit','start','finish'].includes(stage);
     const params=new URLSearchParams(location.search);
     const video=decodeVideo(params.get('utm_content'));
-    const attributed=video && location.pathname==='/readiness' && !params.get('ref') &&
+    const campaign=video && warsDay(video.edition.slice(0,10)) && params.get('day')===video.edition.slice(0,10) &&
+      params.get('utm_campaign')==='school_wars_2027' && location.pathname===challengeRoute(video.exam,video.subject);
+    const attributed=video && (location.pathname==='/readiness'||campaign) && !params.get('ref') &&
       params.get('utm_source')===video.source && params.get('exam')===video.exam &&
       params.get('subject')===video.subject && (stage==='visit'||(exam===video.exam&&subject===video.subject));
     const response=await fetch((import.meta.env.VITE_API_URL || '/api')+(step?'/growth/step':'/growth/visit'),{

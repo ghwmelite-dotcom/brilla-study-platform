@@ -4,10 +4,11 @@ import 'katex/dist/katex.min.css'
 import App from './App'
 import './index.css'
 
+import {challenges} from './growth/pilot'
 import {videoDestination} from '../shared/videoGrowth'
 
 // Resolve compact video links before the router and first-touch tracker mount.
-const destination=videoDestination(location.pathname,location.search)
+const destination=videoDestination(location.pathname,location.search,challenges)
 if(destination) history.replaceState(history.state,'',destination)
 
 // Hide the initial loader with a smooth fade-out

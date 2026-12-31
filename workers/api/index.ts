@@ -9,7 +9,8 @@ import { sign } from 'hono/jwt';
 import { grade } from '../../shared/readiness';
 import {readCalendar,publish} from './calendar';
 import {examEvidence} from './examEvidence';
-import {leagueSQL,weekSQL} from './studyWeek';
+import {warsWeeks} from '../../shared/wars';
+import {leagueSQL,weekSQL,warsSQL} from './studyWeek';
 import {isSchoolExam} from '../../shared/calendar';
 import { growthReport, recordVisit } from './growth';
 import { isPulseExam, studyPulse } from './studyPulse';
@@ -1126,6 +1127,16 @@ protectedApp.get('/growth/study-week',async c=>{
   if(!isSchoolExam(exam)||!subject||subject.length>128)return c.json({success:false,error:'Invalid subject'},400);
   const data=await c.env.DB.prepare(weekSQL).bind(c.get('userId'),subject,'exam_'+exam).all();
   return c.json({success:true,data:data.results});
+});
+protectedApp.get('/growth/school-wars',async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.get('userRole')!=='student')return c.json({success:false,error:'Students only'},403);
+  const weeks=warsWeeks(new Date().toISOString().slice(0,10));
+  const selected=c.req.query('start')??weeks[0]?.start;
+  const week=weeks.find(item=>item.start===selected);
+  if(!week)return c.json({success:false,error:'Round unavailable'},400);
+  const {results}=await c.env.DB.prepare(warsSQL).bind(week.start,week.end).all();
+  return c.json({success:true,data:{...week,rows:results}});
 });
 protectedApp.get('/growth/school-week',async c=>{
   if(c.get('userRole')!=='student')return c.json({success:false,error:'Students only'},403);
