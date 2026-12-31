@@ -103,6 +103,7 @@ const CounselorPage = lazyWithRetry(() => import('@/pages/Counselor').then(m => 
 const MyPlanPage = lazyWithRetry(() => import('@/pages/MyPlan').then(m => ({ default: m.MyPlan })));
 const ModerationDashboard = lazyWithRetry(() => import('@/pages/ModerationDashboard'));
 const PricingPage = lazyWithRetry(() => import('@/pages/Pricing'));
+const PartnerPreview = lazyWithRetry(() => import('@/pages/PartnerPreview'));
 const AffiliatePage = lazyWithRetry(() => import('@/pages/Affiliate'));
 const PaymentCallbackPage = lazyWithRetry(() => import('@/pages/PaymentCallback'));
 const PrivacyPolicyPage = lazyWithRetry(() => import('@/pages/PrivacyPolicy'));
@@ -304,6 +305,7 @@ function App() {
       <Routes>
         {/* Landing page for guests, home for authenticated (no nested layout) */}
         <Route path="/" element={<HomeRoute />} />
+        <Route path="/partners" element={<LazyPage><PartnerPreview /></LazyPage>} />
 
         {/* Auth routes (no layout) */}
         <Route path="/study-minute" element={<LazyPage><StudyMinute/></LazyPage>} />
