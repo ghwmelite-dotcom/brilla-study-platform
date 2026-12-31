@@ -1,4 +1,7 @@
 import {useState} from 'react';
+import {Link} from 'react-router-dom';
+import {warsDay} from '../../shared/wars';
+import {ghToday} from '../../shared/calendar';
 import {api} from '@/lib/api';
 import {SubjectLinks} from './Challenge';
 
@@ -14,6 +17,7 @@ export function SchoolWeek({exam}:{exam:string}){
     }catch{warn(true)}
   }
   return <div className="mt-4 border-t border-emerald-700">
+    {!!warsDay(ghToday())&&<Link className="block py-3 font-bold underline" to="/school-wars">Brilla School Wars · View standings</Link>}
     <SubjectLinks exam={exam.toUpperCase()}/>
     <details onToggle={e=>{if(e.currentTarget.open&&!table)void load()}}>
       <summary className="cursor-pointer py-3 font-semibold">This week's school challenge</summary>

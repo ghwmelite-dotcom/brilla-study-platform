@@ -83,7 +83,7 @@ export function grade(input:Attempt){
     || !Array.isArray(input.answers)||![5,10].includes(input.answers.length)
     || Array.from(input.answers).some(a=>!Number.isInteger(a)||a<0||a>3)) return null;
   const scores=new Map<string,number>();
-  if(input.dayKey!==undefined && (!challengeDay(input.dayKey)||input.answers.length!==5||!['BECE','WASSCE'].includes(input.exam)))return null;
+  if(input.dayKey!==undefined && (!challengeDay(input.dayKey)||input.answers.length!==5||!['BECE','WASSCE','NSMQ'].includes(input.exam)))return null;
   const items=input.dayKey?dailySet(input.exam,input.subject,input.dayKey):sample(input.exam,input.subject,input.answers.length);
   items.forEach(({topic,key},i)=>scores.set(topic,(scores.get(topic)??0)+Number(input.answers[i]===key)));
   const topics=Array.from(scores,([name,score])=>({name,score})).sort((a,b)=>a.score-b.score);

@@ -6,6 +6,8 @@ import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {Scorecard,challengePath} from './Challenge';
 import {Invite} from './Invite';
+import {challenges} from './pilot';
+import {targetScore,warsDay} from '../../shared/wars';
 import {ghToday} from '../../shared/calendar';
 import {challengeDay,dailySet} from '../../shared/readiness';
 import { exams, sample, grade } from '../../shared/readiness';
@@ -24,15 +26,24 @@ export default function Readiness(){
   const dayKey=daily?(params.get('day')??today):undefined;
   const initial=exams.find(e=>e===(daily?route.exam?.toUpperCase():params.get('exam')));
   const selected=initial && subjectsFor(initial).find(s=>daily?s.toLowerCase().replace(/ /g,'-')===route.subject:s===params.get('subject'));
-  const valid=!daily||!!(initial&&['BECE','WASSCE'].includes(initial)&&selected&&challengeDay(dayKey)&&dayKey<=today);
+  const valid=!daily||!!(initial&&['BECE','WASSCE','NSMQ'].includes(initial)&&selected&&challengeDay(dayKey)&&dayKey<=today);
   const quick=valid&&!!selected && (daily||params.get('quick')==='1');
   const size=quick?5:10;
   const [exam,setExam]=useState<string>(initial||'WASSCE');
   const [subject,setSubject]=useState<string>(selected||'Mathematics');
   const [answers,setAnswers]=useState<number[]>([]);
   const [choice,select]=useState<number>();
+  const campaign=!!(challenges&&warsDay(today));
+  const target=targetScore(params.get('beat'));
+  const invited=params.get('utm_campaign')==='school_wars_2027'&&['whatsapp','scorecard'].includes(params.get('utm_source')||'');
   const [started,start]=useState(quick);
   useEffect(()=>{if(started){void track('start',false,subject,exam);if(daily)void track('daily_start',false,subject)}},[started,daily,subject,exam]);
+  useEffect(()=>{
+    if(valid&&campaign&&daily&&started){
+      void track('wars_start',false,subject);
+      if(invited)void track('wars_invited',false,subject);
+    }
+  },[campaign,daily,started,invited,subject,valid]);
   const [stored,save]=useState(false);
   const user=useAuthStore(s=>s.user);
   const subjects=subjectsFor(exam);
@@ -50,6 +61,10 @@ export default function Readiness(){
     if(list.length===size){
       void track('finish',false,subject,exam);
       if(daily)void track('daily_finish',false,subject);
+      if(daily&&campaign){
+        void track('wars_finish',false,subject);
+        if(invited)void track('wars_rematch',false,subject);
+      }
       void track('quiz_result',false,subject);
       try{
         localStorage.setItem(draftKey,JSON.stringify({exam,subject,answers:list,dayKey,expires:Date.now()+86400000,owner:user?.id}));
@@ -61,6 +76,10 @@ export default function Readiness(){
     <div className="mx-auto max-w-2xl space-y-6">
       <Link to="/" className="font-display font-bold text-primary">BrillaPrep / Home</Link>
       <section className="space-y-6 rounded-2xl bg-white p-6 shadow-sm sm:p-10">
+        {campaign&&!result&&<Link to={'/school-wars'+(ref&&/^[a-z0-9_-]{1,64}$/i.test(ref)?'?ref='+ref:'')} className="block rounded-xl bg-emerald-950 px-4 py-3 text-white">
+          <strong className="text-amber-300">Brilla School Wars · Day {warsDay(today)}/30</strong>
+          <span className="block">{daily?'View the school league':'Take a free five-question challenge'}</span></Link>}
+        {daily&&target!==undefined&&!result&&<p className="font-semibold">Friendly target · {target}/5. {target===5?'Can you match it?':'Can you beat it?'}</p>}
         {daily&&!result&&<p className="border-l-4 border-amber-400 pl-3 font-bold">Daily challenge · {dayKey}</p>}
         {!started ? <>
           <h1 className="font-display text-3xl font-bold">What should you revise first?</h1>
@@ -73,7 +92,7 @@ export default function Readiness(){
           <p aria-live="polite" className="border-l-4 border-primary pl-4 text-sm leading-6"><strong>Two questions each:</strong> {[...new Set(items.map(q=>q.topic))].join(', ')}.</p>
           <button className={action} onClick={()=>{start(true)}}>Start free check</button>
         </> : result ? <>
-          {dayKey?<Scorecard key={user?.id} exam={exam} subject={subject} total={result.total} day={dayKey} student={user?.role==='student'?user.id:undefined} referral={ref}/>:<h1 aria-live="polite" className="text-3xl font-bold">{exam} · {subject} — {result.total}/{size}</h1>}
+          {dayKey?<Scorecard target={target} active={campaign} key={user?.id} exam={exam} subject={subject} total={result.total} day={dayKey} student={user?.role==='student'?user.id:undefined} referral={ref}/>:<h1 aria-live="polite" className="text-3xl font-bold">{exam} · {subject} — {result.total}/{size}</h1>}
           {readinessReport?<StudyReport attempt={{exam,subject,answers,dayKey}}/>:<p>{result.total===size?'Full marks. Keep these skills sharp.':'Revise first: '+result.topics.filter(t=>t.score===result.topics[0].score).map(t=>t.name).join(', ')}</p>}
           {result.topics[4].score>result.topics[0].score && <p>Strongest: {result.topics.filter(t=>t.score===result.topics[4].score).map(t=>t.name).join(', ')}</p>}
           {dayKey&&stored&&<Link className={action} to={user?'/dashboard#revision':'/register'+(ref?'?ref='+encodeURIComponent(ref):'')}>{user?'Start my revision plan':'Register to save my plan'}</Link>}

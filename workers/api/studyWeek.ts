@@ -12,6 +12,24 @@ SELECT s.name school,count(*) points FROM days d JOIN schools s ON s.id=d.school
 WHERE s.status='active' GROUP BY s.id HAVING count(distinct learner)>=5
 ORDER BY points DESC,s.name,s.id LIMIT 10`;
 
+// Campaign boundaries are derived on the server. Anonymous scorecards never enter this query.
+export const warsSQL=`WITH days AS (
+ SELECT u.school_id school,u.id learner,date(p.completed_at) day
+ FROM practice_sessions p JOIN users u ON u.id=p.user_id
+ WHERE p.completed_at>=? AND p.completed_at<date(?,'+1 day')
+ AND datetime(p.completed_at)<=datetime('now')
+ AND u.role='student' AND u.is_active=1 AND u.status='approved' AND coalesce(u.is_demo,0)=0
+ AND coalesce(p.is_demo_data,0)=0 AND p.questions_count>0
+ GROUP BY u.school_id,u.id,date(p.completed_at)
+ HAVING sum(p.questions_count)>=5
+), scores AS (
+ SELECT s.name school,count(*) points FROM days d JOIN schools s ON s.id=d.school
+ WHERE s.status='active' GROUP BY s.id HAVING count(distinct learner)>=5
+), ranked AS (
+ SELECT school,points,rank() OVER (ORDER BY points DESC) position FROM scores
+)
+SELECT school,points,position FROM ranked WHERE position<=10 ORDER BY position,school LIMIT 100`;
+
 // Subject-specific evidence only. Compare full days against the prior 90 days.
 export const weekSQL=`WITH latest AS (
  SELECT date(a.created_at) day,a.question_id,a.is_correct,

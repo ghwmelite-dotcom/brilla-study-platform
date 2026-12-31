@@ -3,7 +3,9 @@ import {api} from '@/lib/api';
 import {steps,type Step} from '../../shared/activation';
 
 const labels:Record<Step,string>={arrived:'First visit',engaged:'Interacted',first_answer:'Answered',quiz_result:'Viewed score',
- signup_open:'Opened signup',signup_submit:'Submitted form',limit:'Practice limit',elective:'Locked subject',plan:'Plan upgrade',paper:'Premium paper',essay:'AI essay grading',pricing:'Clicked pricing link',daily_start:'Daily challenge started',daily_finish:'Daily challenge finished',share_intent:'Share opened',mission:'Opened mission',preview:'Opened premium preview',sponsor_interest:'Sponsor options',guide_start:'Started guide quiz',question_share:'Opened question invitation',report_created:'Created parent link'};
+ signup_open:'Opened signup',signup_submit:'Submitted form',limit:'Practice limit',elective:'Locked subject',plan:'Plan upgrade',paper:'Premium paper',essay:'AI essay grading',pricing:'Clicked pricing link',daily_start:'Daily challenge started',daily_finish:'Daily challenge finished',share_intent:'Share opened',mission:'Opened mission',preview:'Opened premium preview',sponsor_interest:'Sponsor options',guide_start:'Started guide quiz',question_share:'Opened question invitation',report_created:'Created parent link',
+ wars_start:'School Wars · started',wars_finish:'School Wars · finished',wars_share:'School Wars · WhatsApp opened',
+ wars_invited:'School Wars · invitation opened',wars_rematch:'School Wars · invited quiz finished',wars_practice:'School Wars · opened school practice'};
 type Row={step:Step;entry:string;device:string;automated:number;subject:string|null;browsers:number;registered:number;practiced:number;buyers:number};
 type Data={stages:Row[];retention:{d:number;eligible:number;returned:number}[]};
 const minimum = 10;
@@ -72,6 +74,7 @@ export function ActivationReport({refresh}:{refresh:boolean}){
  return <section className="space-y-3 border-t border-admin-border pt-4">
   <h3 className="font-semibold">First actions · 30 days</h3>
   <p className="text-sm">{bots} suspected automated arrivals excluded. Rates need at least {minimum} eligible browsers or students. Buyers made their first settled purchase after the action; this does not establish cause.</p>
+  <p className="text-sm">School Wars · 1–30 January 2027. WhatsApp clicks measure intent. Invitations include scorecard scans and classroom links. An invited finish means a quiz completed from one of those links.</p>
   <Outcomes {...data}/>
   <label>Group by <select className="min-h-12 rounded-lg bg-admin-bg px-3" value={group} onChange={e=>by(e.target.value as typeof group)}>
    <option value="step">Action</option><option value="entry">Entry page</option><option value="device">Screen size</option><option value="subject">First subject answered</option></select></label>

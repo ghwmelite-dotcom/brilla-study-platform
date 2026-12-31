@@ -1,4 +1,7 @@
 import {MinuteHub} from '@/components/dashboard/MinuteHub';
+import { challenges } from '../growth/pilot';
+import { warsDay } from '../../shared/wars';
+import { ghToday } from '../../shared/calendar';
 import {DailyGoal, milestones} from '@/growth/DailyGoal';
 import { BrieSuggestion, drillPath, StudyBrief, useStudyPulse } from '@/growth/StudyBrief';
 import {recentExams,owner,validPath} from '@/lib/examRecovery';
@@ -245,6 +248,7 @@ export function DashboardPage() {
             <Link className="inline-flex min-h-12 items-center text-primary-700 underline" to="/practice">All practice modes</Link>
             <a href="#practice-milestones" className="inline-flex min-h-12 items-center text-primary-700 underline">Milestones</a>
           </div>
+          {challenges&&!!warsDay(ghToday())&&<Link to="/school-wars" className="mt-4 flex min-h-12 items-center rounded-xl bg-emerald-950 px-4 py-3 font-semibold text-amber-300">Brilla School Wars · View your school league</Link>}
           <DailyGoal key={user.id} student={user.id} attempted={todayAttempted} correct={todayCorrect}/>
           {pulse && <StudyBrief key={currentExamType} pulse={pulse} exam={examConfig.shortName}/>}
         </section>
