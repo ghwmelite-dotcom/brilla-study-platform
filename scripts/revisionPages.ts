@@ -1,5 +1,6 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {dirname,join} from 'node:path'
+import {library, studioPages} from './studioPages'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {TopicArticle} from '../src/growth/TopicArticle'
@@ -10,10 +11,11 @@ import {examLinks,followUps,origin,searchPages,speedRound,studyPlans,structured,
 const esc=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const link=(path:string,name:string)=>'<a href="'+esc(path)+'">'+esc(name)+'</a>'
 const practice=(exam:string,subject:string,quick=false)=>link('/readiness?exam='+exam+'&subject='+encodeURIComponent(subject)+(quick?'&quick=1':''),quick?'Try five free questions':'Try 10 free '+subject+' questions')
-const publicNav=[...examLinks,['/study-minute','Study Minute'],['/pricing','Pricing'],['/tutors','Find a tutor']]
+const publicNav=[...examLinks,[library,'Video lessons'],['/study-minute','Study Minute'],['/pricing','Pricing'],['/tutors','Find a tutor']]
 const nav='<nav aria-label="Study resources">'+publicNav.map(([path,label])=>link(path,label)).join(' · ')+'</nav>'
 
 function content(page:SearchPage,agriculture:boolean){
+ if(page.markup)return page.markup
  const topic=topicFor(page.path)
  if(topic)return renderToStaticMarkup(createElement(TopicArticle,{topic}))
  const guides=visibleGuides(agriculture)
@@ -53,11 +55,13 @@ function render(index:string,page:SearchPage,agriculture:boolean,production:bool
  const canonical=origin+page.path
  const extra='<link rel="canonical" href="'+canonical+'">\n<script type="application/ld+json" id="brilla-schema">'+
    JSON.stringify(structured(page)).replaceAll('<','\\u003c')+'</script>'
- const html=index.replace(/<title>.*?<\/title>/,()=>'<title>'+esc(page.title)+'</title>'+extra+style)
+ // Standalone video lessons need no application code or network request to reveal a solution.
+ const shell=page.markup?index.replace(/<script\b[^>]*\bsrc="[^"]+"[^>]*><\/script>/g,'').replace(/<link\b[^>]*rel="modulepreload"[^>]*>/g,''):index
+ const html=shell.replace(/<title>.*?<\/title>/,()=>'<title>'+esc(page.title)+'</title>'+extra+style)
   .replace(/(<meta (?:name|property)="(?:(?:og|twitter):)?(description|url|title)" content=")[^"]*/g,(_,prefix,key)=>prefix+esc(key==='url'?canonical:key==='title'?page.title:page.description))
   .replace('content="noindex,follow"',production?'content="index,follow,max-image-preview:large"':'content="noindex,follow"')
   .replace(slot,()=>'<div id="root">'+content(page,agriculture)+'</div>')
- if(!html.includes('brilla-schema')||!html.includes('<main id="main-content"')||!html.includes('type="module"'))throw Error('Unexpected page shell for '+page.path)
+ if(!html.includes('brilla-schema')||!html.includes('<main id="main-content"')||(!page.markup&&!html.includes('type="module"')))throw Error('Unexpected page shell for '+page.path)
  return html
 }
 
@@ -68,7 +72,7 @@ export function revisionPages():Plugin{
   agriculture=config.env.VITE_P101_GUIDES==='true'
   production=config.env.VITE_DEPLOYMENT_TARGET==='production'&&(!process.env.CF_PAGES_BRANCH||process.env.CF_PAGES_BRANCH==='main')
  },
- writeBundle(options){
+ async writeBundle(options){
   if(!options.dir)throw Error('Missing site output')
   const out=options.dir
   const write=(name:string,value:string)=>{
@@ -77,7 +81,9 @@ export function revisionPages():Plugin{
    writeFileSync(dest,value)
   }
   const index=readFileSync(join(out,'index.html'),'utf8')
-  const pages=searchPages(agriculture)
+  const release=await studioPages()
+  const pages=[...searchPages(agriculture),...release.pages]
+  write('revision-release.json',JSON.stringify({version:release.version,pages:release.pages.length}))
   for(const page of pages){
     const filename=page.path.slice(1)+(page.path.endsWith('/')?'index.html':'.html')
     write(filename,render(index,page,agriculture,production))

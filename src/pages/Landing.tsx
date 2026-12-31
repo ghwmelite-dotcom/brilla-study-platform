@@ -1058,8 +1058,8 @@ export function LandingPage() {
             <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
           </div>
 
-          <h1 className="mx-auto mb-5 max-w-4xl font-display text-4xl font-bold leading-tight text-white md:text-6xl">What should you revise for your next exam?</h1>
-          <p className="mx-auto mb-6 max-w-xl text-lg text-white">Try five questions. See your score, worked answers and what to practise first. No signup needed.</p>
+          <h1 className="mx-auto mb-5 max-w-4xl font-display text-4xl font-bold leading-tight text-white md:text-6xl">BECE, WASSCE and NSMQ practice for Ghana</h1>
+          <p className="mx-auto mb-6 max-w-xl text-lg text-white">Try five free questions with Brilla Prep. See your score, worked answers and what to revise first. No sign-up needed.</p>
           <QuickStart campaign />
           <div className="mb-8 mt-4 flex flex-wrap items-center justify-center gap-5">
             <button className="py-3 font-semibold text-white" onClick={() => handleOpenAuth('register')}>Register</button>
@@ -4124,6 +4124,7 @@ export function LandingPage() {
             <div>
               <h3 className="font-semibold text-white text-sm sm:text-base mb-3 sm:mb-4">Exams & More</h3>
               <ul className="space-y-2 sm:space-y-3 text-white/50 text-sm sm:text-base">
+                <li><a href="/revision/videos/" className="text-white/80 hover:text-white">Video revision lessons</a></li>
                 <li><Link to="/nsmq" className="text-white/80 hover:text-white">NSMQ practice questions</Link></li>
                 <li><Link to="/wassce-2027" className="text-white/80 hover:text-white">WASSCE 2027 revision</Link></li>
                 <li><Link to="/bece-2027" className="text-white/80 hover:text-white">BECE 2027 revision</Link></li>
