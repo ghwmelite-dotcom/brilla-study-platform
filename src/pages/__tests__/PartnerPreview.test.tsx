@@ -1,3 +1,5 @@
+import { MemoryRouter } from 'react-router-dom';
+import StudentGuides from '../../StudentGuides';
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -6,6 +8,23 @@ import PartnerPreview from '../PartnerPreview';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 afterEach(() => vi.unstubAllGlobals());
+vi.mock('@/components/guide', () => ({
+  OnboardingTrigger: () => <div>Trigger</div>,
+  OnboardingModal: () => <div>Tour</div>,
+  FeatureTour: () => null,
+}));
+vi.mock('@/components/guidance', () => ({
+  CounselorBrieTrigger: () => null,
+  CounselorBrieWizard: () => null,
+}));
+
+it.each(['/partners', '/partners/', '/dashboard'])('keeps the learner tour on its own routes (%s)', path => {
+  const div = document.createElement('div');
+  const root = createRoot(div);
+  act(() => root.render(<MemoryRouter initialEntries={[path]}><StudentGuides /></MemoryRouter>));
+  expect(div.textContent).toBe(path === '/dashboard' ? 'TriggerTour' : '');
+  act(() => root.unmount());
+});
 
 it('lets a prospect inspect the entire example without an account, network request or transfer', () => {
   const fetch = vi.fn();
