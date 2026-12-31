@@ -49,7 +49,13 @@ export const studyPlans = {
   ],
 } as const
 
-export type SearchPage = {path:string,title:string,description:string,heading:string,markup?:string,videoLinks?:string[]}
+export const brandSummary = 'Brilla Prep is a study platform for students in Ghana. Practise for BECE and WASSCE with worked examples, or train for the National Science and Maths Quiz (NSMQ) with timed questions.'
+
+export type SearchPage = {
+  path:string,title:string,description:string,heading:string,markup?:string,videoLinks?:string[]
+  lessons?:{path:string,name:string}[]
+  skills?:string[]
+}
 export function searchPages(includeAgriculture:boolean):SearchPage[]{
   const base = [
     ['/', 'Brilla Prep | BECE, WASSCE & NSMQ Practice in Ghana', 'Prepare for BECE, WASSCE and NSMQ in Ghana with free practice questions, step-by-step answers and short video lessons. Check what to revise first.', 'BECE, WASSCE and NSMQ practice for Ghana'],
@@ -80,15 +86,21 @@ export function pageFor(pathname:string,pages:SearchPage[]){
 
 export function structured(page:SearchPage){
   const home=origin+'/'
-  const brand={'@type':'EducationalOrganization','@id':home+'#org',name:'Brilla Prep',alternateName:'BrillaPrep',description:page.description,areaServed:{'@type':'Country',name:'Ghana'},url:home,logo:origin+'/icons/icon-512x512.png',sameAs:['https://www.youtube.com/@BrillaPrep']}
+  const brand={'@type':'EducationalOrganization','@id':home+'#org',name:'Brilla Prep',alternateName:'BrillaPrep',description:brandSummary,areaServed:{'@type':'Country',name:'Ghana'},url:home,logo:origin+'/icons/icon-512x512.png',sameAs:['https://www.youtube.com/@BrillaPrep']}
   const graph:object[]=page.path==='/'?[brand,{'@type':'WebSite','@id':home+'#site',name:'Brilla Prep',alternateName:['BrillaPrep','brillaprep.org'],inLanguage:'en-GH',url:home,publisher:{'@id':home+'#org'}}]:[]
   const crumbs=[['Brilla Prep',home]]
   const topic=topicFor(page.path)
-  if(page.videoLinks){
+  const url=origin+page.path
+  const entity=page.lessons?url+'#lessons':topic||page.videoLinks?.length?url+'#lesson':undefined
+  if(page.lessons){
+    graph.push({'@type':'ItemList','@id':entity,name:page.heading,numberOfItems:page.lessons.length,
+      itemListElement:page.lessons.map((item,i)=>({'@type':'ListItem',position:i+1,name:item.name,url:origin+item.path}))})
+  }else if(page.videoLinks){
     if(page.videoLinks.length){
       crumbs.push(['Video revision lessons',origin+'/revision/videos/'])
       graph.push({'@type':'LearningResource','@id':origin+page.path+'#lesson',name:page.heading,
-        url:origin+page.path,inLanguage:'en-GH',isAccessibleForFree:true,learningResourceType:'Worked example',
+        url,description:page.description,teaches:page.skills,inLanguage:'en-GH',isAccessibleForFree:true,learningResourceType:'Worked example',
+        isPartOf:{'@id':origin+'/revision/videos/#page'},
         author:{'@type':'EducationalOrganization','@id':home+'#org',name:'Brilla Prep'},
         subjectOf:page.videoLinks.map(url=>({'@type':'CreativeWork',url}))})
     }
@@ -96,7 +108,7 @@ export function structured(page:SearchPage){
     if(topic.exam!=='NSMQ')crumbs.push([topic.exam+' 2027',origin+examPath(topic)])
     crumbs.push([topic.exam==='NSMQ'?'NSMQ speed round':topic.label,origin+parentPath(topic)])
     graph.push({'@type':'LearningResource','@id':origin+page.path+'#lesson',name:page.heading,
-      url:origin+page.path,teaches:topic.name,inLanguage:'en-GH',isAccessibleForFree:true,
+      url,description:page.description,teaches:topic.name,inLanguage:'en-GH',isAccessibleForFree:true,
       learningResourceType:'Worked example',isPartOf:{'@id':home+'#site'},author:{'@id':home+'#org',name:'Brilla Prep','@type':'Organization'},
       subjectOf:{'@type':'CreativeWork',url:shortUrl(topic),name:topic.prompt}})
   }else if(page.path.startsWith('/revision/')){
@@ -105,6 +117,8 @@ export function structured(page:SearchPage){
   }
   if(page.path!=='/')crumbs.push([page.heading,origin+page.path])
   if(crumbs.length>1)graph.push({'@type':'BreadcrumbList',itemListElement:crumbs.map(([name,item],i)=>({'@type':'ListItem',position:i+1,name,item}))})
-  graph.push({'@type':'WebPage',name:page.title,description:page.description,url:origin+page.path,inLanguage:'en-GH',isPartOf:{'@id':home+'#site'}})
+  graph.push({'@type':'WebPage','@id':url+'#page',name:page.title,description:page.description,url,inLanguage:'en-GH',
+    isPartOf:{'@id':home+'#site'},publisher:{'@id':home+'#org','@type':'EducationalOrganization',name:brand.name,url:home},
+    mainEntity:entity?{'@id':entity}:page.path==='/'?{'@id':home+'#org'}:undefined})
   return {'@context':'https://schema.org','@graph':graph}
 }

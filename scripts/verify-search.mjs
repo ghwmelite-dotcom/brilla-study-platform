@@ -46,7 +46,22 @@ for (const url of urls) {
   assert(one('#root main h1').textContent.trim(), path)
   if(path.startsWith('/revision/videos/')) {
     assert(!doc.querySelector('script[type=module][src]'), path)
-    if(path !== '/revision/videos/'){
+    const graph=JSON.parse(one('#brilla-schema').textContent)['@graph']
+    const entity=graph.find(entry=>entry['@id']===graph.find(node=>node['@type']==='WebPage').mainEntity['@id'])
+    if(path === '/revision/videos/'){
+      assert.equal(entity['@type'],'ItemList')
+      const directory=[...doc.querySelectorAll('main section li a')]
+      assert.equal(directory.length,entity.numberOfItems)
+      assert.deepEqual(entity.itemListElement,directory.map((a,i)=>({
+        '@type':'ListItem',position:i+1,name:a.querySelector('span').textContent,url:a.href,
+      })))
+      assert.deepEqual(directory.map(a=>a.pathname).sort(),[...topicPages,...paths.filter(p=>p.startsWith(path)&&p!==path)].sort())
+    }else{
+      assert.equal(entity['@type'],'LearningResource')
+      for(const section of doc.querySelectorAll('article section')){
+        assert(section.id && one('#'+section.id+' a[href="#'+section.id+'"]'))
+        assert(section.querySelector('h3').textContent.trim() && section.querySelector('details p').textContent.trim())
+      }
       assert(doc.querySelector('article details'), 'Missing worked answer ' + path)
       assert(doc.querySelector('article a[href^="https://www.youtube.com/"]'), path)
       assert(doc.querySelector('main a[href^="/readiness?"]'), path)

@@ -19,6 +19,20 @@ it('groups related Shorts without multiplying topic URLs',()=>{
   expect((lesson.markup.match(/<details/g)||[]).length).toBe(2)
 })
 
+it('exposes a navigable lesson directory and stable question references',()=>{
+  const [hub,page]=createStudioPages(release([entry])).pages
+  expect(hub.markup).toContain(question.prompt)
+  expect(hub.markup).toContain('Basic Education Certificate Examination')
+  expect(hub.markup).not.toContain(question.reason)
+  expect(hub.lessons).toHaveLength(5)
+  expect(JSON.stringify(structured(hub))).toContain('https://brillaprep.org'+entry.path)
+  expect(page.markup).toContain('href="#question-abcdefghijk-1"')
+  expect(page.markup).toContain('id="question-abcdefghijk-1"')
+  expect(structured(page)['@graph']).toContainEqual(expect.objectContaining({
+    '@type':'LearningResource',teaches:['Fractions'],description:page.description,
+  }))
+})
+
 it('produces one eight-question workshop with escaped text',()=>{
   const workshop={...entry,format:'workshop',path:'/revision/videos/bece-maths-workshop-2025-12-01/',seconds:350,
     examples:Array.from({length:8},(_,i)=>({...question,prompt:'Is '+i+' < 10? <script>test</script>',choices:[],answer:'Yes'}))}

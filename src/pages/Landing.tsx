@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { brandSummary } from '../../shared/searchPages';
 import {
   BookOpen,
   Brain,
@@ -4105,8 +4106,8 @@ export function LandingPage() {
                   <span className="text-[9px] sm:text-[10px] text-white/50 tracking-wider">Prepare. Excel. Succeed.</span>
                 </div>
               </div>
-              <p className="text-white/50 text-sm sm:text-base leading-relaxed">
-                Ace your BECE, WASSCE, and NSMQ. Master Mathematics, Physics, Chemistry, and Biology with confidence.
+              <p className="text-white/80 text-sm sm:text-base leading-relaxed">
+                {brandSummary}
               </p>
             </div>
 

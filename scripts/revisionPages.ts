@@ -1,6 +1,7 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {dirname,join} from 'node:path'
 import {library, studioPages} from './studioPages'
+import {brandSummary} from '../shared/searchPages'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {TopicArticle} from '../src/growth/TopicArticle'
@@ -30,6 +31,7 @@ function content(page:SearchPage,agriculture:boolean){
   body='<p>National Science and Maths Quiz practice. Give yourself 10 seconds for each original question.</p>'+
    speedRound.map(([subject,q,a])=>'<h2>'+subject+'</h2><p>'+esc(q)+'</p><details><summary>Show answer and reasoning</summary><p>'+esc(a)+'</p></details>'+practice('NSMQ',subject)).join('')
  }else if(page.path==='/'||page.path==='/readiness'){
+  if(page.path==='/')body='<p>'+esc(brandSummary)+'</p><p>'+link(library,'Browse video lessons and worked answers')+' or '+link('/readiness','try 10 free questions')+'.</p>'
   body+='<h2>Choose your exam</h2><ul>'+['BECE','WASSCE','NSMQ'].map(exam=>'<li>'+link('/readiness?exam='+exam,exam+' readiness check')+'</li>').join('')+'</ul>'
  }else if(['/bece-2027','/wassce-2027','/exam-timetable'].includes(page.path)){
   for(const exam of ['BECE','WASSCE'] as const){

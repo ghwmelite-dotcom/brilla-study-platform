@@ -53,16 +53,17 @@ function Layout({heading,intro,children,home=false}:{heading:string,intro:string
   </main>
 }
 
-function Worked({example:q,index}:{example:Example,index:number}){
-  return <section className="my-5 rounded-2xl border border-slate-200 bg-white p-5 leading-relaxed sm:p-7">
+function Worked({example:q,index,id}:{example:Example,index:number,id:string}){
+  return <section id={id} aria-labelledby={id+'-prompt'} className="my-5 rounded-2xl border border-slate-200 bg-white p-5 leading-relaxed sm:p-7">
     <p className="mb-2 text-sm font-semibold text-emerald-800">Question {index} · {q.topic}</p>
-    <h3 className="text-xl font-bold">{q.prompt}</h3>
+    <h3 id={id+'-prompt'} className="text-xl font-bold">{q.prompt}</h3>
     {!!q.choices.length&&<ol className="my-4 space-y-2">{q.choices.map((s,i)=>
       <li key={i} className="rounded-lg bg-slate-50 px-4 py-3"><b className="mr-3 text-emerald-800">{'ABCD'[i]}</b>{s}</li>)}</ol>}
     <details className="mt-4 border-t border-slate-200">
       <summary className="cursor-pointer py-4 font-semibold text-emerald-800">Check the answer and working</summary>
-      <p className="font-bold">{q.answer}</p>
+      <p><strong>Answer</strong> · {q.answer}</p>
       <p className="mt-2">{q.reason}</p>
+      <a className="mt-2 inline-block py-3 font-semibold text-emerald-800 underline" href={'#'+id}>Link to question {index}</a>
     </details>
   </section>
 }
@@ -75,7 +76,8 @@ function lesson(entries:Entry[]):StudioPage {
   const topic=first.examples[0].topic
   const heading=workshop?name+' workshop · '+first.date:name+' practice on '+topic
   const title=workshop?name+' | 8 worked questions | '+first.date+' | Brilla Prep':name+' | '+topic+' questions and answers | Brilla Prep'
-  const list=[...new Set(first.examples.map(q=>q.topic))].slice(0,3).join(', ')
+  const skills=[...new Set(entries.flatMap(e=>e.examples.map(q=>q.topic)))]
+  const list=skills.slice(0,3).join(', ')
   const description=workshop?'Solve eight '+name+' questions from the '+first.date+' workshop covering '+list+'. Check each solution alongside the Brilla Prep workshop.':
     'Practise '+topic+' for '+name+'. Try the question, check the explanation and watch the Brilla Prep video before starting a free subject quiz.'
   const params=new URLSearchParams({exam,subject:practiceSubject(subject)})
@@ -87,7 +89,7 @@ function lesson(entries:Entry[]):StudioPage {
       <a href={video(e)} className="mt-4 inline-flex items-center rounded-xl bg-amber-300 px-5 py-3 font-bold text-emerald-950" target="_blank" rel="noopener noreferrer">
         {workshop?'Watch the workshop on YouTube':'Watch the Short on YouTube'} · {Math.floor(e.seconds/60)}:{String(e.seconds%60).padStart(2,'0')}
       </a>
-      {e.examples.map((q,j)=><Worked key={j} example={q} index={workshop?j+1:i+1}/>)}
+      {e.examples.map((q,j)=><Worked key={j} example={q} id={'question-'+e.video+'-'+(j+1)} index={workshop?j+1:i+1}/>)}
     </article>)}
     <aside className="rounded-2xl bg-emerald-100 p-6">
       <h2 className="mb-2 text-xl font-bold">Keep practising {name}</h2>
@@ -95,7 +97,7 @@ function lesson(entries:Entry[]):StudioPage {
       <a className="mt-4 inline-block rounded-xl bg-emerald-800 px-5 py-3 font-bold text-white" href={'/readiness?'+params}>Try 10 free questions</a>
     </aside>
   </Layout>)
-  return {path,heading,title,description,markup,videoLinks:entries.map(video)}
+  return {path,heading,title,description,markup,videoLinks:entries.map(video),skills}
 }
 
 // A malformed release aborts the build. Pages keeps the previous deployment intact.
@@ -116,19 +118,30 @@ export function createStudioPages(input:unknown){
   const pages=batches.map(lesson)
   const heading='Video revision lessons'
   const description='Practise BECE, WASSCE and NSMQ questions with Brilla Prep videos, worked answers and free subject quizzes for students in Ghana.'
+  const exams:Record<string,string>={
+    BECE:'Basic Education Certificate Examination',
+    WASSCE:'West African Senior School Certificate Examination',
+    NSMQ:'National Science and Maths Quiz',
+  }
   const cards=[
-    ...pages.map((p,i)=>({exam:batches[i][0].exam,path:p.path,name:p.heading})).reverse(),
-    ...topics.map(t=>({exam:t.exam,path:topicPath(t),name:t.label+' · '+t.name})),
+    ...pages.map((p,i)=>({exam:batches[i][0].exam,path:p.path,name:p.heading,
+      preview:batches[i][0].format==='workshop'?'Eight questions covering '+p.skills!.join(', '):batches[i][0].examples[0].prompt})).reverse(),
+    ...topics.map(t=>({exam:t.exam,path:topicPath(t),name:t.label+' · '+t.name,preview:t.prompt})),
   ]
   const markup=renderToStaticMarkup(<Layout heading={heading} intro={description} home>
     {Object.keys(tracks).map(exam=><section key={exam} id={exam.toLowerCase()} className="mt-8">
-      <h2 className="mb-4 text-2xl font-bold">{exam}</h2>
+      <h2 className="text-2xl font-bold">{exam}</h2>
+      <p className="mb-4 text-slate-700">{exams[exam]}</p>
       <ul className="space-y-3">{cards.filter(c=>c.exam===exam).map(c=>
-        <li key={c.path}><a href={c.path} className="block rounded-xl border border-emerald-200 bg-white p-5 font-bold text-emerald-800 underline hover:bg-emerald-50">{c.name}</a></li>
+        <li key={c.path}><a href={c.path} className="block break-words rounded-xl border border-emerald-200 bg-white p-5 hover:bg-emerald-50">
+          <span className="font-bold text-emerald-800 underline">{c.name}</span>
+          <span className="mt-2 block leading-relaxed text-slate-700">{c.preview}</span>
+        </a></li>
       )}</ul>
     </section>)}
   </Layout>)
-  pages.unshift({path:library,heading,title:'BECE, WASSCE & NSMQ Video Lessons | Brilla Prep',description,markup,videoLinks:[]})
+  const lessons=Object.keys(tracks).flatMap(exam=>cards.filter(c=>c.exam===exam).map(({path,name})=>({path,name})))
+  pages.unshift({path:library,heading,title:'BECE, WASSCE & NSMQ Video Lessons | Brilla Prep',description,markup,videoLinks:[],lessons})
   return {pages,version:feed.version}
 }
 
