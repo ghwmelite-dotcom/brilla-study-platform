@@ -96,6 +96,7 @@ export function TopicArticle({ topic, search = '', interactive = false, onPracti
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-100 font-bold text-emerald-900">{i+1}</span>
             <div><h3 className="font-bold">{title}</h3><p className="mt-1">{copy}</p></div>
           </li>)}</ol>
+        {topic.exam==='NSMQ' && <a className="my-2 inline-flex min-h-12 items-center font-bold text-emerald-800 underline" href="/nsmq">Try the four-question NSMQ speed round</a>}
         <aside className="my-6 border-l-4 border-amber-400 bg-amber-50 p-5"><h2 className="mb-1 font-bold">Watch out</h2>{lesson.trap}</aside>
         <h2 className="mt-9 text-2xl font-bold">{topic.exam === 'NSMQ' ? 'Try three speed questions' : 'Test yourself'}</h2>
         <p className="mb-4 mt-2">{topic.exam === 'NSMQ' && 'Give yourself 10 seconds per question. '}These are original Brilla Prep practice questions.</p>

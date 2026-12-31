@@ -31,6 +31,7 @@ export default function PublicCalendar(){
  {status==='offline'&&<p role="status">Live updates unavailable. Check the linked notices before planning.</p>}
  {(selected?[selected]:schedules).map(s=><section key={s.exam} className="mb-6 border-l-4 border-amber-400 bg-white p-5">
  <Countdown schedule={s} today={today}/>
+ <Link className="mt-2 inline-flex min-h-12 items-center font-semibold text-emerald-800 underline" to={'/readiness?'+new URLSearchParams({exam:s.exam.toUpperCase(),subject:'Mathematics',quick:'1',...(new URLSearchParams(search).get('ref')?{ref:new URLSearchParams(search).get('ref')!}:{})})}>Try five {s.exam.toUpperCase()} maths questions</Link>
  <h2 className="mt-4 text-lg font-bold">{s.exam.toUpperCase()} practice questions and worked answers</h2>
  <nav aria-label={s.exam+' practice guides'} className="flex flex-wrap gap-x-5">{guides.filter(g=>g.exam.toLowerCase()===s.exam).map(g=><a className="py-3 underline" key={g.slug} href={g.path+search}>{g.subject} practice</a>)}</nav>
  <TopicLinks exam={s.exam.toUpperCase()}/>

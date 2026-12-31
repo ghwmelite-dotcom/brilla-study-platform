@@ -1,5 +1,6 @@
 import { devices, entries, steps } from '../../shared/activation';
 import { exams, subjectsFor } from '../../shared/readiness';
+import {captureSearch} from './searchSessions';
 import { recordVisit } from './growth';
 
 const subjects = new Set(exams.flatMap(subjectsFor));
@@ -12,6 +13,7 @@ export async function recordStep(db:D1Database, raw:unknown, agent:string){
     ||!entries.some(x=>x===entry)||!devices.some(x=>x===device)
     || (subject!==undefined && (typeof subject!=='string'||!subjects.has(subject)))) return false;
   if(!await recordVisit(db,{id,channel,stage:'visit'}))return false;
+  if(step==='first_answer')await captureSearch(db,b.session,id,step,agent);
   await db.prepare(`INSERT INTO activation_steps(visit,step,entry,device,automated,subject)
     VALUES(?,?,?,?,?,?) ON CONFLICT(visit,step) DO NOTHING`)
     .bind(id,step,entry,device,Number(/bot\b|crawler|spider|headlesschrome|lighthouse|preview/i.test(agent)),subject??null).run();

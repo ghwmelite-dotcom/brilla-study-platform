@@ -1,4 +1,5 @@
 import {decodeVideo,sources,videoCode} from '../../shared/videoGrowth';
+import {captureSearch} from './searchSessions';
 import {recordVisit} from './growth';
 
 export async function videoVisit(db:D1Database,body:unknown,agent:string){
@@ -9,6 +10,7 @@ export async function videoVisit(db:D1Database,body:unknown,agent:string){
   if(video!==undefined && !link)return false;
   if(link && /bot\b|crawler|spider|headlesschrome|lighthouse|preview/i.test(agent))return true;
   if(!await recordVisit(db,{id,stage,channel}))return false;
+  await captureSearch(db,(body as Record<string,unknown>).session,id,stage,agent);
   if(link){
     // A returning browser can open multiple campaign links without overwriting its acquisition channel.
     await db.prepare(`INSERT INTO video_growth(visit,code,started,finished) VALUES(?,?,?,?)
