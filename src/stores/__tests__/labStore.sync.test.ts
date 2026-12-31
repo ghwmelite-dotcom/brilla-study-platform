@@ -109,6 +109,13 @@ describe('labStore server sync', () => {
     expect(useLabStore.getState().submitPending).toBe(true);
   });
 
+  it('never requests a score or promises pending results for a sandbox', async () => {
+    await useLabStore.getState().startSession(titration, 'sandbox');
+    await expect(useLabStore.getState().submitExperiment()).rejects.toThrow('Sandbox sessions are not graded');
+    expect(submitLabSession).not.toHaveBeenCalled();
+    expect(useLabStore.getState().submitPending).toBe(false);
+  });
+
   it('finishPractice marks PhET sessions submitted with no score', async () => {
     startLabSession.mockResolvedValue({ ...okStart, data: { ...okStart.data, graded: 0 as const } });
     submitLabSession.mockResolvedValue({ success: true, data: { graded: false, reason: 'practice' } });

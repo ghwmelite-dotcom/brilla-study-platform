@@ -197,7 +197,9 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
   const progressPercent = Math.round((completedSteps / totalSteps) * 100);
   // PhET embeds can't emit structured evidence — they run as ungraded
   // practice sessions.
-  const isPractice = currentExperiment.simulationType === 'phet';
+  const isPhET = currentExperiment.simulationType === 'phet';
+  const isPractice = isPhET || mode === 'sandbox';
+  const finishLabel = isPhET ? 'Finish practice' : isPractice ? 'Exit sandbox' : 'Submit';
 
   // Format time
   const formatTime = (seconds: number) => {
@@ -459,7 +461,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
             Practice Complete
           </h2>
           <p className={cn("mb-6", isDark ? "text-white/60" : "text-slate-500")}>
-            Practice sessions are not graded. Try a custom lab when you're ready for a scored attempt.
+            Practice sessions are not graded. Choose Guided Mode in a custom lab for a scored attempt.
           </p>
           <button
             onClick={onExit}
@@ -600,11 +602,12 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
 
           {/* Submit / Finish practice */}
           <button
-            onClick={isPractice ? handleFinishPractice : () => setShowSubmitConfirm(true)}
-            disabled={!isPractice && completedSteps < totalSteps && mode === 'guided'}
+            aria-label={finishLabel}
+            onClick={isPhET ? handleFinishPractice : isPractice ? () => setShowExitConfirm(true) : () => setShowSubmitConfirm(true)}
+            disabled={!isPractice && completedSteps < totalSteps}
             className={cn(
               'flex items-center gap-2 px-4 py-2 rounded-xl font-medium transition-all',
-              isPractice || completedSteps >= totalSteps || mode === 'sandbox'
+              isPractice || completedSteps >= totalSteps
                 ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white hover:from-purple-700 hover:to-indigo-700'
                 : isDark
                   ? 'bg-white/5 text-white/30 cursor-not-allowed'
@@ -612,7 +615,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
             )}
           >
             <Send className="w-4 h-4" />
-            <span className="hidden sm:inline">{isPractice ? 'Finish practice' : 'Submit'}</span>
+            <span className="hidden sm:inline">{finishLabel}</span>
           </button>
         </div>
       </div>
@@ -715,7 +718,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
                   )}>
                     Step {currentStep.stepNumber}
                   </span>
-                  {currentStep.isCheckpoint && (
+                  {!isPractice && currentStep.isCheckpoint && (
                     <span className={cn(
                       "px-2 py-0.5 rounded-full text-xs font-medium",
                       isDark ? "bg-amber-500/20 text-amber-300" : "bg-amber-100 text-amber-700"

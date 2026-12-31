@@ -318,7 +318,7 @@ export function VirtualLabPage() {
                   <li>- Step-by-step guidance</li>
                   <li>- Hints available</li>
                   <li>- Progress tracking</li>
-                  <li>- Assessment at end</li>
+                  <li>- {experimentForModal.simulationType === 'phet' ? 'Ungraded practice' : 'Scored assessment at the end'}</li>
                 </ul>
                 <Badge variant="primary" className="mt-3">Recommended</Badge>
               </Card>
@@ -340,7 +340,7 @@ export function VirtualLabPage() {
                   <li>- Free exploration</li>
                   <li>- No step restrictions</li>
                   <li>- Practice at your pace</li>
-                  <li>- Optional assessment</li>
+                  <li>- Ungraded practice</li>
                 </ul>
               </Card>
             </div>

@@ -101,7 +101,7 @@ export function ExperimentCard({ experiment, onStart, className }: ExperimentCar
         </p>
 
         {/* Meta Info */}
-        <div className="flex items-center gap-4 text-sm text-neutral-500">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-neutral-500">
           <div className="flex items-center gap-1">
             <Clock className="w-4 h-4" />
             <span>{experiment.estimatedTime} mins</span>
@@ -110,10 +110,12 @@ export function ExperimentCard({ experiment, onStart, className }: ExperimentCar
             <BookOpen className="w-4 h-4" />
             <span>{experiment.procedure.length} steps</span>
           </div>
-          <div className="flex items-center gap-1">
-            <Star className="w-4 h-4" />
-            <span>{totalMarks} marks</span>
-          </div>
+          {experiment.simulationType === 'custom' && (
+            <div className="flex items-center gap-1">
+              <Star className="w-4 h-4" />
+              <span>{totalMarks} marks in Guided Mode</span>
+            </div>
+          )}
         </div>
 
         {/* Objectives Preview */}
@@ -137,7 +139,7 @@ export function ExperimentCard({ experiment, onStart, className }: ExperimentCar
         {/* Simulation Type Badge */}
         {experiment.simulationType === 'phet' && (
           <Badge variant="secondary" size="sm" className="bg-blue-50 text-blue-700">
-            PhET Simulation
+            PhET · Ungraded practice
           </Badge>
         )}
 
