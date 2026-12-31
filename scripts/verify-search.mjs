@@ -93,6 +93,11 @@ for (const page of ['404', 'app-shell', 'login', 'register', 'practice', 'admin'
   assert.match(documentFor(page + '.html').querySelector('meta[name=robots]').content, /^noindex/)
 }
 const redirects = read('_redirects')
+const canonicalRules=redirects.trim().split('\n').filter(r=>r.startsWith('https://'))
+assert.deepEqual(canonicalRules,live?paths.map(p=>'https://www.brillaprep.org'+p+' '+origin+p+' 301'):[])
+assert(!canonicalRules.some(r=>/\/(oauth|payment|login|register|admin|q|api)\b/.test(r)))
+assert(read('lesson-visit.js').includes('growth/visit'))
+assert(read('exam-timetable.html').includes('Provisional start')&&read('exam-timetable.html').includes('Confirmed window'))
 assert.match(redirects, /^\/q\/:code \/app-shell 200$/m)
 assert(!redirects.includes('/revision/:'), 'Unknown lessons must return 404')
 assert(!redirects.includes('/* '), 'Unexpected catch-all rewrite')

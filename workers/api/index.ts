@@ -12,6 +12,7 @@ import {examEvidence} from './examEvidence';
 import {warsWeeks} from '../../shared/wars';
 import {leagueSQL,weekSQL,warsSQL} from './studyWeek';
 import {isSchoolExam} from '../../shared/calendar';
+import {linkRegistration} from './searchSessions';
 import { growthReport, recordVisit } from './growth';
 import { isPulseExam, studyPulse } from './studyPulse';
 import { activationReport, recordStep } from './activation';
@@ -1199,7 +1200,9 @@ publicApp.post('/growth/visit', publicReadRateLimit, async c => {
   return c.json({success:ok}, ok ? 200 : 400);
 });
 protectedApp.post('/growth/link', async c => {
-  const ok = await recordVisit(c.env.DB, await c.req.json().catch(() => null), c.get('userId'));
+  const body=await c.req.json().catch(()=>null);
+  const ok = await recordVisit(c.env.DB,body,c.get('userId'));
+  if(ok)await linkRegistration(c.env.DB,body.session,body.id,c.get('userId'));
   return c.json({success:ok}, ok ? 200 : 400);
 });
 

@@ -1,3 +1,5 @@
+import {build} from 'esbuild'
+import {baseline,displayDate} from '../shared/calendar'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {dirname,join} from 'node:path'
 import {library, studioPages} from './studioPages'
@@ -28,7 +30,7 @@ function content(page:SearchPage,agriculture:boolean){
   body='<h2>'+esc(guide.question)+'</h2><p>'+esc(guide.answer)+' '+esc(guide.reason)+'</p><p>'+esc(tip)+'</p>'+
     '<h2>'+esc(question)+'</h2><p>'+esc(answer)+'</p>'+practice(guide.exam,guide.subject,true)+related(guide.exam)
  }else if(page.path==='/nsmq'){
-  body='<p>National Science and Maths Quiz practice. Give yourself 10 seconds for each original question.</p>'+
+  body='<p>National Science and Maths Quiz practice for Ghana. Give yourself 10 seconds per question. Score one point for each correct answer, then check the reasoning.</p>'+
    speedRound.map(([subject,q,a])=>'<h2>'+subject+'</h2><p>'+esc(q)+'</p><details><summary>Show answer and reasoning</summary><p>'+esc(a)+'</p></details>'+practice('NSMQ',subject)).join('')
  }else if(page.path==='/'||page.path==='/readiness'){
   if(page.path==='/')body='<p>'+esc(brandSummary)+'</p><p>'+link(library,'Browse video lessons and worked answers')+' or '+link('/readiness','try 10 free questions')+'.</p>'
@@ -36,6 +38,8 @@ function content(page:SearchPage,agriculture:boolean){
  }else if(['/bece-2027','/wassce-2027','/exam-timetable'].includes(page.path)){
   for(const exam of ['BECE','WASSCE'] as const){
    if(page.path==='/exam-timetable'||page.path==='/'+exam.toLowerCase()+'-2027'){
+    const window=baseline.find(s=>s.exam.toUpperCase()===exam)!
+    body+='<h2>'+exam+' 2027 school candidates</h2><p>'+ (window.confirmed?'Confirmed window':'Provisional start')+' · '+displayDate(window.start)+(window.end?' to '+displayDate(window.end):'')+' · '+link(window.source,'Check the source')+'</p>'+link('/readiness?exam='+exam+'&subject=Mathematics&quick=1','Try five '+exam+' maths questions')
     body+='<h2>'+exam+' practice questions and worked answers</h2>'+related(exam)
     if(page.path!=='/exam-timetable'){
      const plan=studyPlans[exam==='BECE'?'bece':'wassce']
@@ -59,7 +63,8 @@ function render(index:string,page:SearchPage,agriculture:boolean,production:bool
    JSON.stringify(structured(page)).replaceAll('<','\\u003c')+'</script>'
  // Standalone video lessons need no application code or network request to reveal a solution.
  const shell=page.markup?index.replace(/<script\b[^>]*\bsrc="[^"]+"[^>]*><\/script>/g,'').replace(/<link\b[^>]*rel="modulepreload"[^>]*>/g,''):index
- const html=shell.replace(/<title>.*?<\/title>/,()=>'<title>'+esc(page.title)+'</title>'+extra+style)
+ const withMetrics=page.markup?shell.replace('</body>','<script defer src="/lesson-visit.js"></script></body>'):shell
+ const html=withMetrics.replace(/<title>.*?<\/title>/,()=>'<title>'+esc(page.title)+'</title>'+extra+style)
   .replace(/(<meta (?:name|property)="(?:(?:og|twitter):)?(description|url|title)" content=")[^"]*/g,(_,prefix,key)=>prefix+esc(key==='url'?canonical:key==='title'?page.title:page.description))
   .replace('content="noindex,follow"',production?'content="index,follow,max-image-preview:large"':'content="noindex,follow"')
   .replace(slot,()=>'<div id="root">'+content(page,agriculture)+'</div>')
@@ -68,9 +73,10 @@ function render(index:string,page:SearchPage,agriculture:boolean,production:bool
 }
 
 export function revisionPages():Plugin{
- let agriculture=false,production=false
+ let agriculture=false,production=false,api='/api'
  return {name:'revision-pages',apply:'build',
  configResolved(config){
+  api=config.env.VITE_API_URL||'/api'
   agriculture=config.env.VITE_P101_GUIDES==='true'
   production=config.env.VITE_DEPLOYMENT_TARGET==='production'&&(!process.env.CF_PAGES_BRANCH||process.env.CF_PAGES_BRANCH==='main')
  },
@@ -83,6 +89,8 @@ export function revisionPages():Plugin{
    writeFileSync(dest,value)
   }
   const index=readFileSync(join(out,'index.html'),'utf8')
+  await build({entryPoints:['src/growth/lessonVisit.ts'],bundle:true,minify:true,outfile:join(out,'lesson-visit.js'),
+   define:{'import.meta.env.VITE_API_URL':JSON.stringify(api)}})
   const release=await studioPages()
   const pages=[...searchPages(agriculture),...release.pages]
   write('revision-release.json',JSON.stringify({version:release.version,pages:release.pages.length}))
@@ -101,7 +109,8 @@ export function revisionPages():Plugin{
   const paths=(source:string,prefix='')=>[...source.matchAll(/\bpath="([^"]+)"/g)]
     .map(m=>prefix+'/'+m[1].replace(/^\//,'')).filter(p=>!p.includes('*'))
   const routes=new Set([...paths(main),'/admin',...paths(admin,'/admin'),'/q/:code'])
-  const rewrites:string[]=[]
+  // Exact absolute host + path only. Leave application, OAuth, checkout and /q routes untouched.
+  const rewrites:string[]=production?pages.map(({path})=>'https://www.brillaprep.org'+path+' '+origin+path+' 301'):[]
   for(const path of routes){
    if(path.startsWith('/revision/:')||pages.some(p=>p.path===path))continue
    if(path.includes(':'))rewrites.push(path+' /app-shell 200')

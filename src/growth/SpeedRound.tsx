@@ -12,11 +12,11 @@ export default function SpeedRound(){
         <h1 className="my-3 font-display text-4xl font-bold">NSMQ speed round</h1>
         <p>Give yourself 10 seconds per question. Say your answer aloud, including the units, then check the working. Score one point per correct answer.</p>
       </header>
-      <TopicLinks exam="NSMQ"/>
+      <a href="#speed-1" className="inline-flex min-h-12 items-center font-semibold text-emerald-800 underline">Start the four-question round</a>
       {speedRound.map(([subject,question,answer],i)=>{
         const params=new URLSearchParams({exam:'NSMQ',subject})
         if(ref&&/^[\w-]{1,64}$/.test(ref))params.set('ref',ref)
-        return <section key={subject} className="rounded-2xl border border-slate-200 bg-white p-6">
+        return <section id={'speed-'+(i+1)} key={subject} className="rounded-2xl border border-slate-200 bg-white p-6">
           <h2 className="font-bold text-emerald-800">{i+1} / 4 · {subject}</h2>
           <p className="my-4 text-xl font-semibold">{question}</p>
           <details className="border-t border-slate-200">
@@ -26,6 +26,7 @@ export default function SpeedRound(){
           <Link className="mt-3 inline-block rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white" to={'/readiness?'+params}>Try 10 free {subject} questions</Link>
         </section>
       })}
+      <TopicLinks exam="NSMQ"/>
       <p>These are original Brilla Prep exercises for independent NSMQ training.</p>
       <nav className="flex flex-wrap gap-5 font-semibold text-emerald-800 underline">
         <Link to="/bece-2027">BECE revision</Link><Link to="/wassce-2027">WASSCE revision</Link>

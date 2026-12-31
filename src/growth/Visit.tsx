@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import {challengeRoute,warsDay} from '../../shared/wars';
 import {decodeVideo} from '../../shared/videoGrowth';
 import {entries,type Step} from '../../shared/activation';
+import {searchSession} from './searchSession';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -33,13 +34,14 @@ export async function track(stage: 'visit'|'start'|'finish'|Step, link=false, su
     const attributed=video && (location.pathname==='/readiness'||campaign) && !params.get('ref') &&
       params.get('utm_source')===video.source && params.get('exam')===video.exam &&
       params.get('subject')===video.subject && (stage==='visit'||(exam===video.exam&&subject===video.subject));
+    const session=searchSession();
     const response=await fetch((import.meta.env.VITE_API_URL || '/api')+(step?'/growth/step':'/growth/visit'),{
       method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',keepalive:true,
-      body:JSON.stringify({id:visit.id,channel:visit.channel,...(step?{
+      body:JSON.stringify({id:visit.id,session,channel:visit.channel,...(step?{
         step:stage,device:window.innerWidth<768?'small':'large',entry:visit.entry,subject
       }:{stage,...(attributed?{video:video.code}:{})})})
     });
-    if(response.ok && link) await api.post('/growth/link',{id:visit.id});
+    if(response.ok && link) await api.post('/growth/link',{id:visit.id,session});
   } catch { /* Optional analytics must not block learning. */ }
 }
 
