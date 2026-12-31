@@ -93,9 +93,25 @@ for (const page of ['404', 'app-shell', 'login', 'register', 'practice', 'admin'
   assert.match(documentFor(page + '.html').querySelector('meta[name=robots]').content, /^noindex/)
 }
 const redirects = read('_redirects')
-const canonicalRules=redirects.trim().split('\n').filter(r=>r.startsWith('https://'))
-assert.deepEqual(canonicalRules,live?paths.map(p=>'https://www.brillaprep.org'+p+' '+origin+p+' 301'):[])
-assert(!canonicalRules.some(r=>/\/(oauth|payment|login|register|admin|q|api)\b/.test(r)))
+if(live){
+ const worker=(await import('data:text/javascript;base64,'+Buffer.from(read('_worker.js')).toString('base64'))).default
+ const routes=JSON.parse(read('_routes.json'))
+ const env={ASSETS:{fetch:()=>new Response(null,{status:204})}}
+ const handle=(path,method='GET',host='https://www.brillaprep.org')=>worker.fetch(new Request(host+path,{method}),env)
+ for(const path of paths){
+  assert(routes.include.includes(path)||(path.startsWith('/revision/')&&routes.include.includes('/revision/*')))
+  const full=path+'?ref=BRILLA&utm_source=youtube&exam=BECE&subject=English%20Language&quick=1'
+  const result=await handle(full)
+  assert.equal(result.status,301)
+  assert.equal(result.headers.get('location'),origin+full)
+  assert.equal((await handle(path,'HEAD')).status,301)
+  assert.equal((await handle(path,'GET',origin)).status,204)
+  assert.equal((await handle(path,'POST')).status,204)
+ }
+ for(const path of ['/oauth/callback?code=demo','/payment/callback?reference=x','/login','/register','/admin','/api/test','/q/cy2701011bc','/?code=demo','/?reference=x','/revision/unknown/']){
+  assert.equal((await handle(path)).status,204,path)
+ }
+}
 assert(read('lesson-visit.js').includes('growth/visit'))
 assert(read('exam-timetable.html').includes('Provisional start')&&read('exam-timetable.html').includes('Confirmed window'))
 assert.match(redirects, /^\/q\/:code \/app-shell 200$/m)
