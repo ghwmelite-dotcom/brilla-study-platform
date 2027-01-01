@@ -1,0 +1,125 @@
+body:has(.bpInfo){background:#f5f8f6;margin:0}
+.bpInfo{--mint:#94e5c7;--muted:#44645b;--soft:#f5f8f6;--shadow:0 5px 16px #073b3007;max-width:1180px;background:none;line-height:1.5}
+.bpInfo *,.bpInfo{box-sizing:border-box}
+.bpInfo nav{padding:8px 0}
+.bpInfo nav img{width:36px;height:36px;border-radius:50%}
+.bpInfo header{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(100deg,#073b31 22%,#00664eb3),repeating-linear-gradient(0deg,transparent 0 31px,#ffffff3d 31px 32px),repeating-linear-gradient(90deg,transparent 0 31px,#ffffff3d 31px 32px),var(--ink);padding:24px 4%;border-bottom:none;gap:16px}
+.bpInfo header svg{width:24%;max-width:240px;margin-right:4%;flex:none}
+.bpInfo small{font-size:.75rem;text-transform:uppercase}
+.bpInfo h1{margin:6px 0 8px}
+.bpInfo header p{max-width:60ch;margin:0;color:var(--tint)}
+.bpInfo article{padding:24px 0;font-size:1rem}
+#planner{display:grid;grid-template-columns:minmax(328px,36%) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+#planner aside,#weekView{min-width:0}
+#weekForm,.session,.retry{background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:16px;padding:clamp(16px,2vw,24px)}
+#weekForm{grid-template-columns:minmax(0,1fr);gap:18px}
+#planner h2,#planner h3{margin:0;line-height:1.2;letter-spacing:-.025em;font-weight:750}
+#planner h3{font-size:1.18rem}
+#planner fieldset{border:none;padding:0;margin:0;min-width:0}
+#planner legend,#planner label{font-weight:650;font-size:.925rem;padding:0}
+#planner legend{margin-bottom:8px}
+#planner :is(button,input,select){font-family:inherit;font-size:1rem;line-height:1.35;margin:0;border-radius:10px}
+#planner :is(input,select){margin-top:6px;min-width:0;border-color:#99b6ad}
+#planner button{font-weight:650;padding:8px 10px}
+#planner button:not(:disabled):hover{box-shadow:inset 0 0 0 2px var(--teal);filter:brightness(.95)}
+#tracks,.timing,.answers,#choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#tracks{grid-template-columns:repeat(3,minmax(0,1fr))}
+#planner :is(#tracks,#choices,.answers) button,#planner :is(#printWeek,#newWeek){background:var(--paper);color:var(--ink);border-color:var(--line);font-size:.92rem}
+#planner #tracks button[aria-pressed=true]{color:var(--paper);background:var(--teal)}
+#planner #choices button{display:flex;align-items:center;text-align:left;gap:8px;font-size:.875rem;line-height:1.25}
+#planner #choices button:before{content:"";flex:none;width:15px;height:15px;border-radius:50%;border:1px solid var(--muted)}
+#planner #choices button[aria-pressed=true]{background:var(--tint);border-color:var(--teal)}
+#planner #choices button[aria-pressed=true]:before{background:var(--teal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8L7 11L12.5 5' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E") center/15px no-repeat;border-color:var(--teal)}
+#extra{margin:-12px 0}
+#extra summary{cursor:pointer;color:var(--teal);font-size:.93rem;font-weight:650;padding:12px 0;min-height:48px}
+#planner #addSubject{margin-top:8px}
+.timing{grid-template-columns:minmax(160px,1.18fr) minmax(0,1fr)}
+#planner #start{padding-inline:6px}
+#planner :is(#planNote,#local,#extra p,.guide,.hint,#update,#progressLabel,.response){font-size:.89rem;color:var(--muted)}
+#planNote{margin:0}
+#planNote:empty,#update:empty,.response:empty,#printList{display:none}
+#local{padding:0 8px}
+.planTop,.planEnd,.sessionHead,.sessionActions,#progressLine{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#range{color:var(--teal);font-weight:650;font-size:.88rem;white-space:pre-wrap}
+#weekView #planTitle{font-size:clamp(1.5rem,3vw,2rem);margin-top:4px}
+#planTitle:focus{outline:none;scroll-margin-top:12px}
+#planner #printWeek{width:auto;flex:none;padding-inline:16px}
+#progressLine{margin:16px 0}
+#progress{appearance:none;flex:1;min-width:24px;height:8px;border:0;background:var(--line);border-radius:10px;overflow:hidden}
+#progress::-webkit-progress-bar{background:var(--line)}
+#progress::-webkit-progress-value{background:var(--teal)}
+#progress::-moz-progress-bar{background:var(--teal)}
+#weekResult{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+#weekResult button{background:var(--paper);color:var(--ink);font-size:.85rem;padding:10px 0 6px;border-color:var(--line);display:grid;justify-items:center;gap:2px}
+#weekResult b{font-size:1.375rem}
+#weekResult button[aria-pressed=true]{background:var(--gold);border-color:var(--gold)}
+.indicator{min-height:1.375em;font-size:.75rem}
+#sessions .hint{margin:14px 0}
+.session,.retry{margin-bottom:16px}
+.duration{border-radius:16px;background:var(--tint);color:var(--teal);font-size:.875rem;padding:4px 12px;white-space:nowrap}
+#sessions .guide{margin:6px 0 14px}
+.quiz{border-top:1px solid var(--line)}
+.quiz p{font-weight:600}
+#planner .answers button{text-align:left;white-space:pre-wrap;font-weight:500;padding-inline:14px}
+#planner .answers button.right{background:var(--tint);border-color:var(--teal)}
+#planner .answers button.miss{background:#fff4ed;border-color:#b34716}
+#planner .answers button:disabled{cursor:default;opacity:1}
+.sessionActions{margin:10px 0 -8px}
+.sessionActions a,.done{font-size:.92rem;display:flex;align-items:center;gap:8px;min-height:48px;cursor:pointer}
+#planner .done input{padding:0;width:21px;height:21px;accent-color:var(--teal);min-height:0;margin:0;cursor:pointer}
+.retry{border-left:5px solid var(--gold)}
+@media(max-width:900px){
+ #choices{grid-template-columns:1fr}
+ .answers{grid-template-columns:1fr}
+}
+@media(max-width:790px){
+ #planner{grid-template-columns:minmax(0,1fr)}
+ #choices,.answers{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .bpInfo header svg{margin-right:0}
+ .bpInfo article{padding-top:16px}
+}
+@media(max-width:540px){
+ .bpInfo{padding-inline:12px}
+ .bpInfo header{position:relative;padding:20px}
+ .bpInfo header svg{position:absolute;width:66px;top:4px;right:8px}
+ .bpInfo small{font-size:.64rem}
+ .bpInfo h1{margin-top:12px}
+ .bpInfo nav a{font-size:.88rem}
+ #weekResult{gap:4px}
+ #weekResult button{font-size:.76rem}
+ .indicator{font-size:.65rem}
+ .answers{grid-template-columns:minmax(0,1fr)}
+ .planTop{flex-wrap:wrap}
+ #planner #printWeek{padding-inline:8px}
+}
+@media(max-width:375px){
+ #choices,.timing{grid-template-columns:minmax(0,1fr)}
+ #tracks button{font-size:.78rem;padding-inline:4px}
+ .bpInfo header svg{display:none}
+}
+@media print{
+ @page{margin:12mm}
+ .bpInfo :is(nav,footer,aside,header svg,header p,header small),#weekView :is(#printWeek,#planTitle,#progressLine,#weekResult,#sessions,#update,.planEnd){display:none}
+ .bpInfo,.bpInfo header,body:has(.bpInfo){color:black;background:white;padding:0}
+ #planner,#printList{display:block}
+ .bpInfo h1{font-size:20pt;margin:0}
+ .bpInfo article{padding:6px 0}
+ #printList section{break-inside:avoid;border-top:1px solid #999;padding:8px 0;font-size:11pt}
+ #printList p{margin:2px 0}
+ .planTop{padding-bottom:12px}
+}
+#selectionCount{font-size:.82rem;font-weight:500;color:var(--muted);margin-left:5px} #planner [hidden]{display:none}
+#planner .optional{font-weight:400}
+#planner #forget{background:none;border:none;color:var(--teal);text-decoration:underline;font-size:.9rem}
+#planner .sessionActions{flex-wrap:wrap}
+#coachNote{margin:14px 0;background:var(--ink);color:var(--paper);border-radius:12px;padding:16px 20px;font-size:.96rem;border-left:5px solid var(--gold)}
+#coachNote button{background:var(--gold);color:var(--ink)}
+#planner .coachBox{background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:14px 0;padding:0 16px}
+#planner .coachBox summary{cursor:pointer;font-weight:700;padding:14px 0;min-height:50px}
+#planner .coachBox[open]{padding-bottom:16px}
+#planner .coachBox p{font-size:.94rem;margin:8px 0 14px;color:var(--muted)}
+#planner .coachBox a{min-height:48px;display:inline-flex;align-items:center}
+#planner .coachBox h3{margin-top:12px}
+#planner .evidenceRow{border-top:1px solid var(--line);padding-top:12px}
+#checkQuiz{padding:8px 0}
+@media print{#planner .coachBox,#coachNote{display:none}}

@@ -1,3 +1,4 @@
+import {lessonName} from '../growth/coach';
 import {Reading} from '@/components/library/Reading';
 import type {Gap} from '@/components/library/readingPlan';
 import {api} from '@/lib/api';
@@ -44,13 +45,13 @@ function BriePicks(){
 
 export function CounselorPage() {
   const { conversationId } = useParams();
-  const {state}=useLocation();
+  const {state,hash}=useLocation();
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const mission = brieEnabled && state?.studyOwner === user?.id;
   const topic = user?.role === 'student' && !conversationId &&
     (mission || import.meta.env.VITE_P105_RETURN==='true') && typeof state?.revisionTopic==='string'
-    ? state.revisionTopic.trim().slice(0,120) : '';
+    ? state.revisionTopic.trim().slice(0,120) : brieEnabled && user?.role==='student' && !conversationId ? lessonName(hash) : '';
   const lesson=readingEnabled&&brieEnabled&&user?.role==='student'&&!conversationId?safeLesson(state?.lesson):null;
   const {
     conversations,
