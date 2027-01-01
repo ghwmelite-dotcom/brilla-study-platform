@@ -131,6 +131,7 @@ it('defers the whole edition until all five audio files are present and runs onc
  const audio=async(url:RequestInfo|URL,options?:RequestInit)=>{
    calls++
    expect(options?.method).toBe('GET')
+   expect(options?.redirect).toBe('manual')
    const file=String(url).split('/').pop()
    const body=offline&&file==='tour.m4a'?new Uint8Array():new Uint8Array(readFileSync('public/partner-films/weekly/'+file))
    return new Response(body,{headers:{'content-type':'audio/mp4'}})
