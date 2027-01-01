@@ -1,3 +1,4 @@
+import { reservePayout, alertPayout } from './manual-payouts';
 import { studentCheckoutReady } from './student-checkout';
 import { annualId, giftMinimum, isFlexibleTerm, monthlyId } from '../../shared/studentTerms';
 import { sponsorRoutes } from './sponsors';
@@ -26,6 +27,8 @@ import {
 // Types for Cloudflare bindings
 interface Env {
   ENVIRONMENT?: string;
+  STUDIO_TELEGRAM_HANDLE?: string;
+  TELEGRAM_BOT_TOKEN?: string;
   DB: D1Database;
   JWT_SECRET: string;
   PAYSTACK_SECRET_KEY: string;
@@ -76,76 +79,6 @@ export async function initializeTransaction(
   }
 }
 
-
-// Create a transfer recipient (for affiliate payouts)
-async function createTransferRecipient(
-  secretKey: string,
-  name: string,
-  accountNumber: string,
-  bankCode: string,
-  type: 'mobile_money' | 'nuban' = 'mobile_money'
-): Promise<{ status: boolean; data?: { recipient_code: string }; message?: string }> {
-  try {
-    const response = await fetch(`${PAYSTACK_API}/transferrecipient`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${secretKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        type,
-        name,
-        account_number: accountNumber,
-        bank_code: bankCode,
-        currency: 'GHS',
-      }),
-    });
-
-    return await response.json();
-  } catch (error) {
-    console.error('Paystack create recipient error:', error);
-    return { status: false, message: 'Failed to create transfer recipient' };
-  }
-}
-
-// Initiate a transfer (for affiliate payouts)
-async function initiateTransfer(
-  secretKey: string,
-  amount: number, // in pesewas
-  recipientCode: string,
-  reason: string,
-  reference?: string
-): Promise<{ status: boolean; data?: { transfer_code: string; status: string }; message?: string }> {
-  try {
-    const response = await fetch(`${PAYSTACK_API}/transfer`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${secretKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        source: 'balance',
-        amount,
-        recipient: recipientCode,
-        reason,
-        reference,
-        currency: 'GHS',
-      }),
-    });
-
-    return await response.json();
-  } catch (error) {
-    console.error('Paystack transfer error:', error);
-    return { status: false, message: 'Failed to initiate transfer' };
-  }
-}
-
-// Mobile money bank codes for Ghana
-const MOBILE_MONEY_CODES: Record<string, string> = {
-  'mtn': 'MTN', // MTN Mobile Money
-  'vodafone': 'VOD', // Vodafone Cash
-  'airteltigo': 'ATL', // AirtelTigo Money
-};
 
 // Generate unique reference
 export function generateReference(prefix: string = 'BRL'): string {
@@ -1074,178 +1007,16 @@ paymentsApp.get('/history', requireAuth, async (c) => {
   }
 });
 
-// Request affiliate payout with enhanced security
+// Manual only. The alert is dispatched after the atomic reservation commits.
 paymentsApp.post('/payout/request', requireAuth, async (c) => {
-  try {
-    const userId = c.get('userId') as string;
-    const { amount } = await c.req.json();
-
-    // SECURITY: Validate amount is a number
-    if (typeof amount !== 'number' || isNaN(amount) || amount <= 0) {
-      return c.json({ success: false, error: 'Invalid amount' }, 400);
-    }
-
-    // SECURITY: Validate amount is not unreasonably large
-    if (amount > 10000) {
-      return c.json({ success: false, error: 'Amount exceeds maximum payout limit' }, 400);
-    }
-
-    // Get affiliate profile with explicit user ownership check
-    const affiliate = await c.env.DB.prepare(`
-      SELECT * FROM affiliate_profiles WHERE user_id = ? AND is_active = 1
-    `).bind(userId).first();
-
-    if (!affiliate) {
-      return c.json({ success: false, error: 'Affiliate profile not found' }, 404);
-    }
-
-    // SECURITY: Double-check ownership - ensure affiliate.user_id matches authenticated userId
-    if (affiliate.user_id !== userId) {
-      console.error(`Payout ownership mismatch: affiliate.user_id=${affiliate.user_id}, userId=${userId}`);
-      return c.json({ success: false, error: 'Unauthorized' }, 403);
-    }
-
-    // Check available balance (with exact comparison to avoid floating point issues)
-    const availableEarnings = Number(affiliate.available_earnings) || 0;
-    if (availableEarnings < amount) {
-      return c.json({ success: false, error: 'Insufficient balance' }, 400);
-    }
-
-    // Check minimum payout (100 GHS)
-    if (amount < 100) {
-      return c.json({ success: false, error: 'Minimum payout is 100 GHS' }, 400);
-    }
-
-    // Check if mobile money details are set
-    if (!affiliate.mobile_money_number || !affiliate.mobile_money_provider) {
-      return c.json({ success: false, error: 'Please set up your mobile money details first' }, 400);
-    }
-
-    // SECURITY: Check for pending payout to prevent double requests
-    const pendingPayout = await c.env.DB.prepare(`
-      SELECT id FROM affiliate_payouts
-      WHERE affiliate_id = ? AND status IN ('pending', 'processing')
-    `).bind(affiliate.id).first();
-
-    if (pendingPayout) {
-      return c.json({ success: false, error: 'You already have a pending payout request' }, 400);
-    }
-
-    // SECURITY: Rate limit payout requests (max 3 per day)
-    const dailyPayouts = await c.env.DB.prepare(`
-      SELECT COUNT(*) as count FROM affiliate_payouts
-      WHERE affiliate_id = ? AND requested_at > datetime('now', '-1 day')
-    `).bind(affiliate.id).first();
-
-    if ((dailyPayouts?.count as number) >= 3) {
-      return c.json({ success: false, error: 'Maximum payout requests per day exceeded' }, 429);
-    }
-
-    // Create payout request
-    const payoutId = crypto.randomUUID();
-    await c.env.DB.prepare(`
-      INSERT INTO affiliate_payouts (
-        id, affiliate_id, amount, mobile_money_number, mobile_money_provider, status
-      ) VALUES (?, ?, ?, ?, ?, 'pending')
-    `).bind(
-      payoutId,
-      affiliate.id,
-      amount,
-      affiliate.mobile_money_number,
-      affiliate.mobile_money_provider
-    ).run();
-
-    // Deduct from available earnings
-    await c.env.DB.prepare(`
-      UPDATE affiliate_profiles
-      SET available_earnings = available_earnings - ?
-      WHERE id = ?
-    `).bind(amount, affiliate.id).run();
-
-    // Process payout via Paystack Transfer
-    const bankCode = MOBILE_MONEY_CODES[affiliate.mobile_money_provider as string];
-
-    // Create transfer recipient
-    const user = await c.env.DB.prepare(`
-      SELECT name FROM users WHERE id = ?
-    `).bind(userId).first();
-
-    const recipientResult = await createTransferRecipient(
-      c.env.PAYSTACK_SECRET_KEY,
-      user?.name as string || 'Brilla Affiliate',
-      affiliate.mobile_money_number as string,
-      bankCode
-    );
-
-    if (!recipientResult.status || !recipientResult.data) {
-      // Revert balance deduction
-      await c.env.DB.prepare(`
-        UPDATE affiliate_profiles
-        SET available_earnings = available_earnings + ?
-        WHERE id = ?
-      `).bind(amount, affiliate.id).run();
-
-      await c.env.DB.prepare(`
-        UPDATE affiliate_payouts SET status = 'failed', failure_reason = ?
-        WHERE id = ?
-      `).bind(recipientResult.message || 'Failed to create recipient', payoutId).run();
-
-      return c.json({ success: false, error: 'Failed to process payout' }, 500);
-    }
-
-    // Initiate transfer
-    const transferRef = generateReference('PAY');
-    const transferResult = await initiateTransfer(
-      c.env.PAYSTACK_SECRET_KEY,
-      amount * 100, // Convert to pesewas
-      recipientResult.data.recipient_code,
-      `Brilla Affiliate Payout - ${payoutId}`,
-      transferRef
-    );
-
-    if (!transferResult.status || !transferResult.data) {
-      // Revert balance deduction
-      await c.env.DB.prepare(`
-        UPDATE affiliate_profiles
-        SET available_earnings = available_earnings + ?
-        WHERE id = ?
-      `).bind(amount, affiliate.id).run();
-
-      await c.env.DB.prepare(`
-        UPDATE affiliate_payouts SET status = 'failed', failure_reason = ?
-        WHERE id = ?
-      `).bind(transferResult.message || 'Failed to initiate transfer', payoutId).run();
-
-      return c.json({ success: false, error: 'Failed to process payout' }, 500);
-    }
-
-    // Update payout with transfer details
-    await c.env.DB.prepare(`
-      UPDATE affiliate_payouts
-      SET
-        status = 'processing',
-        paystack_transfer_code = ?,
-        paystack_recipient_code = ?
-      WHERE id = ?
-    `).bind(
-      transferResult.data.transfer_code,
-      recipientResult.data.recipient_code,
-      payoutId
-    ).run();
-
-    return c.json({
-      success: true,
-      data: {
-        payoutId,
-        amount,
-        status: 'processing',
-        message: 'Your payout is being processed',
-      },
-    });
-  } catch (error) {
-    console.error('Payout request error:', error);
-    return c.json({ success: false, error: 'Failed to process payout request' }, 500);
-  }
+  const body = await c.req.json().catch(() => null);
+  if (!body || typeof body !== 'object') return c.json({success:false,error:'Invalid request'},400);
+  const id = await reservePayout(c.env.DB,c.get('userId') as string,body);
+  if (id === 'invalid') return c.json({success:false,error:'Check the amount and wallet details.'},400);
+  if (id === 'unavailable') return c.json({success:false,error:'Check your balance, wallet and pending requests. Up to three requests are allowed in 24 hours.'},409);
+  const delivery = alertPayout(c.env,id).catch(() => console.error('Withdrawal alert queued for retry'));
+  try { c.executionCtx.waitUntil(delivery); } catch { await delivery; }
+  return c.json({success:true,data:{payoutId:id,amount:body.amount,status:'pending'}},202);
 });
 
 // Get payout history
@@ -1263,9 +1034,9 @@ paymentsApp.get('/payouts', requireAuth, async (c) => {
     }
 
     const { results } = await c.env.DB.prepare(`
-      SELECT * FROM affiliate_payouts
-      WHERE affiliate_id = ?
-      ORDER BY requested_at DESC
+      SELECT id,amount,status,requested_at AS requestedAt,processed_at AS processedAt,
+             payment_method AS paymentMethod,failure_reason AS failureReason
+      FROM affiliate_payouts WHERE affiliate_id = ? ORDER BY requested_at DESC
     `).bind(affiliate.id).all();
 
     return c.json({ success: true, data: results });

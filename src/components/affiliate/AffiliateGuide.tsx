@@ -1,4 +1,5 @@
 import { AFFILIATE_CONFIG, PRICING_CONFIG, commissionRange, estimateCommission, formatRefRange } from '@/config/landing';
+import { manualPayoutEstimate } from '@/config/partnerPayout';
 import { useState, useEffect } from 'react';
 import {
   X,
@@ -47,7 +48,7 @@ const FAQS = [
   },
   {
     question: 'How long does withdrawal take?',
-    answer: 'Withdrawals are typically processed within 24-48 hours on business days. You\'ll receive a notification once your payment is complete.',
+    answer: manualPayoutEstimate,
   },
   {
     question: 'Do referrals expire?',

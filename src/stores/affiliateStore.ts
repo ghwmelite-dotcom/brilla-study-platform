@@ -42,7 +42,6 @@ interface AffiliateState {
   fetchLeaderboard: (period?: string) => Promise<void>;
   fetchSchoolLeaderboard: (period?: string) => Promise<void>;
   fetchPayouts: () => Promise<void>;
-  requestPayout: (amount: number) => Promise<boolean>;
   updateMobileMoneyDetails: (number: string, provider: 'mtn' | 'vodafone' | 'airteltigo') => Promise<boolean>;
   copyReferralLink: () => Promise<boolean>;
   reset: () => void;
@@ -347,42 +346,6 @@ export const useAffiliateStore = create<AffiliateState>()(
           }
         } catch {
           console.error('Failed to fetch payouts');
-        }
-      },
-
-      requestPayout: async (amount: number) => {
-        set({ isLoading: true, error: null });
-        try {
-          const token = localStorage.getItem('brilla_token');
-          if (!token) {
-            set({ error: 'Not authenticated', isLoading: false });
-            return false;
-          }
-
-          const response = await fetchWithAuth(`${API_BASE}/payments/payout/request`, {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ amount }),
-          });
-          const data = await response.json();
-
-          set({ isLoading: false });
-
-          if (data.success) {
-            // Refresh data
-            await get().fetchProfile();
-            await get().fetchPayouts();
-            return true;
-          } else {
-            set({ error: data.error });
-            return false;
-          }
-        } catch {
-          set({ error: 'Failed to request payout', isLoading: false });
-          return false;
         }
       },
 
