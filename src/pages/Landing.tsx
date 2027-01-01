@@ -760,7 +760,8 @@ export function LandingPage({ onLabIntent, firstVisit=false }: { onLabIntent?: (
 
   // Auth modal state
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const promptsBlocked = showAuthModal || isMobileMenuOpen || previewVisible;
+  const [choosingChallenge, setChoosingChallenge] = useState(false);
+  const promptsBlocked = showAuthModal || isMobileMenuOpen || previewVisible || choosingChallenge;
   const [skipWelcome, setSkipWelcome] = useState(false);
   useEffect(() => {
     if (showAuthModal || isMobileMenuOpen || offerRef.inView) setSkipWelcome(true);
@@ -1101,7 +1102,7 @@ export function LandingPage({ onLabIntent, firstVisit=false }: { onLabIntent?: (
             <span className="text-[#65e8b0]">NSMQ</span> practice for Ghana
           </h1>
           <p className="mx-auto mb-6 max-w-xl text-lg text-white">Try five free questions with Brilla Prep. See your score, worked answers and what to revise first. No sign-up needed.</p>
-          <QuickStart campaign />
+          <QuickStart campaign onChallengeToggle={setChoosingChallenge} />
           <div className="mt-3 flex flex-wrap justify-center gap-x-6">
             <a href="#telegram" className="inline-flex min-h-12 items-center gap-2 font-semibold text-sky-200 underline underline-offset-4 hover:text-white">
               <MessageCircle size={18} aria-hidden />Try a Telegram quiz

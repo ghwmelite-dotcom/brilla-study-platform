@@ -1,0 +1,106 @@
+.daily-invite {
+  margin: .5rem auto 0;
+  max-width: 48rem;
+  border: 1px solid #36847e;
+  border-radius: 1.125rem;
+  color: white;
+  text-align: left;
+  scroll-margin: 5.5rem 0 1rem;
+  background:
+    radial-gradient(ellipse at 7% 0%, #1aa5894a, transparent 46%),
+    linear-gradient(112deg, #0a343c, #0b1a31 67%, #0d3b40);
+  box-shadow: inset 0 1px #a7ffed26, 0 8px 26px #0002;
+}
+.daily-invite summary {
+  display: grid;
+  grid-template-columns: 5.25rem 1fr auto;
+  gap: .8rem;
+  align-items: center;
+  padding: .7rem 1.25rem .7rem .875rem;
+  border-radius: inherit;
+  cursor: pointer;
+  list-style: none;
+}
+.daily-invite summary::-webkit-details-marker { display: none }
+.daily-cup { width: 100%; filter: drop-shadow(0 4px 6px #0005) }
+.daily-title {
+  display: block;
+  font: 700 1.23rem/1.25 Poppins, system-ui, sans-serif;
+  letter-spacing: -.018em;
+  text-wrap: balance;
+}
+.daily-pitch { display: block; font-size: .94rem; margin-top: .28rem; color: #d6e9ee; text-wrap: pretty }
+.daily-pitch b { color: #ffda68 }
+.daily-pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 2.875rem;
+  padding: .5rem 1rem;
+  border-radius: .8rem;
+  background: #74f4d2;
+  color: #042d2b;
+  font-weight: 750;
+  box-shadow: 0 3px 0 #269582;
+}
+.daily-open, .daily-invite[open] .daily-closed { display: none }
+.daily-invite[open] .daily-open { display: inline }
+.daily-invite[open] .daily-pick svg { transform: rotate(180deg) }
+.daily-invite summary:hover .daily-pick { background: #a5ffe5 }
+.daily-invite :is(summary, a, button):focus-visible { outline: 3px solid #ffe283; outline-offset: 3px }
+.daily-panel { margin: 0 1rem; padding: .875rem 0 1rem; border-top: 1px solid #ffffff30 }
+.daily-exams {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  background: #070f22a6;
+  border-radius: .875rem;
+  padding: .25rem;
+  margin-bottom: .875rem;
+}
+.daily-exams button {
+  flex: 1;
+  min-height: 2.75rem;
+  font-size: .875rem;
+  font-weight: 700;
+  border-radius: .65rem;
+  color: #ddf1fa;
+}
+.daily-exams button:hover { background: #284459 }
+.daily-exams button[aria-pressed="true"] { background: #ffda68; color: #151725; box-shadow: inset 0 -3px #0002 }
+.daily-exams button:first-child[aria-pressed="true"] { background: #ff8984 }
+.daily-exams button:last-child[aria-pressed="true"] { background: #65e8b0 }
+.daily-panel p { font-size: .9rem; font-weight: 600; color: #d2fdf2; margin-bottom: .75rem }
+.daily-subjects { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)) }
+.daily-subjects a {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 3rem;
+  padding: .5rem .75rem;
+  border-radius: .75rem;
+  border: 1px solid #478583;
+  background: #ffffff0d;
+  font-size: .95rem;
+  font-weight: 600;
+}
+.daily-subjects a:hover { background: #17585a; border-color: #6dfadb }
+.daily-subjects svg { flex: none; color: #74f4d2 }
+.daily-subjects svg:last-child { margin-left: auto }
+@media (max-width: 46rem) {
+  .daily-invite summary { grid-template-columns: 4.25rem 1fr; padding: .875rem; gap: .75rem }
+  .daily-title { font-size: 1.075rem }
+  .daily-pitch { font-size: .875rem; line-height: 1.35 }
+  .daily-pick { grid-column: 1 / -1; min-height: 2.75rem }
+}
+@media (max-width: 23rem) {
+  .daily-invite summary { grid-template-columns: 3.25rem 1fr; gap: .5rem; padding: .75rem }
+  .daily-title { font-size: 1rem }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .daily-cup, .daily-pick svg { transition: transform .25s ease }
+  .daily-invite summary:is(:hover, :focus-visible) .daily-cup { transform: translateY(-3px) rotate(-7deg) }
+  .daily-glints { animation: daily-spark 1.65s ease-in-out 2 }
+  @keyframes daily-spark { 50% { opacity: .25 } }
+}
