@@ -1,3 +1,4 @@
+import { partnerActivity } from './partner-activity';
 import { Hono } from 'hono';
 import { requireAuth } from './auth-middleware';
 import { parseLimit } from './http';
@@ -267,13 +268,14 @@ affiliatesApp.get('/profile', requireAuth, async (c) => {
 affiliatesApp.get('/dashboard', requireAuth, async (c) => {
   try {
     const userId = c.get('userId') as string;
+    c.header('Cache-Control', 'private, no-store');
     const summaryOnly = c.req.query('summary') === '1';
 
     const profile = await c.env.DB.prepare(`
       SELECT ap.*, u.role, u.school_name
       FROM affiliate_profiles ap
       JOIN users u ON ap.user_id = u.id
-      WHERE ap.user_id = ?
+      WHERE ap.user_id = ? AND ap.is_active = 1
     `).bind(userId).first();
 
     if (!profile) {
@@ -287,8 +289,10 @@ affiliatesApp.get('/dashboard', requireAuth, async (c) => {
 
     const monthStats = await c.env.DB.prepare(`
       SELECT
-        SUM(CASE WHEN signup_at >= ? THEN 1 ELSE 0 END) as referrals_this_month,
-        SUM(CASE WHEN signup_at >= ? AND status = 'converted' THEN 1 ELSE 0 END) as conversions_this_month,
+        SUM(CASE WHEN datetime(signup_at) >= datetime(?) THEN 1 ELSE 0 END) as referrals_this_month,
+        SUM(CASE WHEN EXISTS (SELECT 1 FROM payment_transactions p WHERE p.id = affiliate_referrals.first_payment_id
+          AND p.user_id = affiliate_referrals.referred_user_id AND p.status='success' AND p.refunded_at IS NULL
+          AND datetime(p.settlement_applied_at) >= datetime(?)) THEN 1 ELSE 0 END) as conversions_this_month,
         SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending,
         SUM(CASE WHEN status = 'trial' THEN 1 ELSE 0 END) as trial,
         SUM(CASE WHEN status = 'converted' THEN 1 ELSE 0 END) as converted,
@@ -305,21 +309,24 @@ affiliatesApp.get('/dashboard', requireAuth, async (c) => {
     const weekClicks = await c.env.DB.prepare(`
       SELECT COUNT(*) as clicks_this_week
       FROM affiliate_clicks
-      WHERE affiliate_id = ? AND clicked_at >= ?
+      WHERE affiliate_id = ? AND datetime(clicked_at) >= datetime(?)
     `).bind(profile.id, weekStart.toISOString()).first();
 
     // Get earnings this month
     const monthEarnings = await c.env.DB.prepare(`
       SELECT SUM(amount) as earnings_this_month
       FROM affiliate_commissions
-      WHERE affiliate_id = ? AND created_at >= ? AND status IN ('approved', 'paid')
+      WHERE affiliate_id = ? AND datetime(coalesce(approved_at,created_at)) >= datetime(?) AND status IN ('approved', 'paid')
+        AND EXISTS (SELECT 1 FROM payment_transactions p JOIN affiliate_referrals r ON r.first_payment_id=p.id
+          WHERE p.id=affiliate_commissions.transaction_id AND p.user_id=r.referred_user_id AND r.id=affiliate_commissions.referral_id
+          AND r.affiliate_id=affiliate_commissions.affiliate_id AND p.status='success' AND p.settlement_applied_at IS NOT NULL AND p.refunded_at IS NULL)
     `).bind(profile.id, monthStart.toISOString()).first();
 
     // Get rank
     const rank = await c.env.DB.prepare(`
       SELECT COUNT(*) + 1 as rank
       FROM affiliate_profiles
-      WHERE successful_conversions > ?
+      WHERE is_active = 1 AND successful_conversions > ?
     `).bind(profile.successful_conversions).first();
 
     // Get total affiliates for ranking context
@@ -360,6 +367,7 @@ affiliatesApp.get('/dashboard', requireAuth, async (c) => {
     return c.json({
       success: true,
       data: {
+        ...(summaryOnly ? {} : { activity: await partnerActivity(c.env.DB, String(profile.id)) }),
         stats: {
           totalReferrals: profile.total_referrals,
           referralsThisMonth: monthStats?.referrals_this_month || 0,

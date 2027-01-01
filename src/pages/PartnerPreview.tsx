@@ -55,6 +55,7 @@ export default function PartnerPreview() {
           <div className="bp-kicker">INTERACTIVE PREVIEW / SAMPLE DATA</div>
           <h1>Partner dashboard</h1>
           <p>Explore a sample 14-day pilot. No sign-up or real payments.</p>
+          <a className="bp-link" href="/affiliate">Open my affiliate dashboard <ArrowUpRight size={17} /></a>
         </div>
         <a className="bp-outline" href="#pilot">
           How the pilot works <ChevronRight size={17} />

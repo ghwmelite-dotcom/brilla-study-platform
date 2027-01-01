@@ -84,6 +84,7 @@ export const useAffiliateStore = create<AffiliateState>()(
             },
           });
           const data = await response.json();
+          if (localStorage.getItem('brilla_token') !== token) return;
 
           if (data.success) {
             set({ profile: data.data, isAffiliate: true, isLoading: false });
@@ -111,6 +112,7 @@ export const useAffiliateStore = create<AffiliateState>()(
             },
           });
           const data = await response.json();
+          if (localStorage.getItem('brilla_token') !== token) return;
 
           if (data.success) {
             set({ dashboard: data.data, isAffiliate: true, isLoading: false });
@@ -170,6 +172,7 @@ export const useAffiliateStore = create<AffiliateState>()(
             },
           });
           const data = await response.json();
+          if (localStorage.getItem('brilla_token') !== token) return;
 
           if (data.success) {
             set({ referrals: data.data.referrals });
@@ -194,6 +197,7 @@ export const useAffiliateStore = create<AffiliateState>()(
             },
           });
           const data = await response.json();
+          if (localStorage.getItem('brilla_token') !== token) return;
 
           if (data.success) {
             set({ commissions: data.data });
@@ -215,6 +219,7 @@ export const useAffiliateStore = create<AffiliateState>()(
             },
           });
           const data = await response.json();
+          if (localStorage.getItem('brilla_token') !== token) return;
 
           if (data.success) {
             set({ challenges: data.data });
@@ -265,6 +270,7 @@ export const useAffiliateStore = create<AffiliateState>()(
             },
           });
           const data = await response.json();
+          if (localStorage.getItem('brilla_token') !== token) return;
 
           if (data.success) {
             set({ achievements: data.data });
@@ -288,6 +294,7 @@ export const useAffiliateStore = create<AffiliateState>()(
             headers,
           });
           const data = await response.json();
+          if (localStorage.getItem('brilla_token') !== token) return;
 
           if (data.success) {
             set({ leaderboard: data.data.leaderboard });
@@ -311,6 +318,7 @@ export const useAffiliateStore = create<AffiliateState>()(
             headers,
           });
           const data = await response.json();
+          if (localStorage.getItem('brilla_token') !== token) return;
 
           if (data.success) {
             set({ schoolLeaderboard: data.data.leaderboard });
@@ -332,6 +340,7 @@ export const useAffiliateStore = create<AffiliateState>()(
             },
           });
           const data = await response.json();
+          if (localStorage.getItem('brilla_token') !== token) return;
 
           if (data.success) {
             set({ payouts: data.data });
@@ -432,11 +441,9 @@ export const useAffiliateStore = create<AffiliateState>()(
     }),
     {
       name: 'brilla-affiliate',
-      version: 1,
-      partialize: (state) => ({
-        profile: state.profile,
-        isAffiliate: state.isAffiliate,
-      }),
+      version: 2,
+      migrate: () => ({}),
+      partialize: () => ({}),
     }
   )
 );

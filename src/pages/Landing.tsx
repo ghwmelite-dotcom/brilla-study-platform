@@ -1,4 +1,5 @@
 import { StudyTerm, CalculatorWelcome } from '@/growth/StudyTerm';
+import { PartnerFeature } from '../growth/PartnerFeature';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { challenges } from '../growth/pilot';
@@ -44,10 +45,8 @@ import {
   Crown,
   Gift,
   DollarSign,
-  Coins,
   Rocket,
-  BadgeCheck,
-  PartyPopper,
+
   VideoIcon,
   Presentation,
   Calendar,
@@ -72,10 +71,7 @@ import {
   SITE_CONFIG,
   TRIAL_CONFIG,
   PRICING_CONFIG,
-  AFFILIATE_CONFIG,
   ANIMATION_CONFIG,
-  formatRefRange,
-  commissionRange,
 } from '@/config/landing';
 
 // ============================================
@@ -380,6 +376,7 @@ function LandingHeader({ onOpenAuth, isScrolled, isMobileMenuOpen, setIsMobileMe
 
         {/* Desktop Navigation */}
         <nav className="hidden lg:flex items-center gap-2">
+          <a href="#partners" className="rounded-full border border-amber-300/40 px-4 py-3 font-semibold text-amber-200 hover:text-white">Partners</a>
           <Link to="/telegram/" className="px-4 py-3 font-semibold text-sky-200 hover:text-white">Telegram practice</Link>
           {/* PWA Install Button */}
           {isInstallable && (
@@ -430,6 +427,7 @@ function LandingHeader({ onOpenAuth, isScrolled, isMobileMenuOpen, setIsMobileMe
         isMobileMenuOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'
       )}>
         <div className="p-4 space-y-3">
+          {isMobileMenuOpen && <a href="#partners" onClick={()=>setIsMobileMenuOpen(false)} className="block rounded-xl bg-amber-300/10 px-4 py-3 font-semibold text-amber-200">Partners · Earn commission</a>}
           {isMobileMenuOpen && <Link to="/telegram/" className="block rounded-xl bg-sky-400/10 px-4 py-3 font-semibold text-sky-200">Telegram practice</Link>}
           {isInstallable && (
             <button
@@ -1144,6 +1142,7 @@ export function LandingPage({ onLabIntent, firstVisit=false }: { onLabIntent?: (
 
       <CoachFeature />
       <div id="practice-previews">
+        <PartnerFeature join={()=>handleOpenAuth('register')}/>
         <TelegramPractice />
         <LabShowcase onContinue={openExperiment} />
         <nav aria-label="Science practical guides" className="flex flex-wrap justify-center gap-4 bg-slate-950 px-4 py-6">
@@ -1171,51 +1170,6 @@ export function LandingPage({ onLabIntent, firstVisit=false }: { onLabIntent?: (
                 inView={statsRef.inView}
               />
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Mini Promo Banner - Strategic placement after stats */}
-      <section className="relative py-8 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-r from-secondary/10 via-pink-500/10 to-purple-500/10" />
-        <div className="relative max-w-7xl mx-auto px-4">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6 py-6 px-8 glass rounded-2xl border border-secondary/20">
-            <div className="flex items-center gap-4">
-              <div className="flex -space-x-2">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-400 to-green-500 flex items-center justify-center text-white font-bold border-2 border-slate-900">
-                  <Gift className="w-5 h-5" />
-                </div>
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-secondary to-amber-400 flex items-center justify-center text-white font-bold border-2 border-slate-900">
-                  <Crown className="w-5 h-5" />
-                </div>
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-pink-500 to-purple-500 flex items-center justify-center text-white font-bold border-2 border-slate-900">
-                  <Coins className="w-5 h-5" />
-                </div>
-              </div>
-              <div className="text-center md:text-left">
-                <p className="text-white font-semibold text-sm sm:text-base">
-                  <span className="text-emerald-400">{TRIAL_CONFIG.label}</span>
-                  <span className="hidden sm:inline">{' '}+ Earn up to{' '}</span>
-                  <span className="block sm:hidden text-xs text-white/60 mt-0.5">+ Earn up to </span>
-                  <span className="text-secondary">{AFFILIATE_CONFIG.maxCommission}% Commission</span>
-                </p>
-                <p className="text-white/60 text-xs sm:text-sm">No credit card required. Start learning today.</p>
-              </div>
-            </div>
-            <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
-              <button
-                onClick={() => handleOpenAuth('register')}
-                className="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-secondary to-amber-400 rounded-xl font-semibold text-slate-900 hover:shadow-lg hover:shadow-secondary/30 transition-all whitespace-nowrap"
-              >
-                Start Free Trial
-              </button>
-              <Link
-                to="/affiliate"
-                className="w-full sm:w-auto px-6 py-3 glass rounded-xl font-medium text-white hover:bg-white/10 transition-all whitespace-nowrap text-center"
-              >
-                Become an Affiliate
-              </Link>
-            </div>
           </div>
         </div>
       </section>
@@ -3965,143 +3919,6 @@ export function LandingPage({ onLabIntent, firstVisit=false }: { onLabIntent?: (
       </section>
 
       {/* ========================================== */}
-      {/* AFFILIATE PROGRAM SECTION */}
-      {/* ========================================== */}
-      <section className="relative py-16 sm:py-24 lg:py-32 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950 via-pink-950/20 to-slate-950" />
-        <GradientOrb className="w-[500px] h-[500px] bg-pink-500/30 -left-48 top-1/4" delay={0} />
-        <GradientOrb className="w-[400px] h-[400px] bg-purple-500/30 -right-32 bottom-1/4" delay={2} />
-
-        <div className="relative max-w-7xl mx-auto px-4">
-          <div className="text-center mb-10 sm:mb-12 lg:mb-16">
-            <span className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 bg-gradient-to-r from-pink-500/20 to-purple-500/20 border border-pink-500/30 rounded-full text-pink-400 text-xs sm:text-sm font-medium mb-4 sm:mb-6">
-              <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              Earn While You Learn
-            </span>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-6xl font-display font-bold text-white mb-4 sm:mb-6">
-              Join the{' '}
-              <span className="bg-gradient-to-r from-pink-400 via-purple-400 to-indigo-400 bg-clip-text text-transparent block sm:inline">
-                Brilla Ambassador
-              </span>
-              <span className="block sm:inline">{' '}Program</span>
-            </h2>
-            <p className="text-sm sm:text-base lg:text-xl text-white/60 max-w-3xl mx-auto">
-              Students, parents and tutors can earn {commissionRange} commission on each new referral’s first qualifying subscription payment. Your current tier sets the rate. Paid referrals move you up for future payments.
-            </p>
-          </div>
-
-          {/* Commission Tiers */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 mb-12 sm:mb-16">
-            {AFFILIATE_CONFIG.tiers.map((tier, index) => (
-              <Card3D key={tier.rank}>
-                <div
-                  className={cn(
-                    'relative glass rounded-xl sm:rounded-2xl p-4 sm:p-5 lg:p-6 text-center group cursor-pointer transition-all duration-500',
-                    index === 4 && 'col-span-2 sm:col-span-1'
-                  )}
-                >
-                  <div className={cn(
-                    'absolute inset-0 rounded-xl sm:rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-br',
-                    tier.color
-                  )} style={{ padding: '1px' }}>
-                    <div className="w-full h-full bg-slate-900 rounded-xl sm:rounded-2xl" />
-                  </div>
-
-                  <div className="relative z-10">
-                    <div className="text-2xl sm:text-3xl lg:text-4xl mb-2 sm:mb-3">{tier.icon}</div>
-                    <h3 className="text-sm sm:text-base lg:text-lg font-bold text-white mb-0.5 sm:mb-1">{tier.rank}</h3>
-                    <p className="text-white/50 text-xs sm:text-sm mb-2 sm:mb-3">{formatRefRange(tier.minRefs, tier.maxRefs)} paid referrals</p>
-                    <div className={cn(
-                      'inline-block px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-gradient-to-r font-bold text-white text-xs sm:text-sm',
-                      tier.color
-                    )}>
-                      {tier.rate}%
-                    </div>
-                  </div>
-                </div>
-              </Card3D>
-            ))}
-          </div>
-
-          {/* Benefits Grid */}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8 mb-12 sm:mb-16">
-            <div className="glass rounded-xl sm:rounded-2xl p-5 sm:p-6 lg:p-8 text-center hover:bg-white/10 transition-all">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 rounded-xl sm:rounded-2xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center mx-auto mb-4 sm:mb-6">
-                <DollarSign className="w-6 h-6 sm:w-7 sm:h-7 lg:w-8 lg:h-8 text-white" />
-              </div>
-              <h3 className="text-base sm:text-lg lg:text-xl font-bold text-white mb-2 sm:mb-3">Instant Mobile Money</h3>
-              <p className="text-white/60 text-sm sm:text-base">
-                Get paid directly to MTN MoMo, Vodafone Cash, or AirtelTigo Money!
-              </p>
-            </div>
-
-            <div className="glass rounded-xl sm:rounded-2xl p-5 sm:p-6 lg:p-8 text-center hover:bg-white/10 transition-all">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 rounded-xl sm:rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center mx-auto mb-4 sm:mb-6">
-                <Trophy className="w-6 h-6 sm:w-7 sm:h-7 lg:w-8 lg:h-8 text-white" />
-              </div>
-              <h3 className="text-base sm:text-lg lg:text-xl font-bold text-white mb-2 sm:mb-3">Leaderboards & Prizes</h3>
-              <p className="text-white/60 text-sm sm:text-base">
-                Compete on leaderboards. Top affiliates win monthly cash prizes!
-              </p>
-            </div>
-
-            <div className="glass rounded-xl sm:rounded-2xl p-5 sm:p-6 lg:p-8 text-center hover:bg-white/10 transition-all sm:col-span-2 lg:col-span-1">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center mx-auto mb-4 sm:mb-6">
-                <Sparkles className="w-6 h-6 sm:w-7 sm:h-7 lg:w-8 lg:h-8 text-white" />
-              </div>
-              <h3 className="text-base sm:text-lg lg:text-xl font-bold text-white mb-2 sm:mb-3">XP & Achievements</h3>
-              <p className="text-white/60 text-sm sm:text-base">
-                Earn XP, unlock badges, and level up your affiliate rank!
-              </p>
-            </div>
-          </div>
-
-          {/* Teacher Bonus Banner */}
-          <div className="relative glass rounded-xl sm:rounded-2xl p-5 sm:p-6 lg:p-8 mb-8 sm:mb-12 overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-r from-amber-500/10 to-orange-500/10" />
-            <div className="relative flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6">
-              <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 text-center sm:text-left">
-                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center flex-shrink-0">
-                  <GraduationCap className="w-7 h-7 sm:w-8 sm:h-8 text-white" />
-                </div>
-                <div>
-                  <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/20 rounded-full text-amber-400 text-xs sm:text-sm font-medium mb-2">
-                    <BadgeCheck className="w-3 h-3 sm:w-4 sm:h-4" />
-                    Teacher Bonus
-                  </div>
-                  <h3 className="text-lg sm:text-xl lg:text-2xl font-bold text-white">Teachers get 1.5x faster tier progression!</h3>
-                  <p className="text-white/60 text-sm sm:text-base">Each paid referral counts 1.5× towards a teacher’s next tier. The commission rate stays the same for everyone in that tier.</p>
-                </div>
-              </div>
-              <button
-                onClick={() => handleOpenAuth('register')}
-                className="w-full sm:w-auto flex-shrink-0 px-6 sm:px-8 py-3 sm:py-4 bg-gradient-to-r from-amber-500 to-orange-500 rounded-lg sm:rounded-xl font-semibold text-white text-sm sm:text-base hover:shadow-lg hover:shadow-amber-500/30 transition-all"
-              >
-                Join as Teacher
-              </button>
-            </div>
-          </div>
-
-          {/* CTA */}
-          <div className="text-center">
-            <button
-              onClick={() => handleOpenAuth('register')}
-              className="group relative inline-flex items-center gap-2 sm:gap-3"
-            >
-              <div className="absolute inset-0 bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 rounded-full blur-xl opacity-50 group-hover:opacity-75 transition-all" />
-              <div className="relative flex items-center gap-2 sm:gap-3 px-6 sm:px-8 lg:px-10 py-3 sm:py-4 lg:py-5 bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 rounded-full font-semibold text-white text-sm sm:text-base lg:text-lg shadow-2xl hover:shadow-purple-500/40 transition-all hover:scale-105">
-                <PartyPopper className="w-4 h-4 sm:w-5 sm:h-5" />
-                Start Earning Today
-                <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1 transition-transform" />
-              </div>
-            </button>
-            <p className="mt-3 sm:mt-4 text-white/50 text-sm sm:text-base">
-              Join thousands of students and teachers earning with Brilla
-            </p>
-          </div>
-        </div>
-      </section>
-
       {/* Final CTA Section */}
       <section
         ref={ctaRef.ref}
@@ -4192,7 +4009,7 @@ export function LandingPage({ onLabIntent, firstVisit=false }: { onLabIntent?: (
                 <li><Link to="/study-minute" className="text-white/80 hover:text-white">Study Minute</Link></li>
                 <li><Link to="/telegram/" className="text-sky-200 hover:text-white">Telegram practice</Link></li>
                 <li><a href="#science-lab" className="text-teal-200 hover:text-white">Virtual Science Lab</a></li>
-                <li><Link to="/affiliate" className="hover:text-white transition">Earn as Affiliate</Link></li>
+                <li><a href="#partners" className="hover:text-white transition">Partners &amp; commissions</a></li>
               </ul>
             </div>
 
