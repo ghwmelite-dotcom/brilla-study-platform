@@ -37,6 +37,24 @@ function normalizeGhanaPhoneNumber(value: string): string {
 }
 
 export default function Affiliate() {
+  const { user, logout } = useAuthStore();
+  const navigate = useNavigate();
+  const home = user?.role==='parent'?'/parent':user?.role==='admin'?'/admin':'/dashboard';
+  return <div className="min-h-screen bg-neutral-50 text-neutral-900">
+    <header className="bg-white border-b border-neutral-200">
+      <div className="max-w-6xl mx-auto px-3 min-h-16 flex items-center justify-between gap-2 flex-wrap">
+        <a href="/" className="font-bold flex items-center gap-2 text-emerald-950"><span aria-hidden="true" className="rounded-full bg-amber-300 w-8 h-8 grid place-items-center">B</span>Brilla Prep</a>
+        <nav aria-label="Account" className="flex gap-3 text-sm">
+          <a className="py-3 font-semibold text-emerald-800" href={home}>Dashboard</a>
+          <button className="py-3" onClick={()=>{logout();navigate('/',{replace:true})}}>Sign out</button>
+        </nav>
+      </div>
+    </header>
+    <main id="main-content" className="max-w-6xl mx-auto px-2 sm:px-3"><Account key={user?.id}/></main>
+  </div>;
+}
+
+function Account() {
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuthStore();
   const {
@@ -372,7 +390,7 @@ export default function Affiliate() {
         {/* Tier Progress */}
         {profile && (
           <div className="bg-gradient-to-r from-primary to-accent rounded-2xl p-6 text-white mb-8">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between flex-wrap gap-4">
               <div className="flex items-center gap-4">
                 <div className="text-4xl">{profile.tier.badgeIcon}</div>
                 <div>

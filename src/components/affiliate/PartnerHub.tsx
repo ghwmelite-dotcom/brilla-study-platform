@@ -106,7 +106,7 @@ export function PartnerHub({profile}:{profile:AffiliateProfile}){
  return <section className="ph" aria-label="Partner Hub">
   <div className="phHead">
    <div><span className="phOver"><Handshake size={18}/> Brilla Prep • Ghana</span><h1>Partner Hub</h1>
-   <p>{live?labels[live.state]:'Earn on eligible first subscription payments.'}</p></div>
+   <p>{live?labels[live.state]+' • '+live.creator:'Earn on eligible first subscription payments.'}</p></div>
    <div className="phTicket"><span>Your referral code</span><b>{profile.referralCode}</b>
    <button onClick={async()=>{try{await navigator.clipboard.writeText(profile.referralLink);copy(true);setError(false);setTimeout(()=>copy(false),2500)}catch{setError(true)}}}>
     {copied?<Check size={17}/>:<Copy size={17}/>}{copied?'Copied':'Copy referral link'}</button>

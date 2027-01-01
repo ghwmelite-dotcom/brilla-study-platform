@@ -437,6 +437,7 @@ function App() {
           }
         />
 
+        <Route path="/affiliate" element={<ProtectedRoute><LazyPage><AffiliatePage /></LazyPage></ProtectedRoute>}/>
         {/* Main app routes (with layout) */}
         <Route element={<LazyPage><Layout /></LazyPage>}>
           <Route
@@ -692,15 +693,7 @@ function App() {
             }
           />
 
-          {/* Affiliate routes */}
-          <Route
-            path="affiliate"
-            element={
-              <ProtectedRoute>
-                <LazyPage><AffiliatePage /></LazyPage>
-              </ProtectedRoute>
-            }
-          />
+
 
           {/* Tutoring Marketplace routes */}
           <Route path="tutors" element={<LazyPage><TeacherDirectory /></LazyPage>} />
