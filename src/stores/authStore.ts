@@ -166,6 +166,7 @@ export interface UserSubscriptionDetails {
 }
 
 interface RegisterData {
+  partnerEntry?: 'official' | 'independent';
   email: string;
   password: string;
   name: string;
@@ -214,6 +215,7 @@ interface SessionUserResponse {
   subscriptionTierId?: string | null;
   subscriptionExpiresAt?: string | null;
   aiGradingCredits?: number | null;
+  partnerHome?: boolean;
   emailVerified?: boolean | number;
   isActive?: boolean | number;
   passwordSet?: boolean | number;
@@ -241,6 +243,7 @@ function mapSessionUser(apiUser: SessionUserResponse): ManagedUser {
     subscriptionTierId: apiUser.subscriptionTierId || undefined,
     subscriptionExpiresAt: apiUser.subscriptionExpiresAt || undefined,
     aiGradingCredits: apiUser.aiGradingCredits || 0,
+    partnerHome: apiUser.partnerHome,
     emailVerified: apiUser.emailVerified === true || apiUser.emailVerified === 1,
     isActive: apiUser.isActive === undefined || apiUser.isActive === true || apiUser.isActive === 1,
     passwordSet: apiUser.passwordSet === true || apiUser.passwordSet === 1,
@@ -356,6 +359,7 @@ export const useAuthStore = create<AuthState>()(
               streakDays: apiUser.streakDays || 0,
               aiGradingCredits: apiUser.aiGradingCredits || 0,
               primaryExamTypeId: apiUser.primaryExamTypeId || undefined,
+              partnerHome: apiUser.partnerHome,
               emailVerified: true,
               isActive: true,
               passwordSet: true,
@@ -423,6 +427,7 @@ export const useAuthStore = create<AuthState>()(
             password: data.password,
             name: data.name,
             role: data.role,
+            partnerEntry: data.partnerEntry,
             schoolLevel: data.schoolLevel,
             yearGroup: data.yearGroup,
             schoolName: data.schoolName,
@@ -472,6 +477,7 @@ export const useAuthStore = create<AuthState>()(
               level: apiUser.level || 1,
               streakDays: apiUser.streakDays || 0,
               aiGradingCredits: apiUser.aiGradingCredits || 0,
+              partnerHome: !!data.partnerEntry,
               emailVerified: apiUser.emailVerified ?? false,
               isActive: true,
               passwordSet: true,
@@ -879,6 +885,8 @@ export const useAuthStore = create<AuthState>()(
           if (response.success && response.data) {
             // Store state in sessionStorage for verification on callback
             sessionStorage.setItem('oauth_state', response.data.state);
+            if(new URLSearchParams(window.location.search).has('affiliate')) sessionStorage.setItem('partner-oauth-state', response.data.state);
+            else sessionStorage.removeItem('partner-oauth-state');
             // Redirect to Google
             window.location.href = response.data.authUrl;
           } else {

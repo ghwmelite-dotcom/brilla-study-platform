@@ -1,3 +1,4 @@
+import { PartnerDesk } from '@/components/affiliate/PartnerHub';
 import { useEffect, useState } from 'react';
 import {
   Users,
@@ -46,6 +47,9 @@ interface Affiliate {
 interface Payout {
   id: string;
   affiliateId: string;
+  manual?: boolean;
+  receipt?: string;
+  checkBalance?: boolean;
   affiliateName: string;
   affiliateEmail: string;
   mobileMoneyNumber: string;
@@ -74,7 +78,11 @@ export default function AdminAffiliates() {
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [codeRequests, setCodeRequests] = useState<CodeRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'affiliates' | 'payouts' | 'requests'>('affiliates');
+  const [activeTab, setActiveTab] = useState<'affiliates' | 'payouts' | 'requests'>(new URLSearchParams(window.location.search).get('tab')==='payouts'?'payouts':'affiliates');
+  const [decision, setDecision] = useState<{id:string; action:'paid'|'decline'} | null>(null);
+  const [receipt,setReceipt] = useState('');
+  const [busy,setBusy] = useState(false);
+  const [reviewError,setReviewError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [tierFilter, setTierFilter] = useState<string>('all');
   // Code Requests tab action state
@@ -180,12 +188,25 @@ export default function AdminAffiliates() {
     );
   });
 
-  const handleApprovePayout = async (payoutId: string) => {
+  const recordDecision = async () => {
+    if (!decision || busy) return;
+    setBusy(true);
+    setReviewError('');
     try {
-      await api.post(`/admin/affiliates/payouts/${payoutId}/approve`);
-      loadData();
-    } catch (error) {
-      console.error('Failed to approve payout:', error);
+      const result = await api.post('/admin/affiliates/payouts/'+decision.id+'/decision', {
+        action:decision.action, confirmed:true, receipt:decision.action==='paid' ? receipt.trim() : undefined,
+      });
+      if (!result.success) {
+        setReviewError(result.error || 'Check the reference and refresh the request before continuing.');
+        return;
+      }
+      setDecision(null);
+      setReceipt('');
+      await loadData();
+    } catch {
+      setReviewError('Could not verify the result. Refresh before taking further action.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -249,6 +270,7 @@ export default function AdminAffiliates() {
         </AdminButton>
       </div>
 
+      <PartnerDesk />
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <AdminCard className="relative overflow-hidden">
@@ -470,7 +492,7 @@ export default function AdminAffiliates() {
                 {filteredPayouts.map((payout) => (
                   <tr key={payout.id} className="hover:bg-admin-bg-tertiary/50 transition-colors">
                     <td className="px-6 py-4">
-                      <p className="text-sm font-medium text-admin-text">{payout.affiliateName}</p>
+                      <p className="text-sm font-medium text-admin-text">{payout.affiliateName}</p><p className="text-xs text-admin-text-muted">{payout.id}</p>
                     </td>
                     <td className="px-6 py-4 text-sm font-medium text-admin-accent-emerald">
                       {formatCurrency(payout.amount)}
@@ -480,17 +502,30 @@ export default function AdminAffiliates() {
                       <p className="text-xs text-admin-text-muted uppercase">{payout.mobileMoneyProvider}</p>
                     </td>
                     <td className="px-6 py-4 text-sm text-admin-text">{formatDate(payout.requestedAt)}</td>
-                    <td className="px-6 py-4">{getStatusBadge(payout.status)}</td>
+                    <td className="px-6 py-4">{getStatusBadge(payout.status)}{payout.receipt && <p>{payout.receipt}</p>}</td>
                     <td className="px-6 py-4">
-                      {payout.status === 'pending' && (
-                        <AdminButton
-                          variant="primary"
-                          size="sm"
-                          onClick={() => handleApprovePayout(payout.id)}
-                        >
-                          <CheckCircle className="w-4 h-4 mr-1" />
-                          Approve
-                        </AdminButton>
+                      {payout.status === 'pending' && payout.manual && (
+                        <div className="min-w-56 space-y-2">
+                          {payout.checkBalance && <p role="alert">Balance changed. Check refunds before paying.</p>}
+                          {decision?.id===payout.id ? <>
+                            {decision.action==='paid' ? <label className="block">
+                              After sending MoMo, enter the transaction reference
+                              <input className="block min-h-12 w-full rounded-lg border p-2 text-neutral-900 bg-white"
+                                value={receipt} onChange={e=>setReceipt(e.target.value)} maxLength={50} disabled={busy}/>
+                            </label> : <p>Confirm no money was sent. This returns the reserved amount to the partner.</p>}
+                            <button className="min-h-12 font-semibold underline disabled:opacity-50" disabled={busy ||
+                              (decision.action==='paid' && !/^[a-z0-9][a-z0-9-]{5,49}$/i.test(receipt.trim()))}
+                              onClick={()=>void recordDecision()}>
+                              {decision.action==='paid'?'Confirm already paid':'Confirm decline and release'}
+                            </button>
+                            <button className="ml-3 min-h-12 underline" disabled={busy} onClick={()=>setDecision(null)}>Cancel</button>
+                            {reviewError && <p role="alert">{reviewError}</p>}
+                          </> : (['paid','decline'] as const).map(action=>
+                            <button key={action} disabled={busy} className="mr-4 min-h-12 underline"
+                              onClick={()=>{setReviewError('');setReceipt('');setDecision({id:payout.id,action});}}>
+                              {action==='paid'?'Record MoMo payment':'Decline'}
+                            </button>)}
+                        </div>
                       )}
                     </td>
                   </tr>

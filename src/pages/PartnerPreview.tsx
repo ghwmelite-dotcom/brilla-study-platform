@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRight, ChevronRight, Info, Wallet } from 'lucide-react';
 import tiers from '@/config/affiliate-tiers.json';
+import { manualPayoutEstimate } from '@/config/partnerPayout';
 import './partner-preview.css';
 
 const tier = tiers[0];
@@ -55,6 +56,7 @@ export default function PartnerPreview() {
           <div className="bp-kicker">INTERACTIVE PREVIEW / SAMPLE DATA</div>
           <h1>Partner dashboard</h1>
           <p>Explore a sample 14-day pilot. No sign-up or real payments.</p>
+          <a className="bp-link" href="/register?affiliate=true">Join as a partner or affiliate <ArrowUpRight size={17} /></a><br />
           <a className="bp-link" href="/affiliate">Open my affiliate dashboard <ArrowUpRight size={17} /></a>
         </div>
         <a className="bp-outline" href="#pilot">
@@ -241,7 +243,7 @@ export default function PartnerPreview() {
             <h2>Mobile Money</h2>
             <p className="bp-note">
               The proposed withdrawal minimum is GH₵100 in available earnings. Smaller balances carry
-              forward. The estimated processing time is 24–48 hours on business days after a valid request.
+              forward. {manualPayoutEstimate}
             </p>
             <p className="bp-sample">
               <Info size={18} />

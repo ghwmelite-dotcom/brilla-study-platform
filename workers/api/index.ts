@@ -1,3 +1,5 @@
+import partnerHub from './partner-hub';
+import { decidePayout, retryPayoutAlerts } from './manual-payouts';
 import { houseId as canonicalHouse } from '../../shared/house';
 import { miniChat, studentForChat, plan, saveMinute, summary, preferences, minuteReport, reminders } from './minute';
 import { libraryEvent, libraryReport, preview as libraryPreview } from './libraryInsights';
@@ -155,6 +157,7 @@ export interface Env {
   RACE_TARGET_POINTS?: string; // Growth loop: weekly race target (default 1000)
   // Telegram community (optional; alerts no-op when unset). Mirrors TelegramEnv.
   TELEGRAM_BOT_TOKEN?: string;
+  STUDIO_TELEGRAM_HANDLE?: string;
   TELEGRAM_STUDY_ENABLED?: string;
   P17_ENABLED?: string;
   MINUTE_TEST_STUDENT_ID?: string;
@@ -1423,6 +1426,11 @@ publicApp.post('/auth/register', async (c) => {
     }
     const userRole = (role || 'student') as 'student' | 'teacher' | 'parent';
 
+    const preference = body.partnerEntry;
+    if (preference !== undefined && (userRole !== 'student' || !['independent','official'].includes(preference))) {
+      return c.json({success:false,error:'Invalid partner entry'},400);
+    }
+
     // Students never need an invite. Other self-serve roles retain the legacy
     // invite-mode gate when that environment setting is intentionally enabled.
     const inviteMode = c.env.REGISTRATION_MODE === 'invite';
@@ -1496,6 +1504,9 @@ publicApp.post('/auth/register', async (c) => {
       ),
     ];
 
+    if (preference) {
+      statements.push(c.env.DB.prepare('INSERT INTO partner_entries (user_id,preference) VALUES (?,?)').bind(id,preference));
+    }
     if (ownReferralCode) {
       statements.push(
         c.env.DB.prepare(`
@@ -1744,7 +1755,7 @@ publicApp.post('/auth/login', async (c) => {
 
   try {
     const result = await c.env.DB.prepare(`
-      SELECT * FROM users WHERE email = ?
+      SELECT *, EXISTS(SELECT 1 FROM partner_entries e WHERE e.user_id=users.id) AS partner_home FROM users WHERE email = ?
     `).bind(email).first();
 
     if (!result) {
@@ -1846,6 +1857,7 @@ publicApp.post('/auth/login', async (c) => {
       email: result.email,
       name: result.name,
       role: result.role,
+      partnerHome: result.partner_home===1,
       status: result.status,
       house: result.house,
       yearGroup: result.year_group,
@@ -7312,7 +7324,8 @@ protectedApp.get('/auth/me', userAuth, async (c) => {
              school_name, xp_points, level, streak_days, avatar_url,
              primary_exam_type_id, subscription_tier_id,
              subscription_expires_at, ai_grading_credits, email_verified,
-             is_active, password_hash, created_at, updated_at
+             is_active, password_hash, created_at, updated_at,
+             EXISTS(SELECT 1 FROM partner_entries e WHERE e.user_id=users.id) AS partner_home
       FROM users
       WHERE id = ?
     `).bind(userId).first<Record<string, unknown>>();
@@ -7328,6 +7341,7 @@ protectedApp.get('/auth/me', userAuth, async (c) => {
         email: user.email,
         name: user.name,
         role: c.get('userRole'),
+        partnerHome: user.partner_home===1,
         status: user.status,
         house: user.house,
         yearGroup: user.year_group,
@@ -9272,10 +9286,11 @@ adminApp.get('/affiliates/payouts', async (c) => {
     const { results } = await c.env.DB.prepare(`
       SELECT p.id, p.affiliate_id, u.name as affiliate_name, u.email as affiliate_email,
              p.amount, p.status, p.requested_at,
-             p.processed_at, p.mobile_money_number, p.mobile_money_provider
+             p.processed_at, p.mobile_money_number, p.mobile_money_provider, r.receipt, r.payout_id AS manual_id, a.available_earnings
       FROM affiliate_payouts p
       JOIN affiliate_profiles a ON p.affiliate_id = a.id
       JOIN users u ON a.user_id = u.id
+      LEFT JOIN manual_payout_reviews r ON r.payout_id=p.id
       ORDER BY
         CASE p.status WHEN 'pending' THEN 0 ELSE 1 END,
         p.requested_at DESC
@@ -9291,6 +9306,9 @@ adminApp.get('/affiliates/payouts', async (c) => {
       status: p.status || 'pending',
       requestedAt: p.requested_at,
       processedAt: p.processed_at,
+      manual: Boolean(p.manual_id),
+      receipt: p.receipt,
+      checkBalance: Number(p.available_earnings)<0,
       mobileMoneyNumber: p.mobile_money_number || 'Not set',
       mobileMoneyProvider: p.mobile_money_provider || 'MTN',
     }));
@@ -9302,22 +9320,15 @@ adminApp.get('/affiliates/payouts', async (c) => {
   }
 });
 
-// Approve payout
-adminApp.post('/affiliates/payouts/:id/approve', async (c) => {
-  try {
-    const { id } = c.req.param();
-
-    await c.env.DB.prepare(`
-      UPDATE affiliate_payouts
-      SET status = 'completed', processed_at = datetime('now')
-      WHERE id = ?
-    `).bind(id).run();
-
-    return c.json({ success: true, message: 'Payout approved' });
-  } catch (error) {
-    console.error('Approve payout error:', error);
-    return c.json({ success: false, error: 'Failed to approve payout' }, 500);
-  }
+// Record an external MoMo receipt or undo a reservation. Never initiate a transfer.
+adminApp.post('/affiliates/payouts/:id/decision', async (c) => {
+  const body = await parseJsonBody(c);
+  if (!body) return c.json({success:false,error:'Invalid decision'},400);
+  const admin = (c as unknown as {get:(key:'userId')=>string}).get('userId');
+  const result = await decidePayout(c.env.DB,c.req.param('id'),admin,body);
+  if (result==='invalid') return c.json({success:false,error:'Confirm the decision and check the transaction reference.'},400);
+  if (result==='conflict') return c.json({success:false,error:'Already reviewed or duplicate receipt. Refresh and verify before taking further action.'},409);
+  return c.json({success:true});
 });
 
 // Get all users with stats (paginated)
@@ -11773,102 +11784,6 @@ protectedApp.get('/admin/affiliates/list', async (c) => {
   }
 });
 
-// Admin: Get pending payouts
-protectedApp.get('/admin/affiliates/payouts', async (c) => {
-  const userRole = c.get('userRole') as string;
-  if (userRole !== 'admin') {
-    return c.json({ success: false, error: 'Admin access required' }, 403);
-  }
-
-  try {
-    const { results } = await c.env.DB.prepare(`
-      SELECT
-        ap.id,
-        ap.affiliate_id as affiliateId,
-        u.name as affiliateName,
-        u.email as affiliateEmail,
-        aff.mobile_money_number as mobileMoneyNumber,
-        aff.mobile_money_provider as mobileMoneyProvider,
-        ap.amount,
-        ap.status,
-        ap.requested_at as requestedAt,
-        ap.processed_at as processedAt
-      FROM affiliate_payouts ap
-      JOIN affiliate_profiles aff ON ap.affiliate_id = aff.id
-      JOIN users u ON aff.user_id = u.id
-      ORDER BY
-        CASE ap.status WHEN 'pending' THEN 0 ELSE 1 END,
-        ap.requested_at DESC
-      LIMIT 100
-    `).all();
-
-    const payouts = results.map((r: Record<string, unknown>) => ({
-      id: r.id,
-      affiliateId: r.affiliateId,
-      affiliateName: r.affiliateName,
-      affiliateEmail: r.affiliateEmail,
-      mobileMoneyNumber: r.mobileMoneyNumber || 'Not set',
-      mobileMoneyProvider: r.mobileMoneyProvider || 'MTN',
-      amount: r.amount || 0,
-      status: r.status || 'pending',
-      requestedAt: r.requestedAt,
-      processedAt: r.processedAt,
-    }));
-
-    return c.json({ success: true, data: payouts });
-  } catch (error) {
-    console.error('Admin payouts list error:', error);
-    return c.json({ success: false, error: 'Failed to fetch payouts' }, 500);
-  }
-});
-
-// Admin: Approve payout
-protectedApp.post('/admin/affiliates/payouts/:id/approve', async (c) => {
-  const userRole = c.get('userRole') as string;
-  const userId = c.get('userId') as string;
-  if (userRole !== 'admin') {
-    return c.json({ success: false, error: 'Admin access required' }, 403);
-  }
-
-  try {
-    const payoutId = c.req.param('id');
-
-    // Get payout details
-    const payout = await c.env.DB.prepare(`
-      SELECT * FROM affiliate_payouts WHERE id = ? AND status = 'pending'
-    `).bind(payoutId).first();
-
-    if (!payout) {
-      return c.json({ success: false, error: 'Payout not found or already processed' }, 404);
-    }
-
-    // Update payout status
-    await c.env.DB.prepare(`
-      UPDATE affiliate_payouts
-      SET status = 'approved', processed_at = datetime('now'), processed_by = ?
-      WHERE id = ?
-    `).bind(userId, payoutId).run();
-
-    // Update affiliate available earnings
-    await c.env.DB.prepare(`
-      UPDATE affiliate_profiles
-      SET available_earnings = available_earnings - ?
-      WHERE id = ?
-    `).bind(payout.amount, payout.affiliate_id).run();
-
-    // Log audit
-    await c.env.DB.prepare(`
-      INSERT INTO audit_log (id, user_id, action, action_category, target_type, target_id, status, created_at)
-      VALUES (?, ?, 'approve_payout', 'financial', 'affiliate_payout', ?, 'success', datetime('now'))
-    `).bind(crypto.randomUUID(), userId, payoutId).run();
-
-    return c.json({ success: true, message: 'Payout approved successfully' });
-  } catch (error) {
-    console.error('Approve payout error:', error);
-    return c.json({ success: false, error: 'Failed to approve payout' }, 500);
-  }
-});
-
 // =============================================
 // ADMIN CONTENT MANAGEMENT ENDPOINTS
 // =============================================
@@ -13659,6 +13574,7 @@ app.route('/api/payments', paymentsApp);
 app.route('/api/subscriptions', subscriptionsApp);
 
 // Mount Affiliates routes (includes public /ref/:code endpoint)
+app.route('/api/partner-hub', partnerHub);
 app.route('/api/affiliates', affiliatesApp);
 
 // Mount Recordings routes (whiteboard recordings)
@@ -13749,6 +13665,8 @@ export default {
     // Fail closed: only the original two schedules can run mutating jobs.
     if (event.cron !== '0 */6 * * *' && event.cron !== '0 6 * * 1') {
       if (event.cron !== '*/5 * * * *' || env.ENVIRONMENT !== 'production') return;
+      if (env.STUDIO_TELEGRAM_HANDLE) ctx.waitUntil(retryPayoutAlerts(env)
+        .catch(() => console.error('Withdrawal alert retry deferred')));
       if (!env.PAYMENT_WATCH || !env.RESEND_API_KEY || env.NOTIFICATION_EMAILS !== 'brillaprepgh@gmail.com') {
         throw new Error('Payment watch configuration unavailable');
       }

@@ -37,6 +37,7 @@ function Layout({heading,intro,children,home=false}:{heading:string,intro:string
     <div className="mx-auto max-w-3xl">
       <nav className="mb-5 flex flex-wrap items-center gap-4 font-semibold text-emerald-800">
         <a href="/" className="inline-flex items-center gap-2 py-2 text-lg font-bold"><img src="/icons/icon-192x192.png" width="32" height="32" alt=""/>Brilla Prep</a>
+        <a href="/revision/" className="py-3 underline">Revision Hub</a>
         {!home&&<a href={library} className="py-3 underline">Video lessons</a>}
       </nav>
       <header className="rounded-3xl bg-emerald-950 p-6 text-white sm:p-9">

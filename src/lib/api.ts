@@ -376,6 +376,7 @@ export interface LabSessionSummary {
 }
 
 export interface User {
+  partnerHome?: boolean;
   id: string;
   email: string;
   name: string;

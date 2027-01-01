@@ -34,6 +34,11 @@ it('lets a prospect inspect the entire example without an account, network reque
   act(() => root.render(<PartnerPreview />));
   try {
     expect(div.textContent).toContain('SAMPLE DATA');
+    expect(div.textContent).toContain('cleared earnings within 2 hours');
+    expect(div.textContent).toContain('24 hours a day Monday to Saturday');
+    expect(div.textContent).toContain('noon to midnight on Sundays (Accra time)');
+    expect(div.textContent).toContain('from midnight to noon, are excluded from the 2-hour estimate');
+    expect(div.textContent).toContain('Preview only. Withdrawals are disabled.');
     expect(div.textContent).toContain('GH₵30.00');
     expect(div.textContent).toContain('GH₵70.00');
     expect(div.querySelectorAll('tbody tr')).toHaveLength(14);
@@ -50,7 +55,7 @@ it('lets a prospect inspect the entire example without an account, network reque
     expect(div.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Commission by day');
     expect(div.querySelectorAll('input,form')).toHaveLength(0);
     expect([...div.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
-      '/', '/readiness', '/affiliate', '#pilot', '/pricing',
+      '/', '/readiness', '/register?affiliate=true', '/affiliate', '#pilot', '/pricing',
     ]);
     expect(fetch).not.toHaveBeenCalled();
   } finally {

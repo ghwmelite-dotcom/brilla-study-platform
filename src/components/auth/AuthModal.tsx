@@ -21,6 +21,7 @@ import {
   Users,
   Phone,
   Globe,
+  Handshake,
   Ticket,
   Copy,
 } from 'lucide-react';
@@ -39,7 +40,7 @@ type AuthMode = 'login' | 'register';
 type UserRole = 'student' | 'teacher' | 'parent';
 type SchoolLevel = 'jss' | 'shs' | 'international';
 type RegistrationStatus = 'idle' | 'pending' | 'approved' | 'error';
-type RegistrationStep = 'role' | 'schoolLevel' | 'plan' | 'form';
+type RegistrationStep = 'partner' | 'role' | 'schoolLevel' | 'plan' | 'form';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -55,6 +56,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
   const { register, login, isLoading, clearError } = useAuthStore();
   const turnstile = useTurnstile();
 
+  const [path, setPath] = useState<'independent'|'official'>();
   const [mode, setMode] = useState<AuthMode | 'forgot'>(initialMode);
   useEffect(()=>{if(isOpen && mode==='register')void track('signup_open')},[mode,isOpen]);
   const resetChallenge = turnstile.reset;
@@ -63,6 +65,11 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
   useEffect(() => {
     if (isOpen) {
       setMode(initialMode);
+      const intent = new URLSearchParams(window.location.search).get('affiliate');
+      if(initialMode==='register' && (intent==='true'||intent==='official')){
+        setRegistrationStep('partner');
+        setPath(undefined);
+      }
     }
   }, [isOpen, initialMode]);
 
@@ -88,6 +95,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
         setSelectedExamTypes([]);
         setPrimaryExamType('');
         setFormErrors({});
+        setPath(undefined);
         setSelectedRole(null);
         setSelectedTierId(null);
         setRegistrationStep('role');
@@ -192,6 +200,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
 
   // Handle role selection - students go to school level, teachers to plan, parents to form
   const handleRoleSelect = (role: UserRole) => {
+    setPath(undefined);
     setSelectedRole(role);
     setSelectedTierId(null);
     setFormErrors({});
@@ -223,6 +232,13 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
   // Handle going back in the registration flow
   const handleRegistrationBack = () => {
     resetChallenge();
+    if(registrationStep==='partner'){setRegistrationStep('role');return;}
+    if(path) {
+      setPath(undefined);
+      setSelectedRole(null);
+      setRegistrationStep('partner');
+      return;
+    }
     if (registrationStep === 'form') {
       if (selectedRole === 'student' || selectedRole === 'teacher') {
         setRegistrationStep('plan');
@@ -250,6 +266,8 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
 
   const handleModeSwitch = (newMode: AuthMode) => {
     resetForm();
+    setPath(undefined);
+    if(newMode==='register' && new URLSearchParams(window.location.search).has('affiliate')) setRegistrationStep('partner');
     turnstile.reset();
     setMode(newMode);
   };
@@ -326,7 +344,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
       }
 
       // Role-specific validation
-      if (selectedRole === 'student') {
+      if (selectedRole === 'student' && !path) {
         if (!schoolLevel) {
           errors.schoolLevel = 'Please select your school level';
         }
@@ -397,10 +415,11 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
           password,
           name,
           role: selectedRole!,
-          schoolLevel: selectedRole === 'student' ? (schoolLevel as 'jss' | 'shs') : undefined,
-          yearGroup: selectedRole === 'student' ? parseInt(yearGroup) : undefined,
+          partnerEntry: path,
+          schoolLevel: !path && selectedRole === 'student' ? (schoolLevel as 'jss' | 'shs') : undefined,
+          yearGroup: !path && selectedRole === 'student' ? parseInt(yearGroup) : undefined,
           schoolName: schoolName || undefined,
-          house: selectedRole === 'student' ? house || undefined : undefined,
+          house: !path && selectedRole === 'student' ? house || undefined : undefined,
           teacherLicenseNumber: selectedRole === 'teacher' ? teacherLicenseNumber : undefined,
           subjectsTaught: selectedRole === 'teacher' ? subjectsTaught : undefined,
           yearsExperience: selectedRole === 'teacher' ? yearsExperience : undefined,
@@ -533,6 +552,8 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                 ? 'Welcome Back!'
                 : registrationStep === 'role'
                   ? 'Create Account'
+                  : registrationStep === 'partner' ? 'Join Brilla Prep Partners'
+                  : path ? (path==='official'?'Partner registration':'Affiliate registration')
                   : registrationStep === 'schoolLevel' ? 'Choose Your School Level'
                   : registrationStep === 'plan'
                     ? 'Choose Your Plan'
@@ -544,6 +565,8 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                 {mode === 'forgot' ? 'Use the email you signed up with.' : mode === 'login'
                   ? 'Sign in to continue your learning journey'
                   : registrationStep === 'role' ? 'Choose how you want to join BrillaPrep'
+                  : registrationStep==='partner' ? 'Choose how you want to work with us.'
+                  : path ? 'Free to join. No school or subscription required.'
                   : selectedRole === 'student'
                     ? `Step ${studentStep} of 4${schoolLevel && registrationStep !== 'schoolLevel' ? ' · ' + levelLabel : ''}`
                     : registrationStep === 'plan' ? 'Select a plan that works for you' : 'Complete your registration'}
@@ -638,7 +661,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
           ) : mode === 'register' && registrationStep === 'role' ? (
             // Role Selection
             <div className="space-y-4">
-              <p className="text-center text-neutral-600 mb-4">I am a...</p>
+
 
               <button
                 onClick={() => handleRoleSelect('student')}
@@ -680,6 +703,11 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                 </div>
               </button>
 
+              <button type="button" onClick={()=>setRegistrationStep('partner')}
+                className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-emerald-700 bg-emerald-950 text-left text-white hover:bg-emerald-900">
+                <span className="grid place-items-center rounded-xl bg-amber-300 w-12 h-12 shrink-0 text-emerald-950"><Handshake aria-hidden="true"/></span>
+                <span><strong>Partner / Affiliate</strong><span className="block text-sm text-emerald-100">Earn 20%–40% on eligible first subscription payments.</span></span>
+              </button>
               <div className="pt-4 text-center">
                 <p className="text-neutral-600 text-sm">
                   Already have an account?{' '}
@@ -691,6 +719,17 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                   </button>
                 </p>
               </div>
+            </div>
+          ) : mode === 'register' && registrationStep === 'partner' ? (
+            <div className="space-y-4">
+              {(['independent','official'] as const).map(option=>
+                <button key={option} type="button" className="block w-full rounded-xl border-2 border-emerald-200 p-5 text-left hover:border-emerald-700 hover:bg-emerald-50"
+                  onClick={()=>{handleRoleSelect('student'); setPath(option); setRegistrationStep('form');}}>
+                  <strong className="flex items-center gap-3 text-emerald-900"><Handshake size={22} aria-hidden="true"/>{option==='official'?'Official partner':'Independent affiliate'}</strong>
+                  <span className="mt-2 block text-sm text-neutral-700">{option==='official'?'Have an invitation? Use the email we contacted. You can also apply after verification. Offers require approval.':'Start with your own referral link and QR poster. Earn on eligible first payments, never clicks or free sign-ups.'}</span>
+                </button>)}
+              <p className="text-sm text-neutral-700">Both paths include free practice access and a private Partner Hub.</p>
+              <a href="/?login=true&affiliate=true" className="block py-3 text-center text-emerald-800 underline">Already registered? Sign in to Partner Hub</a>
             </div>
           ) : mode === 'register' && registrationStep === 'schoolLevel' && selectedRole === 'student' ? (
             // School Level Selection for Students
@@ -954,7 +993,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                   </div>
 
                   {/* Student-specific fields */}
-                  {selectedRole === 'student' && (
+                  {!path && selectedRole === 'student' && (
                     <>
 
                       {schoolLevel && (
@@ -1243,6 +1282,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                 </>
               )}
 
+              {path && <p className="rounded-xl p-3 text-sm bg-emerald-50 text-emerald-950">Verify your email to {path==='official'?'review an invitation or apply in Partner Hub':'use Partner Hub'}. Registration never signs a campaign agreement. <a className="underline" href="/terms" target="_blank" rel="noreferrer">Terms</a> · <a className="underline" href="/privacy" target="_blank" rel="noreferrer">Privacy</a></p>}
               {/* Turnstile Security Check */}
               <div className="flex justify-center">
                 <Turnstile
@@ -1275,7 +1315,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                   exam types, referral code, teacher credentials — is captured
                   into the OAuth registration data. OAuth initiation also uses
                   the completed Turnstile challenge. */}
-              {mode === 'register' && selectedRole && (
+              {mode === 'register' && !path && selectedRole && (
                 <>
                   <div className="relative my-4">
                     <div className="absolute inset-0 flex items-center">
@@ -1327,7 +1367,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                       Already have an account?{' '}
                       <button
                         type="button"
-                        onClick={() => handleModeSwitch('login')}
+                        onClick={() => path ? window.location.assign('/?login=true&affiliate=true') : handleModeSwitch('login')}
                         className="text-primary font-medium hover:underline"
                       >
                         Sign In

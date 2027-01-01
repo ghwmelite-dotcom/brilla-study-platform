@@ -1,0 +1,28 @@
+.bpFilms { container-type:inline-size; margin-bottom:24px; min-width:0 }
+.bpFilms h2 { color:var(--ink); font-weight:800; font-size:clamp(1.6rem,4vw,2.1rem); line-height:1.15; letter-spacing:-.04em; margin:8px 0 }
+.bpFilmList { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:18px 0 24px }
+.ph .bpFilmList button { display:grid; justify-content:start; gap:0; text-align:left; background:var(--paper); color:var(--ink); border:1px solid var(--rule); padding:10px 14px }
+.bpFilms small { display:block; font-weight:500; font-size:.84rem }
+.ph .bpFilmList button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:var(--paper); box-shadow:inset 0 -4px var(--lime) }
+.ph .bpFilmList button:hover { border-color:var(--leaf) }
+.bpFilmBody { display:grid; grid-template-columns:minmax(0, min(40%,326px)) minmax(0,1fr); align-items:start; gap:clamp(16px,3vw,36px) }
+.bpScreen { aspect-ratio:9/16; width:100%; background:var(--ink); overflow:hidden; border-radius:16px; box-shadow:0 8px 22px #062e281c }
+.bpScreen :is(img,video) { display:block; width:100%; height:100%; object-fit:contain }
+.bpFilmCopy { min-width:0 }
+.bpFilmCopy h3 { line-height:1.2; margin-top:8px; font-size:clamp(1.38rem,3cqw,1.8rem); letter-spacing:-.025em }
+.bpSpec { display:flex; align-items:center; gap:12px; margin:16px 0; color:var(--leaf) }
+.bpSpec b { font-size:1.15rem; letter-spacing:.08em }
+.bpFilms progress { width:100%; height:8px; accent-color:var(--leaf); display:block; margin:8px 0 16px }
+.ph .bpDownload { background:var(--leaf); color:var(--paper); text-decoration:none }
+.bpFilmCopy label { margin:15px 0 8px }
+.bpFilmCopy textarea { font-weight:400; line-height:1.45 }
+.bpFilmCopy span[role=status] { display:block; font-size:.9rem; margin-top:8px }
+.ph .bpFine { border-left:3px solid var(--lime); padding-left:12px; margin:20px 0 0; font-size:.9rem }
+.ph .bpExtras { margin-bottom:16px }
+@container (max-width:630px) {
+ .bpFilmList { grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:16px }
+ .ph .bpFilmList button { padding:8px; font-size:.91rem }
+ .bpFilmBody { grid-template-columns:minmax(0,1fr) }
+ .bpScreen { width:min(100%,224px); justify-self:center }
+ .bpFilmCopy .phActions > * { flex:1 0 auto }
+}
