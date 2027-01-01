@@ -15,5 +15,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts","scripts/revisionPages.ts","scripts/studioPages.tsx","scripts/trustPages.tsx","shared/calendar.ts","shared/guides.ts","shared/revisionTopics.ts","src/growth/TopicArticle.tsx","src/growth/ScienceFollowUps.tsx","src/growth/topicLessons.ts","shared/searchPages.ts","shared/practicals.ts","shared/studentTerms.ts","src/growth/PracticalGuide.tsx","shared/readiness.ts","shared/readiness-extra.ts"]
+  "include": ["vite.config.ts","scripts/revisionPages.ts","scripts/studioPages.tsx","scripts/trustPages.tsx","shared/searchSession.ts","shared/calendar.ts","shared/guides.ts","shared/revisionTopics.ts","src/growth/TopicArticle.tsx","src/growth/ScienceFollowUps.tsx","src/growth/topicLessons.ts","shared/searchPages.ts","shared/practicals.ts","shared/studentTerms.ts","src/growth/PracticalGuide.tsx","shared/readiness.ts","shared/readiness-extra.ts"]
 }

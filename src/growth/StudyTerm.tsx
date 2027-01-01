@@ -1,6 +1,6 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Gift, ArrowRight, Minus, Plus } from 'lucide-react';
+import { Gift, ArrowRight, Minus, Plus, X } from 'lucide-react';
 import { giftMinimum, priceFor, studentRates } from '../../shared/studentTerms';
 import './studyTerm.css';
 
@@ -82,4 +82,58 @@ export function StudyTerm({ start=5, rates=studentRates, busy, ready=true, signe
       <p className="text-center text-xs leading-relaxed text-slate-600 mt-3">{onSelect && !ready ? 'Please wait for offer checkout before buying for the gift.' : 'Renew manually after expiry. Any trial discount applies at checkout.'}</p>
     </div>
   </section>;
+}
+
+const welcomeKey='brilla:calculator-welcome:v1';
+
+// A non-modal card leaves keyboard focus, scrolling and the study previews alone.
+export function CalculatorWelcome({blocked}:{blocked:boolean}) {
+  const [visible,setVisible]=useState(false);
+  useEffect(()=>{
+    if(blocked){setVisible(false);return;}
+    let timer:number|undefined;
+    function schedule(){
+      window.clearTimeout(timer);
+      if(document.visibilityState==='hidden')return;
+      timer=window.setTimeout(()=>{
+        if(location.hash || document.querySelector('dialog[open],input:focus,textarea:focus,select:focus'))return;
+        try {
+          if(localStorage.getItem(welcomeKey))return;
+          localStorage.setItem(welcomeKey,'shown');
+          setVisible(true);
+        } catch { /* Skip the popup when we cannot remember dismissal. */ }
+      },6500);
+    }
+    schedule();
+    document.addEventListener('visibilitychange',schedule);
+    return ()=>{
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange',schedule);
+    };
+  },[blocked]);
+
+  useEffect(()=>{
+    if(!visible)return;
+    const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setVisible(false);};
+    document.addEventListener('keydown',close);
+    return ()=>document.removeEventListener('keydown',close);
+  },[visible]);
+
+  if(!visible || blocked)return null;
+  const total=priceFor(giftMinimum);
+  return <aside aria-labelledby="welcome-gift-title" className="welcome-gift">
+    <button type="button" className="gift-close" aria-label="Dismiss calculator offer" onClick={()=>setVisible(false)}><X size={18}/></button>
+    <div className="gift-caption"><Gift size={15} aria-hidden="true"/> Student offer</div>
+    <div className="gift-body">
+      <div aria-hidden="true"><Calculator months={giftMinimum} total={total}/></div>
+      <div>
+        <h2 id="welcome-gift-title">A free calculator <span>with 5+ months</span></h2>
+        <p>Prepay in one purchase. Get a foldable scientific calculator with an erasable LCD pad.</p>
+      </div>
+    </div>
+    <div className="gift-actions">
+      <span>Pick up in Accra</span>
+      <Link to={'/pricing?months='+giftMinimum}>See 5 months · GH₵{total} <ArrowRight size={16} aria-hidden="true"/></Link>
+    </div>
+  </aside>;
 }

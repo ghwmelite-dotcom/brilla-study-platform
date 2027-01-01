@@ -1,7 +1,7 @@
 export const searchSources=['organic','paid','campaign','other'] as const
 export function validLanding(path:unknown):path is string{
  return typeof path==='string' && path.length<=160 &&
-  /^\/(?:(?:readiness|bece-2027|wassce-2027|exam-timetable|nsmq|study-minute|pricing|tutors)|revision\/(?:videos|(?:bece|wassce|nsmq)-[a-z0-9-]+)\/(?:[a-z0-9-]+\/)?)?$/.test(path)
+  /^\/(?:(?:readiness|bece-2027|wassce-2027|exam-timetable|nsmq|study-minute|pricing|tutors|about|schools|contact|editorial-standards|study-planner|telegram\/)|science-practicals\/(?:biology|chemistry|physics)\/|revision\/(?:videos|(?:bece|wassce|nsmq)-[a-z0-9-]+)\/(?:[a-z0-9-]+\/)?)?$/.test(path)
 }
 export function searchSource(params:URLSearchParams,referrer:string){
  const source=params.get('utm_source')?.toLowerCase()
