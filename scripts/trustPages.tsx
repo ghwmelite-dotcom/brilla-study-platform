@@ -37,7 +37,7 @@ const pages:readonly (readonly [string,string,string,string,React.ReactNode])[]=
 export function trustPages():SearchPage[]{
  return pages.map(([path,name,heading,description,body])=>({
   path,heading,description,title:name+' | Brilla Prep',
-  markup:renderToStaticMarkup(<main className="bpInfo" id="main-content" lang="en-GH">
+  markup:renderToStaticMarkup(<main id="main-content" className="bpInfo" lang="en-GH">
    <nav><a href="/"><img width="36" height="36" alt="" src="/icons/icon-192x192.png"/>Brilla Prep</a><a href="/revision/videos/">Video lessons</a></nav>
    <header><small>BRILLA PREP &nbsp; / &nbsp; GHANA</small><h1>{heading}</h1><p>{description}</p></header>
    <article>{body}</article><footer>{pages.filter(([href])=>href!==path).map(([href,label])=><a key={href} href={href}>{label}</a>)}</footer>
