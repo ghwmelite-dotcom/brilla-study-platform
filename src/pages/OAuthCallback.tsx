@@ -1,3 +1,4 @@
+import { partnerDestination } from '../growth/partnerNavigation';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2, CheckCircle, XCircle, AlertTriangle, Copy } from 'lucide-react';
@@ -20,6 +21,7 @@ export function OAuthCallback() {
   const [isNewUser, setIsNewUser] = useState(false);
   const [pendingMessage, setPendingMessage] = useState('Your registration is awaiting administrator approval.');
   const [referralCode, setReferralCode] = useState<string | null>(null);
+  const [destination, setDestination] = useState('/dashboard');
   const hasExchanged = useRef(false);
 
   useEffect(() => {
@@ -64,7 +66,10 @@ export function OAuthCallback() {
           // Clear stored state once the one-time callback is consumed.
           sessionStorage.removeItem('oauth_state');
           const partnerLogin = sessionStorage.getItem('partner-oauth-state')===state;
+          const next = partnerLogin ? partnerDestination(sessionStorage.getItem('partner-oauth-section') || '') : '/dashboard';
+          setDestination(next);
           sessionStorage.removeItem('partner-oauth-state');
+          sessionStorage.removeItem('partner-oauth-section');
 
           if (result.requiresApproval) {
             setPendingMessage(result.message || 'Your registration is awaiting administrator approval.');
@@ -75,7 +80,7 @@ export function OAuthCallback() {
           setStatus('success');
           if (!result.referralCode) {
             setTimeout(() => {
-              navigate(partnerLogin?'/affiliate':'/dashboard', { replace: true });
+              navigate(next, { replace: true });
             }, 1500);
           }
         } else {
@@ -163,10 +168,10 @@ export function OAuthCallback() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => navigate('/dashboard', { replace: true })}
+                  onClick={() => navigate(destination, { replace: true })}
                   className="mt-6 w-full px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700"
                 >
-                  Start learning
+                  {destination === '/dashboard' ? 'Start learning' : 'Open Partner Hub'}
                 </button>
               </>
             ) : (

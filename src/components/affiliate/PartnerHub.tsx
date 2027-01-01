@@ -48,7 +48,7 @@ function useHub<T,>(endpoint:string){
   }catch{report('Check your connection. Refresh before retrying.');return false}
   finally{lock(false)}
  }
- return {data,busy,send,refresh:<button type="button" className="phLight" disabled={busy} onClick={load}><RefreshCw size={16}/>Refresh</button>,error:error&&<p role="alert">{error}</p>}
+ return {data,busy,send,load,refresh:<button type="button" className="phLight" disabled={busy} onClick={load}><RefreshCw size={16}/>Refresh</button>,error:error&&<p role="alert">{error}</p>}
 }
 
 function Terms({p,admin,send}:{p:Pilot;admin:boolean;send:Command}){
@@ -84,7 +84,9 @@ function Campaign({p,send,data}:{p:Pilot;send:Command;data:Report}){
  {p.fee_ghs&&<p><strong>GH₵{p.fee_ghs}</strong> after verified delivery within {p.pay_days} calendar days · 20% starting commission on eligible first payments. Higher earned tiers apply.</p>}
  {p.trial_end&&<p>Complimentary access • {trialDays?trialDays+' days remaining':'Ended'} · {new Date(p.trial_end).toLocaleString('en-GB',{timeZone:'UTC'})} Accra</p>}
  {p.state==='applied'&&<p>We’ll review your application. Check here for an offer before committing to any placements.</p>}
- {p.state==='offered'&&!p.claimed&&<button onClick={()=>send({action:'claim',id:p.id})}>Claim invitation for review</button>}
+ {p.state==='offered'&&!p.claimed&&<>
+ <p className="phNote">Claiming links this invitation to your verified account. You can review the offer before starting Premium or signing anything.</p>
+ <button onClick={()=>send({action:'claim',id:p.id})}>Claim invitation for review</button></>}
  {p.state==='offered'&&!!p.claimed&&!start&&<>
  {!p.trial_start&&<><p>Explore the learner experience free for 14 days. No payment, renewal or obligation to promote.</p>
  <button onClick={()=>{if(confirm('Start your 14 days of free learner premium now?'))void send({action:'start',id:p.id})}}>Start complimentary access</button></>}
@@ -99,11 +101,28 @@ function Campaign({p,send,data}:{p:Pilot;send:Command;data:Report}){
 }
 
 export function PartnerHub({profile}:{profile:AffiliateProfile}){
- const {data,error,busy,refresh,send}=useHub<Report>('/partner-hub/me')
- const [section,choose]=useState(()=>new URLSearchParams(window.location.search).get('studio')==='weekly'?'Marketing studio':'Overview')
+ const {data,error,busy,refresh,send,load}=useHub<Report>('/partner-hub/me')
+ const [selected,choose]=useState<string | undefined>(() => {
+   const params = new URLSearchParams(window.location.search)
+   if (params.get('studio') === 'weekly') return 'Marketing studio'
+   if (params.get('tab') === 'campaigns') return 'Campaigns'
+   if (params.get('tab') === 'earnings') return 'Overview'
+ })
+ // Email links often open a second tab. Recheck the signed-in user's own status on return.
+ useEffect(() => {
+   if (data?.verified !== false || busy) return
+   const check = () => { if (!document.hidden) void load() }
+   window.addEventListener('focus', check)
+   document.addEventListener('visibilitychange', check)
+   return () => {
+     window.removeEventListener('focus', check)
+     document.removeEventListener('visibilitychange', check)
+   }
+ }, [data?.verified,busy,load])
  const [copied,copy]=useState(false)
  const live=data?.pilots.find(p=>p.state!=='closed')
  const [copyError,setError]=useState(false)
+ const section = selected ?? (live?.state === 'offered' || live?.state === 'signed' ? 'Campaigns' : 'Overview')
  const campaigns=section==='Campaigns'
  return <section className="ph" aria-label="Partner Hub">
   <div className="phHead">
@@ -117,7 +136,7 @@ export function PartnerHub({profile}:{profile:AffiliateProfile}){
   <nav aria-label="Partner tools">{['Overview','Campaigns','Marketing studio','Support'].map(t=><button key={t} aria-pressed={section===t} onClick={()=>choose(t)}>{t}</button>)}{refresh}</nav>
   {error}
   <fieldset disabled={busy} className="phInner">
-   {data&&!data.verified&&<p className="phNote">Verify your email to unlock invitations and agreements. Open the link in your verification email, then refresh here. <a href="mailto:brillaprepgh@gmail.com">Need help?</a></p>}
+   {data&&!data.verified&&<p className="phNote">Verify your email to unlock invitations and agreements. Open the link in your Brilla Prep email and confirm your address. Return here using the same account. If you need to, select Refresh. <a href="mailto:brillaprepgh@gmail.com">Need help?</a></p>}
    {section==='Overview'&&data?.verified&&(live||data.preference==='official')&&<button className="phLight" onClick={()=>choose('Campaigns')}>{live?'Review campaign • '+live.creator:'Check invitations or apply'} <ArrowUpRight size={16}/></button>}
    {campaigns&&data?.verified&&<>
     {live?<Campaign data={data} p={live} send={send}/>:<form onSubmit={e=>{e.preventDefault();void send({action:'apply',...Object.fromEntries(new FormData(e.currentTarget))})}}>

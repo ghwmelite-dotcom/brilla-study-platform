@@ -3,6 +3,7 @@ import { PracticalGuide } from './growth/PracticalGuide';
 import { houseLabel } from '../shared/house';
 import { SearchHead } from './growth/SearchHead';
 import { Visit } from './growth/Visit';
+import { partnerDestination, partnerLogin } from './growth/partnerNavigation';
 import { registrationSearch } from './growth/registrationIntent';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Suspense, useEffect, useState } from 'react';
@@ -156,7 +157,7 @@ function ProtectedRoute({
   const { isAuthenticated, user } = useAuthStore();
 
   if (!isAuthenticated) {
-    if (window.location.pathname.replace(/\/$/,'') === '/affiliate') return <Navigate to="/?login=true&affiliate=true" replace />;
+    if (window.location.pathname.replace(/\/$/,'') === '/affiliate') return <Navigate to={partnerLogin(window.location.search)} replace />;
     const slug = window.location.pathname.match(/^\/virtual-lab\/([a-z-]+)\/?$/)?.[1];
     return <Navigate to={slug ? '/?login=true&practical='+slug : '/login'} replace />;
   }
@@ -187,7 +188,7 @@ function RegisterPage() {
 
   // Redirect if already authenticated
   if (isAuthenticated) {
-    return <Navigate to={new URLSearchParams(window.location.search).has('affiliate') ? '/affiliate' : '/dashboard'} replace />;
+    return <Navigate to={new URLSearchParams(window.location.search).has('affiliate') ? partnerDestination(window.location.search) : '/dashboard'} replace />;
   }
 
   // Redirect to landing page with register modal, preserving the affiliate
@@ -271,7 +272,7 @@ function HomeRoute() {
   }
 
   if (user?.partnerHome || new URLSearchParams(window.location.search).has('affiliate')) {
-    return <Navigate replace to="/affiliate" />;
+    return <Navigate replace to={partnerDestination(window.location.search)} />;
   }
 
   // Redirect admins to admin dashboard
