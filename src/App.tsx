@@ -3,7 +3,8 @@ import { SearchHead } from './growth/SearchHead';
 import { Visit } from './growth/Visit';
 import { registrationSearch } from './growth/registrationIntent';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import type { DemoSlug } from './growth/LabShowcase';
 import { useAuthStore } from '@/stores/authStore';
 import {followExams} from '@/lib/examCloud';
 import { ToastContainer } from '@/components/toast';
@@ -237,10 +238,15 @@ function ProfilePage() {
 
 // Home route - shows landing for guests, home for authenticated users
 function HomeRoute() {
+  const [labIntent, setLabIntent] = useState<DemoSlug>();
   const { isAuthenticated, user } = useAuthStore();
 
   if (!isAuthenticated) {
-    return <LazyPage><LandingPage /></LazyPage>;
+    return <LazyPage><LandingPage onLabIntent={setLabIntent} /></LazyPage>;
+  }
+
+  if (labIntent && user?.role === 'student') {
+    return <Navigate replace to={`/virtual-lab/${labIntent}`} />;
   }
 
   // Redirect admins to admin dashboard

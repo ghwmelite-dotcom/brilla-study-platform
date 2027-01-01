@@ -4,6 +4,8 @@ import { challenges } from '../growth/pilot';
 import { warsDay } from '../../shared/wars';
 import { ghToday } from '../../shared/calendar';
 import { brandSummary } from '../../shared/searchPages';
+import { LabShowcase, type DemoSlug } from '../growth/LabShowcase';
+import { useAuthStore } from '@/stores/authStore';
 import { TelegramPractice } from '../growth/TelegramPractice';
 import {
   BookOpen,
@@ -605,7 +607,7 @@ const features = [
   {
     icon: FlaskConical,
     title: 'Virtual Science Lab',
-    description: 'Run guided AI-graded experiments — titrations, osmosis, circuits and more.',
+    description: 'Try titration, microscopy and circuits. Get step-by-step feedback in scored labs.',
     gradient: 'from-teal-500 to-emerald-500',
   },
   {
@@ -673,7 +675,7 @@ const audienceTabs = [
     cta: 'Start Learning Free',
     features: [
       { icon: Brain, text: 'AI Revision Classroom — chat, whiteboard, voice & focus modes' },
-      { icon: FlaskConical, text: 'Virtual Science Lab with AI-graded experiments' },
+      { icon: FlaskConical, text: 'Virtual Science Lab with guided practicals' },
       { icon: FileText, text: 'Realistic mock exams — full Paper 1 & Paper 2' },
       { icon: Swords, text: '1v1 & team battles plus full NSMQ simulation' },
       { icon: Layers, text: 'Smart flashcards that adapt to your memory' },
@@ -721,18 +723,18 @@ const audienceTabs = [
 type PreviewMode = 'chat' | 'whiteboard' | 'voice' | 'focus';
 const PREVIEW_MODES: PreviewMode[] = ['chat', 'whiteboard', 'voice', 'focus'];
 
-export function LandingPage() {
+export function LandingPage({ onLabIntent }: { onLabIntent?: (slug?: DemoSlug) => void } = {}) {
   const mousePosition = useMouseParallax(0.02);
   const scrollState = useScrollState();
-  // Keep the quiz shortcut, answer buttons and feedback clear of fixed prompts.
-  const [quizVisible, setQuizVisible] = useState(false);
+  // Keep both interactive previews clear of the install and free trial prompts.
+  const [previewVisible, setPreviewVisible] = useState(false);
   useEffect(() => {
-    const quiz = document.getElementById('telegram');
-    if (!quiz || !('IntersectionObserver' in window)) return;
-    const observer = new IntersectionObserver(([entry]) => setQuizVisible(entry.isIntersecting), {
+    const previews = document.getElementById('practice-previews');
+    if (!previews || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(([entry]) => setPreviewVisible(entry.isIntersecting), {
       rootMargin: '0px 0px 360px 0px',
     });
-    observer.observe(quiz);
+    observer.observe(previews);
     return () => observer.disconnect();
   }, []);
   const heroRef = useInView(0.1);
@@ -833,6 +835,12 @@ export function LandingPage() {
     setAuthMode(mode);
     setShowAuthModal(true);
   };
+
+  const openExperiment = useCallback((slug: DemoSlug) => {
+    onLabIntent?.(slug);
+    setAuthMode('login');
+    setShowAuthModal(true);
+  }, [onLabIntent]);
 
   // Open the auth modal for deep links: /register redirects to
   // /?register=true (preserving ?ref= for affiliate referrals) and the
@@ -977,7 +985,10 @@ export function LandingPage() {
       {/* Auth Modal */}
       <AuthModal
         isOpen={showAuthModal}
-        onClose={() => setShowAuthModal(false)}
+        onClose={() => {
+          setShowAuthModal(false);
+          if (!useAuthStore.getState().isAuthenticated) onLabIntent?.();
+        }}
         initialMode={authMode}
       />
 
@@ -1079,9 +1090,14 @@ export function LandingPage() {
           <h1 className="mx-auto mb-5 max-w-4xl font-display text-4xl font-bold leading-tight text-white md:text-6xl">BECE, WASSCE and NSMQ practice for Ghana</h1>
           <p className="mx-auto mb-6 max-w-xl text-lg text-white">Try five free questions with Brilla Prep. See your score, worked answers and what to revise first. No sign-up needed.</p>
           <QuickStart campaign />
-          <a href="#telegram" className="mt-3 inline-flex min-h-12 items-center gap-2 font-semibold text-sky-200 underline underline-offset-4 hover:text-white">
-            <MessageCircle size={18} aria-hidden />Try a Telegram quiz
-          </a>
+          <div className="mt-3 flex flex-wrap justify-center gap-x-6">
+            <a href="#telegram" className="inline-flex min-h-12 items-center gap-2 font-semibold text-sky-200 underline underline-offset-4 hover:text-white">
+              <MessageCircle size={18} aria-hidden />Try a Telegram quiz
+            </a>
+            <a href="#science-lab" className="inline-flex min-h-12 items-center gap-2 font-semibold text-teal-200 underline underline-offset-4 hover:text-white">
+              <FlaskConical size={18} aria-hidden />Try a free experiment
+            </a>
+          </div>
           <div className="mb-8 mt-4 flex flex-wrap items-center justify-center gap-5">
             <button className="py-3 font-semibold text-white" onClick={() => handleOpenAuth('register')}>Register</button>
             <button onClick={() => handleOpenAuth('login')} className="group flex items-center gap-3 px-8 py-4 glass rounded-full font-medium text-white hover:bg-white/10 transition-all">
@@ -1115,7 +1131,10 @@ export function LandingPage() {
         </div>
       </section>
 
-      <TelegramPractice />
+      <div id="practice-previews">
+        <TelegramPractice />
+        <LabShowcase onContinue={openExperiment} />
+      </div>
 
       {/* Stats Section */}
       <section
@@ -4156,6 +4175,7 @@ export function LandingPage() {
                 <li><Link to="/readiness" className="text-white/80 hover:text-white">Free readiness check</Link></li>
                 <li><Link to="/study-minute" className="text-white/80 hover:text-white">Study Minute</Link></li>
                 <li><Link to="/telegram/" className="text-sky-200 hover:text-white">Telegram practice</Link></li>
+                <li><a href="#science-lab" className="text-teal-200 hover:text-white">Virtual Science Lab</a></li>
                 <li><Link to="/affiliate" className="hover:text-white transition">Earn as Affiliate</Link></li>
               </ul>
             </div>
@@ -4182,7 +4202,7 @@ export function LandingPage() {
         </div>
       </footer>
 
-      <div hidden={quizVisible}>
+      <div hidden={previewVisible}>
         <PWAInstallBanner />
         <FloatingCTA onOpenAuth={handleOpenAuth} isVisible={scrollState.showFloatingCTA} />
       </div>
