@@ -129,3 +129,21 @@ it.each([0,1,4.5,'5',null,12,13,5])('refuses invalid or misquoted terms %j befor
   expect(response.status).toBe(months===5?409:400);
   expect(queries.some(q=>q.sql.includes('INSERT INTO payment_transactions'))).toBe(false);
 });
+
+it.each([
+  ['staging', undefined, undefined],
+  ['staging', 'sk_live_mock', 'sk_live_mock'],
+  ['production', 'sk_test_mock', 'sk_test_mock'],
+  ['production', 'sk_live_mock', undefined],
+  ['production', 'sk_live_mock', 'sk_live_other'],
+])('keeps unconfigured %s student checkout closed before reservation', async (environment,key,webhook) => {
+  const { db,queries }=createMockDb();
+  const provider=vi.fn();
+  vi.stubGlobal('fetch',provider);
+  const response=await paymentsApp.request('/initialize',{method:'POST',headers:{Authorization:await authorization()},
+    body:JSON.stringify({planId:'tier_student_monthly',billingCycle:'prepaid',months:5,quotedPesewas:12500})},
+    {DB:db,JWT_SECRET,ENVIRONMENT:environment,PAYSTACK_SECRET_KEY:key,PAYSTACK_WEBHOOK_SECRET:webhook});
+  expect(response.status).toBe(503);
+  expect(provider).not.toHaveBeenCalled();
+  expect(queries.some(q=>q.sql.includes('INSERT INTO payment_transactions'))).toBe(false);
+});

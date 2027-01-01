@@ -109,6 +109,7 @@ export default function Pricing() {
   const monthly = filteredPlans.find(p=>p.id===monthlyId);
   const annual = filteredPlans.find(p=>p.id===annualId);
   const start = Number(new URLSearchParams(location.search).get('months'));
+  const studentPaymentsUnavailable = isAuthenticated && userRole === 'student' && monthly?.flexibleMonths === false;
   const offerReady = Boolean(monthly?.flexibleMonths && monthly.priceMonthly && annual?.priceYearly);
   const hasTrialAvailable = isAuthenticated && !trialStatus && subscriptionStatus?.status === 'free';
   const isOnTrial = isAuthenticated && subscriptionStatus?.status === 'trial';
@@ -317,7 +318,7 @@ export default function Pricing() {
                   {canSelect && (
                     <button
                       onClick={() => handleSelectPlan(plan)}
-                      disabled={isProcessing || price == null}
+                      disabled={isProcessing || price == null || studentPaymentsUnavailable}
                       className={`w-full py-3 px-4 rounded-xl font-medium transition-all flex items-center justify-center gap-2 ${
                         highlight
                           ? 'bg-primary text-white hover:bg-primary-dark'
@@ -331,14 +332,14 @@ export default function Pricing() {
                         </>
                       ) : (
                         <>
-                          {!isAuthenticated ? 'Register to choose' : isRenewal ? 'Renew Subscription' : 'Continue to checkout'}
+                          {studentPaymentsUnavailable ? 'Checkout unavailable' : !isAuthenticated ? 'Register to choose' : isRenewal ? 'Renew Subscription' : 'Continue to checkout'}
                           <span className="sr-only"> for {plan.name}</span>
                           <ArrowRight className="w-4 h-4" />
                         </>
                       )}
                     </button>
                   )}
-                  {isAuthenticated && userRole==='student' && canSelect && price!=null && <AskParent plan={plan.id}/>}
+                  {isAuthenticated && userRole==='student' && canSelect && !studentPaymentsUnavailable && price!=null && <AskParent plan={plan.id}/>}
                 </div>
               );
             })}

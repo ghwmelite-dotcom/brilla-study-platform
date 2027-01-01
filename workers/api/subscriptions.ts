@@ -1,3 +1,4 @@
+import { studentCheckoutReady } from './student-checkout';
 import { monthlyId } from '../../shared/studentTerms';
 import { Hono } from 'hono';
 import { verify } from 'hono/jwt';
@@ -9,8 +10,11 @@ import { getDemoDataFlags } from './demoUtils';
 
 // Types for Cloudflare bindings
 interface Env {
+  ENVIRONMENT?: string;
   DB: D1Database;
   JWT_SECRET: string;
+  PAYSTACK_SECRET_KEY?: string;
+  PAYSTACK_WEBHOOK_SECRET?: string;
 }
 
 // Context variables set by requireAuth
@@ -100,7 +104,7 @@ subscriptionsApp.get('/plans', async (c) => {
         ...plan,
         features: JSON.parse((plan.features as string) || '[]'),
         userType: plan.user_type,
-        ...(plan.id === monthlyId ? { flexibleMonths: true } : {}),
+        ...(plan.id === monthlyId ? { flexibleMonths: studentCheckoutReady(c.env) } : {}),
       }))
       .filter((plan: Record<string, unknown>) => {
         // Admins see every tier (user management can assign any tier)

@@ -9,6 +9,7 @@ import Pricing from '../Pricing';
 
 const mocks = vi.hoisted(() => ({
   authenticated: true,
+  checkoutReady: true,
   subscription: { status: 'free', currentPlan: { id: 'tier_free' } },
   fetchPlans: vi.fn(async () => undefined),
   fetchStatus: vi.fn(async () => undefined),
@@ -43,7 +44,7 @@ vi.mock('@/stores/subscriptionStore', () => ({
         description: 'Full access for students - monthly billing',
         userType: 'student',
         priceMonthly: 50,
-        flexibleMonths: true,
+        flexibleMonths: mocks.checkoutReady,
         priceYearly: null,
         features: ['unlimited_questions'],
         aiGradingQuota: 50,
@@ -82,11 +83,20 @@ describe('Pricing', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     mocks.authenticated = true;
+    mocks.checkoutReady = true;
     mocks.subscription = { status: 'free', currentPlan: { id: 'tier_free' } };
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
     await renderPricing();
+  });
+
+  it('disables new and existing student checkout buttons if payment configuration is missing', async () => {
+    mocks.checkoutReady = false;
+    await renderPricing();
+    const buttons = Array.from(container.querySelectorAll('button')).filter(b => /checkout unavailable/i.test(b.textContent ?? ''));
+    expect(buttons).toHaveLength(3);
+    for (const button of buttons) expect(button.disabled).toBe(true);
   });
 
   afterEach(async () => {
