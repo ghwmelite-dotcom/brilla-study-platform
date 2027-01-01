@@ -8,7 +8,6 @@ import {
   AlertCircle,
   Beaker
 } from 'lucide-react';
-import { cn } from '@/utils';
 import type { SimReportProps } from './types';
 
 type TitrationSimulationProps = SimReportProps;
