@@ -11,6 +11,7 @@ export function TopicLinks({guide,exam}: {guide?: string, exam?: string}) {
       <span className="underline">{t.name}</span><span className="shrink-0 text-sm">{t.seconds}s</span>
     </a>)}
     <a className="inline-block py-3 font-bold text-emerald-800 underline" href={'/revision/videos/#' + track.toLowerCase()}>All {track} video lessons</a>
+    <a className="block py-3 font-bold text-emerald-800 underline" href="/study-planner">Build a seven-day study plan</a>
     {track !== 'NSMQ' && <a className="block py-3 font-bold text-sky-900 underline" href="/telegram/">Try the daily quiz on Telegram</a>}
   </nav>
 }

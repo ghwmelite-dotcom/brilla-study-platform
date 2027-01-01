@@ -4163,6 +4163,7 @@ export function LandingPage() {
             <div>
               <h3 className="font-semibold text-white text-sm sm:text-base mb-3 sm:mb-4">Support</h3>
               <ul className="space-y-2 sm:space-y-3 text-white/50 text-sm sm:text-base">
+                {[['/about','About Brilla Prep'],['/schools','For schools'],['/editorial-standards','Editorial standards'],['/study-planner','Plan my week'],['/contact','Support and corrections']].map(([href,label])=><li key={href}><a className="inline-flex items-center min-h-12 text-white/80 hover:text-white" href={href}>{label}</a></li>)}
                 <li><Link to="/help" className="hover:text-white transition">Help Center</Link></li>
                 <li><a href={`mailto:${SITE_CONFIG.supportEmail}`} className="hover:text-white transition cursor-pointer">Contact Us</a></li>
                 <li><Link to="/privacy" className="hover:text-white transition">Privacy Policy</Link></li>
