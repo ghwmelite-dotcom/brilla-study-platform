@@ -252,6 +252,7 @@ export function DashboardPage() {
             {['BECE','WASSCE','NSMQ'].includes(track) && <a className="inline-flex min-h-12 items-center text-primary-700 underline" href={'/study-planner#'+track+(priority>=0?'-'+priority:'')}>{priority>=0?'Plan extra time for '+rec?.subject:'Build my study week'}</a>}
             <Link className="inline-flex min-h-12 items-center text-primary-700 underline" to="/practice">All practice modes</Link>
             <a href="/formulas/" className="inline-flex min-h-12 items-center text-primary-700 underline">Formula Bank</a>
+            <a href="/formulas/#formula-challenge" className="inline-flex min-h-12 items-center text-primary-700 underline">Daily Formula Sprint</a>
             <a href="/revision/" className="inline-flex min-h-12 items-center text-primary-700 underline">Revision Hub</a>
             <a href="#practice-milestones" className="inline-flex min-h-12 items-center text-primary-700 underline">Milestones</a>
           </div>

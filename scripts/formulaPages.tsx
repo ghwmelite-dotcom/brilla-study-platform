@@ -1,7 +1,8 @@
 import * as React from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {Atom, Bookmark, BookOpen, Calculator, ChevronDown, Download, FlaskConical, Leaf, Layers, Search, Sigma, ArrowUpRight, X} from 'lucide-react'
+import {Atom, Bookmark, BookOpen, Calculator, ChevronDown, Download, FlaskConical, Leaf, Layers, Search, Sigma, ArrowUpRight, X, Timer, Zap} from 'lucide-react'
 import {subjects,keys,formulas,working,example,type Formula,type Subject} from '../shared/formulaBank'
+import {rounds,type Track} from '../shared/formulaRound'
 import {visibleTopics,topicPath} from '../shared/revisionTopics'
 import {visibleGuides,type SearchPage} from '../shared/searchPages'
 import {practicalPages} from '../shared/practicals'
@@ -67,12 +68,50 @@ function Card({f}:{f:Formula}){
    </details>
  </article>
 }
+function Challenge({track}:{track:Track}){
+ return <>
+  <aside className="fr-banner" id="formula-challenge" data-js="" hidden>
+   <div className="fr-clock"><Timer size={32} aria-hidden="true"/></div>
+   <div><small>DAILY CHALLENGE</small><h2>Formula Sprint</h2>
+    <p data-record="">5 calculations · 90 seconds or untimed</p></div>
+   <button data-launch=""><Zap {...svg}/>Play today’s round</button>
+  </aside>
+  <dialog className="fr" aria-labelledby="fr-title" data-round="">
+   <div className="fb-row"><b className="fr-brand"><Timer {...svg}/> Formula Sprint</b>
+    <button data-exit="" aria-label="Close challenge"><X {...svg}/></button></div>
+   <h2 id="fr-title" tabIndex={-1}>Pick your challenge</h2>
+   <div data-setup="">
+    <p>Choose the right answer for five calculations. Review every solution at the end.</p>
+    <label>Practice track<select data-track="" defaultValue={track}>{(Object.keys(rounds) as Track[]).map(t=><option key={t} value={t}>{rounds[t]}</option>)}</select></label>
+    <fieldset><legend>Play at your pace</legend>
+     <label><input type="radio" name="clock" value="timed" defaultChecked/>90 seconds</label>
+     <label><input type="radio" name="clock" value="practice"/>Untimed</label>
+    </fieldset>
+    <p data-best=""></p>
+    <button className="fb-primary" data-start="">Start round →</button>
+   </div>
+   <div data-play="" hidden>
+    <div className="fb-row"><b data-progress=""/><b role="timer" data-time=""/></div>
+    <progress max={5} value={0} aria-label="Questions answered"/>
+    <p className="fr-given" data-given=""/>
+    <div data-choices=""/>
+    <div className="fb-row"><button data-skip="">Skip</button><button className="fb-primary" data-submit="" disabled>Next →</button></div>
+   </div>
+   <div data-review="" hidden>
+    <p data-report="" role="status"/>
+    <div className="fb-row fr-actions"><button className="fb-primary" data-retry="">Retry missed</button><button data-again="">Choose a round</button></div>
+    <div data-solutions=""/>
+    <div className="fb-links"><a data-quiz="" href="/readiness">Free subject quiz</a><a href="/pricing">Explore Premium practice</a></div>
+   </div>
+  </dialog>
+ </>
+}
 function bankPage(subject?:Subject):SearchPage{
  const rows=keys.map(s=>formulas.filter(f=>f.subject===s))
  const entries=subject?formulas.filter(f=>f.subject===subject):
   Array.from({length:Math.max(...rows.map(row=>row.length))},(_,i)=>rows.flatMap(row=>row.slice(i,i+1))).flat()
  const title=subject?subjects[subject]+' formulas':'Formula Bank'
- const intro=subject?'Explore '+entries.length+' '+subjects[subject].toLowerCase()+' formulas with worked examples, calculators and a free printable sheet.':'Find a formula, try your own numbers and test what you remember.'
+ const intro=subject?'Explore '+entries.length+' '+subjects[subject].toLowerCase()+' formulas with worked examples, calculators and a free printable sheet.':'Explore '+entries.length+' formulas, try your own numbers or race the clock in a daily challenge.'
  const path=bank(subject)
  return {path,heading:title,title:title+' for Ghanaian students | Brilla Prep',description:intro+' Revise for WASSCE and NSMQ in Ghana.',
   lessons:entries.map(f=>({name:f.name,path:bank(f.subject)+'#'+f.id})),
@@ -82,6 +121,7 @@ function bankPage(subject?:Subject):SearchPage{
     {keys.map(s=><a key={s} aria-current={s===subject?'page':undefined} href={bank(s)}>{subjects[s]}</a>)}
     <button hidden data-js="" data-saved="" aria-pressed="false"><Bookmark {...svg}/> Saved</button>
    </nav>
+   <Challenge track={subject??'mixed'}/>
    <div className="fb-row fb-heading">
     <div><h2>{subject?'Practise '+subjects[subject].toLowerCase():'Explore formulas'}</h2><Status/></div>
     <button className="fb-primary" data-js="" hidden data-deck=""><Layers {...svg}/>Flashcards</button>
@@ -99,7 +139,7 @@ export function formulaPages(agriculture:boolean,videos:SearchPage[]): SearchPag
  const title='Revision Hub'
  const intro='Find a worked answer, practise a topic or try a science practical.'
  const groups=[
-  {type:'Study tools',items:[{name:'Formula Bank',path:bank(),label:'Calculators and printable sheets'},{name:'Study planner',path:'/study-planner',label:'Plan your week'},{name:'NSMQ speed round',path:'/nsmq',label:'Science and maths'},{name:'Video lessons',path:'/revision/videos/',label:'BECE · WASSCE · NSMQ'},{name:'Exam timetable',path:'/exam-timetable',label:'BECE · WASSCE'},{name:'Readiness check',path:'/readiness',label:'Free subject practice'}]},
+  {type:'Study tools',items:[{name:'Formula Bank',path:bank(),label:'Calculators and printable sheets'},{name:'Formula Sprint',path:bank()+'#formula-challenge',label:'5 daily calculations · 90 seconds'},{name:'Study planner',path:'/study-planner',label:'Plan your week'},{name:'NSMQ speed round',path:'/nsmq',label:'Science and maths'},{name:'Video lessons',path:'/revision/videos/',label:'BECE · WASSCE · NSMQ'},{name:'Exam timetable',path:'/exam-timetable',label:'BECE · WASSCE'},{name:'Readiness check',path:'/readiness',label:'Free subject practice'}]},
   {type:'Formula sheets',items:keys.map(s=>({name:subjects[s]+' formulas',label:'Flashcards · PDF',path:bank(s)}))},
   {type:'Science practicals',items:practicalPages.map(p=>({name:p.heading,label:'Virtual Lab',path:p.path}))},
   {type:'Subject guides',items:visibleGuides(agriculture).map(g=>({name:g.title,label:'Practice questions',path:g.path}))},

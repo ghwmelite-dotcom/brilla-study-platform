@@ -112,3 +112,47 @@
  .fb .fb-grid{display:grid;grid-template-columns:1fr 1fr}
  .fb .fb-card{break-inside:avoid;padding-bottom:12px}
 }
+
+/* Daily Formula Sprint */
+.fr-banner{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;margin-top:21px;border-radius:19px;padding:18px 23px;color:white;background:radial-gradient(ellipse at 95% 120%,#016657,transparent 65%),linear-gradient(115deg,#0b1933,#0c3945);position:relative;isolation:isolate;overflow:hidden}
+.fr-banner:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(circle at 82% 160%,transparent 0 17px,#8ffff323 18px 19px,transparent 20px 35px);mask-image:linear-gradient(90deg,transparent 30%,black)}
+.fr-banner small{display:block;font-size:11px;font-weight:800;color:#82f5d6;letter-spacing:1.9px}
+.fr-banner h2{font-size:24px;margin:3px 0}
+.fr-banner p{font-size:14px;color:#d8eafa}
+.fr-clock{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;border:1px solid #6afad885;background:#a5ffee15;color:#ffdd78}
+.fb .fr-banner button{background:#ffda6a;border:0;color:#102139;margin-left:auto;padding:12px 18px;font-size:15px}
+.fb .fr-banner button:hover{background:#ffebad;color:#122743}
+.fb dialog.fr{width:min(485px,94vw);overscroll-behavior:contain;border-top:5px solid #0a9775;overflow-wrap:anywhere}
+.fr .fr-brand{display:flex;align-items:center;gap:7px;color:var(--green)}
+.fr [data-exit]{width:44px;padding:0}
+.fr #fr-title{outline:none;margin:14px 0;font-size:24px}
+.fr [data-setup]>label,.fr legend{display:block;margin:17px 0 6px;font-weight:750}
+.fr select,.fr fieldset label{background:#f4f9fa;border-radius:10px;border:1px solid #c2d3da;padding:10px;color:var(--ink);font-size:16px}
+.fr select{display:block;width:100%;margin-top:7px}
+.fr fieldset{border:0;padding:0;margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+.fr fieldset label{display:flex;align-items:center;gap:8px;cursor:pointer;flex:auto}
+.fr fieldset label:has(:checked){background:#e6faf1;border-color:var(--green)}
+.fr input,.fr progress{accent-color:var(--green)}
+.fr [data-start],.fr progress{width:100%;margin-top:12px}
+.fr [data-best],.fr [data-progress]{color:var(--green);font-size:14px;font-weight:700}
+.fr [data-time]{font-variant-numeric:tabular-nums;padding:4px 10px;border-radius:8px;background:#fff2c8}
+.fr .fr-low{color:#99361a}
+.fr .fr-given{white-space:pre-line;line-height:1.8;margin:12px 0;padding:13px;background:#edf5ff;border-radius:12px}
+.fr [data-choices]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}
+.fr [data-choices] button{font-size:16px;min-height:54px;padding:8px;font-variant-numeric:tabular-nums}
+.fr .fr-actions{margin:16px 0}
+.fr details{border-top:1px solid var(--line);padding:4px 0}
+.fr details p{font-size:15px;margin:8px 0;color:var(--muted)}
+.fr details a{display:inline-flex;align-items:center;min-height:44px;color:var(--green);font-weight:700;text-decoration:underline}
+@media(max-width:670px){
+ .fr-banner{padding:15px;gap:10px}
+ .fr-clock{width:42px;height:42px}
+ .fr-clock svg{width:25px}
+ .fr-banner>div+div{flex:1}
+ .fr-banner h2{font-size:21px}
+ .fr-banner p{font-size:13px}
+ .fb .fr-banner button{width:100%;padding:9px}
+ .fb dialog.fr{padding:16px}
+ .fr #fr-title{font-size:21px}
+}
+@media print{.fr-banner,.fb dialog{display:none}}
