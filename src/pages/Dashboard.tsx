@@ -3,6 +3,7 @@ import { challenges } from '../growth/pilot';
 import { warsDay } from '../../shared/wars';
 import { ghToday } from '../../shared/calendar';
 import {catalogue} from '../growth/coach';
+import {AccountCoach} from '../growth/CoachReport';
 import {DailyGoal, milestones} from '@/growth/DailyGoal';
 import { BrieSuggestion, drillPath, StudyBrief, useStudyPulse } from '@/growth/StudyBrief';
 import {recentExams,owner,validPath} from '@/lib/examRecovery';
@@ -405,6 +406,7 @@ export function DashboardPage() {
         <div className="lg:col-span-2 space-y-6">
 
           {/* Study Plan */}
+          {user.role === 'student' && <AccountCoach account={user.id}/>}
           {user.role === 'student' && <StudyPlanWidget />}
 
         </div>
