@@ -1,3 +1,4 @@
+import {emailRecipient,videoResults} from './partner-videos'
 import { Hono } from 'hono'
 import { requireAuth, requireAdmin } from './auth-middleware'
 import { partnerActivity } from './partner-activity'
@@ -78,6 +79,39 @@ function account(db:D1Database,id:string){
    FROM users u LEFT JOIN affiliate_profiles a ON a.user_id=u.id AND a.is_active=1
    LEFT JOIN partner_entries e ON e.user_id=u.id WHERE u.id=?`).bind(id).first<Account>()
 }
+hub.use('/videos',requireAuth)
+hub.use('/video-overview',requireAdmin)
+hub.get('/video-overview',async c=>{
+ c.header('Cache-Control','private, no-store')
+ return c.json({success:true,data:{...await videoResults(c.env.DB,null),enabled:false}})
+})
+hub.get('/videos',async c=>{
+ const db=c.env.DB,id=c.get('userId'),u=await account(db,id)
+ if(!u?.profile||u.email_verified!==1)return c.json({success:false,error:'Verified affiliate required.'},403)
+ const pref=await db.prepare(`SELECT enabled,email_enabled FROM partner_video_alerts WHERE user_id=?`).bind(id).first<{enabled:number;email_enabled:number}>()
+ const active=!!u.preference||!!await db.prepare(`SELECT 1 FROM affiliate_referrals WHERE affiliate_id=?
+   UNION ALL SELECT 1 FROM partner_pilots WHERE user_id=? AND state='accepted' LIMIT 1`).bind(u.profile,id).first()
+ c.header('Cache-Control','private, no-store')
+ return c.json({success:true,data:{...await videoResults(db,u.profile),emailEligible:!!await emailRecipient(db,id),emailEnabled:pref?.email_enabled===1,enabled:pref?pref.enabled===1:active}})
+})
+hub.post('/videos',async c=>{
+ const db=c.env.DB,id=c.get('userId'),u=await account(db,id)
+ if(!u?.profile||u.email_verified!==1)return c.json({success:false,error:'Verified affiliate required.'},403)
+ const {enabled,emailEnabled}=await read(c.req.raw)
+ if(typeof emailEnabled==='boolean'){
+   if(emailEnabled&&!await emailRecipient(db,id))return c.json({success:false,error:'Check referral email consent first.'},403)
+   await db.prepare(`INSERT INTO partner_video_alerts(user_id,enabled,email_enabled,email_consent_at)
+    VALUES(?,1,?,datetime('now')) ON CONFLICT(user_id) DO UPDATE SET
+      enabled=CASE WHEN excluded.email_enabled=1 THEN 1 ELSE enabled END,
+      email_enabled=excluded.email_enabled,email_consent_at=datetime('now'),updated_at=datetime('now')`)
+     .bind(id,Number(emailEnabled)).run()
+   return c.json({success:true,data:{emailEnabled}})
+ }
+ if(typeof enabled!=='boolean')return c.json({success:false,error:'Choose your Monday alert preference.'},400)
+ await db.prepare(`INSERT INTO partner_video_alerts(user_id,enabled) VALUES(?,?)
+   ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled,email_enabled=0,updated_at=datetime('now')`).bind(id,Number(enabled)).run()
+ return c.json({success:true,data:{enabled}})
+})
 hub.get('/me',async c=>{
  const db=c.env.DB,id=c.get('userId'),u=await account(db,id)
  if(!u?.profile)return c.json({success:false,error:'Join the affiliate programme first.'},403)

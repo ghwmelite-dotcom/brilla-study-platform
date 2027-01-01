@@ -151,8 +151,10 @@ export default {
   // The branded URL is shared by both the Scout card and the affiliate portal.
   const invite=url.pathname.match(/^[/]ref[/]([a-z0-9]{6,10})[/]?$/i)
   if(invite && ['GET','HEAD'].includes(request.method) && ['brillaprep.org','www.brillaprep.org'].includes(url.hostname)){
+   const video=url.searchParams.get('v')||''
+   const tag=/^(practice|soil|turn|bond|(bece|wassce|nsmq|tour|season|quote)-[0-9]{4}-[0-9]{2}-[0-9]{2})$/.test(video)?'?v='+video:''
    return new Response(null,{status:302,headers:{
-    Location:'https://brilla-api.ghwmelite.workers.dev/api/affiliates/ref/'+invite[1].toUpperCase(),
+    Location:'https://brilla-api.ghwmelite.workers.dev/api/affiliates/ref/'+invite[1].toUpperCase()+tag,
     'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex'
    }})
   }

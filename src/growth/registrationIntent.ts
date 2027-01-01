@@ -1,3 +1,4 @@
+import {visitReceipt} from '../../shared/partnerVideo'
 // A pricing link can adjust the comparison view, never consent or start checkout.
 export function studentPlan(search: string) {
   const plan = new URLSearchParams(search).get('plan');
@@ -10,6 +11,8 @@ export function registrationSearch(search: string) {
   if (partner === 'true' || partner === 'official') params.set('affiliate',partner);
   const ref = new URLSearchParams(search).get('ref');
   if (ref) params.set('ref', ref);
+  const visit=visitReceipt(search)
+  if(ref && visit) params.set('visit',visit)
   const plan = studentPlan(search);
   if (plan) params.set('plan', plan);
   return '/?' + params;

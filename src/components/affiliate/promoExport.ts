@@ -33,21 +33,21 @@ function overlays(promo: Promo) {
     } else {
       ctx.fillStyle = '#fffcf0'
       ctx.fillRect(80, 772, 515, 220)
-      label(ctx, 'brillaprep.org', 440, 820, 38, 292, ink)
-      label(ctx, 'SIGN UP WITH CODE', 440, 878, 20, 291, '#006956')
-      label(ctx, promo.code, 440, 934, 43, 290, ink)
+      label(ctx, 'brillaprep.org', 454, 820, 36, 275, ink)
+      label(ctx, 'SIGN UP WITH CODE', 454, 878, 20, 275, '#006956')
+      label(ctx, promo.code, 454, 934, 42, 275, ink)
       const matrix = qr(0, 'M')
       matrix.addData(promo.link)
       matrix.make()
       const count = matrix.getModuleCount()
-      const cell = Math.floor(208 / (count + 8))
+      const cell = Math.floor(248 / (count + 8))
       const offset = Math.floor(count * cell / 2)
       ctx.fillStyle = '#ffffff'
-      ctx.fillRect(72, 777, 208, 208)
+      ctx.fillRect(54, 756, 248, 248)
       ctx.fillStyle = ink
       for (let y = 0; y < count; y++) {
         for (let x = 0; x < count; x++) {
-          if (matrix.isDark(y, x)) ctx.fillRect(176 - offset + x * cell, 881 - offset + y * cell, cell, cell)
+          if (matrix.isDark(y, x)) ctx.fillRect(179 - offset + x * cell, 881 - offset + y * cell, cell, cell)
         }
       }
     }

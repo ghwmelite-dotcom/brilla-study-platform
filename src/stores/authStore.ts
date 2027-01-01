@@ -1,3 +1,4 @@
+import {visitReceipt} from '../../shared/partnerVideo'
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { User, PendingUserData, UserStatus, SchoolLevel, UserRole } from '@/types';
@@ -444,6 +445,7 @@ export const useAuthStore = create<AuthState>()(
             primaryExamTypeId: data.primaryExamTypeId,
             // Optional attribution code from another student or affiliate
             referralCode: data.referralCode,
+            videoVisit: data.referralCode ? visitReceipt(window.location.search) : undefined,
           });
 
           set({ isLoading: false });
@@ -878,7 +880,7 @@ export const useAuthStore = create<AuthState>()(
           const response = await api.post<{ authUrl: string; state: string }>('/auth/oauth/google/init', {
             intent,
             role,
-            registrationData,
+            registrationData: registrationData?.referralCode ? {...registrationData,videoVisit:visitReceipt(window.location.search)} : registrationData,
             turnstileToken,
           });
 

@@ -9,8 +9,10 @@ export type Promo = Film & { code: string; link: string; paid: boolean; path: st
 export function partnerPromo(film: Film, profile: Pick<AffiliateProfile,'referralCode'|'referralLink'>, paid: boolean): Promo | null {
   const code = profile.referralCode
   if (!/^[A-Z0-9]{6,10}$/.test(code)) return null
-  const link = 'https://brillaprep.org/ref/' + code
-  if (![link, link.replace('://', '://www.')].includes(profile.referralLink)) return null
+  const base = 'https://brillaprep.org/ref/' + code
+  if (![base, base.replace('://', '://www.')].includes(profile.referralLink)) return null
+  const video=film.story ? film.story.track+'-'+film.story.week : film.key
+  const link=base+'?v='+video
   const intro = paid ? 'Ad • Paid partnership with Brilla Prep. I may earn commission.' :
     'Ad • I may earn commission if you subscribe through my link or code.'
   const tags = film.key === 'practice' || (film.story && !film.story.choices) ? '#BECE #WASSCE #NSMQ' : '#' + film.exam + ' #' + film.subject.replace(/ /g, '')

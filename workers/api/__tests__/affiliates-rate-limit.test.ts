@@ -63,10 +63,17 @@ describe('GET /validate-code/:code throttling (D1-backed)', () => {
 });
 
 describe('GET /ref/:code throttling (D1-backed)', () => {
+  it('passes a one-time receipt to registration only for tagged videos',async()=>{
+    const db=makeDb(new Map())
+    const get=async (v:string)=>(await affiliatesApp.request('/ref/ABC123XY?v='+v,{headers:IP_B},env(db))).headers.get('Location')
+    expect(await get('practice')).toMatch(/^https:\/\/app\.example\/register\?ref=ABC123XY&visit=[a-f0-9-]{36}$/)
+    expect(await get('unknown')).toBe('https://app.example/register?ref=ABC123XY')
+  })
   function makeDb(totals: Map<string, number>) {
     return createMockD1([
       rateLimitHandler(totals),
       { match: /SELECT id FROM affiliate_profiles/, first: () => ({ id: 'aff_1' }) },
+      { match: /INSERT INTO partner_video_visits/, run: () => ({ success: true, meta: { changes: 1 } }) },
       { match: /FROM affiliate_clicks/, first: () => null },
       { match: /INSERT INTO affiliate_clicks/, run: () => ({ success: true, meta: { changes: 1 } }) },
       { match: /UPDATE affiliate_profiles/, run: () => ({ success: true, meta: { changes: 1 } }) },
