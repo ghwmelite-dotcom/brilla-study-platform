@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 
 const origin = 'https://brillaprep.org'
@@ -20,6 +21,18 @@ assert(paths.filter(p => p.startsWith('/revision/')).length >= 9)
 assert(read('robots.txt').includes('Sitemap: ' + origin + '/sitemap.xml'))
 const live = process.env.VITE_DEPLOYMENT_TARGET === 'production' &&
   (!process.env.CF_PAGES_BRANCH || process.env.CF_PAGES_BRANCH === 'main')
+const htmlFiles=readdirSync(new URL('../dist/',import.meta.url),{recursive:true}).filter(x=>x.endsWith('.html'))
+const policy=read('_headers')
+for (const file of htmlFiles) {
+  const html=read(file.replaceAll('\\','/'))
+  const tags=[...html.matchAll(/<script id="brilla-google-tag">([\s\S]*?)<\/script>/g)]
+  assert.equal(tags.length,live?1:0,'Google tag count for '+file)
+  assert.equal(html.split('googletagmanager.com/gtm.js?id=GTM-5SQ8TBB9').length,live?2:1,file)
+  if (!live) continue
+  assert(html.indexOf(tags[0][0])<html.indexOf('</head>'),file)
+  const hash=createHash('sha256').update(tags[0][1]).digest('base64')
+  assert(policy.includes("'sha256-"+hash+"'"),'Tag blocked by CSP on '+file)
+}
 const links = new Map()
 const topicPages = paths.filter(path => !path.startsWith('/revision/videos/') && /^\/revision\/[^/]+\/[^/]+\/$/.test(path))
 assert(topicPages.length >= 29, 'Missing topic lessons')
@@ -134,6 +147,11 @@ if(live){
  const routes=JSON.parse(read('_routes.json'))
  const env={ASSETS:{fetch:()=>new Response(null,{status:204})}}
  const handle=(path,method='GET',host='https://www.brillaprep.org')=>worker.fetch(new Request(host+path,{method}),env)
+ assert(routes.include.includes('/google-measure'))
+ const measurement=await handle('/google-measure','GET',origin)
+ assert.equal(measurement.headers.get('x-robots-tag'),'noindex, nofollow')
+ assert.match(measurement.headers.get('content-security-policy'),/frame-ancestors 'self'/)
+ assert.match(await measurement.text(),/id="measurement"/)
  for(const path of paths){
   assert(routes.include.includes(path)||(path.startsWith('/revision/')&&routes.include.includes('/revision/*')))
   const full=path+'?ref=BRILLA&utm_source=youtube&exam=BECE&subject=English%20Language&quick=1'
