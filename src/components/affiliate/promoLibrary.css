@@ -26,3 +26,14 @@
  .bpScreen { width:min(100%,224px); justify-self:center }
  .bpFilmCopy .phActions > * { flex:1 0 auto }
 }
+.bpScreen canvas{display:block;width:100%;height:100%}
+.bpShelf{display:flex;gap:8px;margin:16px 0 12px}
+.ph .bpShelf button{background:var(--paper);color:var(--leaf);border:1px solid var(--rule);padding:8px 14px}
+.ph .bpShelf button[aria-pressed=true]{background:var(--mint);border-color:var(--leaf);color:var(--ink)}
+.bpEdition{display:flex;gap:6px 18px;justify-content:space-between;align-items:center;flex-wrap:wrap;color:var(--leaf);font-size:.92rem}
+.bpWeekly{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+@container (max-width:630px){
+ .bpWeekly{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .bpWeekly button:last-child:nth-child(odd){grid-column:span 2}
+ .ph .bpShelf button{flex:1;padding:8px}
+}

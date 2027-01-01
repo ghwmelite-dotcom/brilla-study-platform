@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {resolve,sep,extname} from 'node:path';
 const origin=process.argv[2] || 'https://qa.invalid';
+const weekly=process.argv.includes('--weekly')
 const remote=origin!=='https://qa.invalid';
 if(remote)assert.match(origin,/^https:\/\/(?:[a-f0-9]{8}\.brilla-study-platform\.pages\.dev|brillaprep\.org)$/);
 const browser=await puppeteer.launch({channel:'chrome',headless:true});
@@ -28,6 +29,7 @@ for(const width of [1280,390,320]){
      if(r.method()==='OPTIONS')return r.respond({status:204,headers});
      const auth=u.pathname==='/api/auth/me'&&r.headers().authorization==='Bearer fake-student';
      const mock={
+     '/api/exam-calendar':{schedules:[{exam:'bece',confirmed:true,start:'2027-05-05',end:'2027-05-12',source:'https://waecgh.org/',papers:[]}],subjects:[]},
      '/api/affiliates/profile':{id:'aff',userId:'student',referralCode:'QUIZDEMO',referralLink:'https://brillaprep.org/ref/QUIZDEMO',tier:{title:'Scout',commissionRate:0.2},stats:{successfulConversions:1,effectiveReferrals:1},nextTier:{title:'Explorer',minReferrals:5}},
      '/api/partner-hub/me':{verified:true,preference:'official',pilots:[{id:'one',state:width===390?'accepted':'offered',creator:'Demo Academy',channel:'Demo channel',fee_ghs:200,pay_days:2,claimed:0}],activity:[]},
      '/api/affiliates/challenges':[]
@@ -46,7 +48,7 @@ for(const width of [1280,390,320]){
    if(remote)return r.continue();
    const f=resolve('dist',r.isNavigationRequest()?'index.html':'.'+u.pathname);
    if(!f.startsWith(resolve('dist')+sep)||!existsSync(f))return r.abort();
-   return r.respond({contentType:({'.mp4':'video/mp4','.webp':'image/webp','.js':'application/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'})[extname(f)]||'application/octet-stream',body:readFileSync(f)});
+   return r.respond({contentType:({'.m4a':'audio/mp4','.mp4':'video/mp4','.webp':'image/webp','.js':'application/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'})[extname(f)]||'application/octet-stream',body:readFileSync(f)});
  });
  page.setDefaultTimeout(12000);
 
@@ -58,14 +60,17 @@ for(const width of [1280,390,320]){
  await page.goto(origin+'/affiliate',{waitUntil:'domcontentloaded'})
  await choose('Marketing studio')
  await page.waitForSelector('.bpFilms')
+ if (!weekly)await choose('Year-round')
+ if(width===390)assert.equal(await page.$eval('.bpShelf [aria-pressed=true]',e=>e.innerText),'Year-round')
  if(width===320) {
    await page.waitForSelector('.bpFilmCopy button')
    assert.match(await page.$eval('.bpFilmCopy',e=>e.innerText),/Prepare video/)
    await choose('Prepare video')
  }
- for (let i=0;i<(width===1280?4:1);i++){
+ for (let i=0;i<(width===1280?(weekly?5:4):1);i++){
    if(i) await (await page.$$('.bpFilmList button'))[i].click()
-   await page.waitForSelector('.bpDownload',{timeout:65000})
+   await page.waitForSelector('.bpDownload,.bpFilmCopy [role=alert]',{timeout:65000})
+   assert.ok(await page.$('.bpDownload'))
    await page.waitForFunction(()=>document.querySelector('.bpScreen video')?.readyState>=1)
    const stats=await page.evaluate(async()=>{
      const v=document.querySelector('.bpScreen video'),a=document.querySelector('.bpDownload')
@@ -80,18 +85,20 @@ for(const width of [1280,390,320]){
    assert.ok(stats.caption.includes('https://brillaprep.org/ref/QUIZDEMO'))
    assert.equal(stats.caption.includes('Paid partnership'),width===390)
    await page.$eval('.bpFilms',e=>e.scrollIntoView())
-   if(!i)await page.screenshot({path:'dist/film-'+width+'.png'})
+   if(!i)await page.screenshot({path:'dist/'+(weekly?'week-':'film-')+width+'.png'})
    if(width===390){assert.ok(stats.name.includes('standard'));continue}
    assert.ok(stats.name.includes('QUIZDEMO'))
    if(width===1280){
-     const path=resolve('dist','studio-review')
+     const path=resolve('dist',weekly?'weekly-review':'studio-review')
      const fs=await import('node:fs')
      fs.mkdirSync(path,{recursive:true})
      const client=await page.createCDPSession()
      await client.send('Page.setDownloadBehavior',{behavior:'allow',downloadPath:path})
+     if(fs.existsSync(resolve(path,stats.name)))throw Error('Use an empty output folder for '+stats.name)
      await page.click('.bpDownload')
      for(let n=0;n<80&&!fs.existsSync(resolve(path,stats.name));n++)await new Promise(done=>setTimeout(done,100))
-     assert.ok(fs.existsSync(resolve(path,stats.name)))
+     await new Promise(done=>setTimeout(done,500))
+     assert.ok(fs.statSync(resolve(path,stats.name)).size>100000)
      await client.detach()
    }
  }

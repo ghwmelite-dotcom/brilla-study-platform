@@ -1,0 +1,50 @@
+{
+  "bece": {
+    "duration": 20,
+    "reveal": 9,
+    "end": 14,
+    "bytes": 292813,
+    "digest": "e3f37fe19a7570d48a333dc4082a19070d377c3a7bb79e88f50eb4ba26e22799",
+    "transcript": "BECE candidates, try this one! Five seconds. Pick your answer. Here's why. Follow the steps on the board. Try ten free questions on Brilla Prep."
+  },
+  "wassce": {
+    "duration": 20,
+    "reveal": 9,
+    "end": 14,
+    "bytes": 292578,
+    "digest": "4d667cf33e02e19d9b9c5fb41ee0598c6b6e9c53cc9570080c02dd6967a561b1",
+    "transcript": "WASSCE candidates, can you get this right? Five seconds. Pick your answer. Watch how we get there. Take your free readiness check on Brilla Prep."
+  },
+  "nsmq": {
+    "duration": 18,
+    "reveal": 7,
+    "end": 12,
+    "bytes": 266030,
+    "digest": "23d311c89f0118e44e87c825f62abdda07b217fc2eb17ed2b13f18d26d3f51e8",
+    "transcript": "NSMQ speed round. Can you beat the clock? Three seconds. Beat the clock. Time's up! Let's check your answer. Try ten free questions on Brilla Prep."
+  },
+  "tour": {
+    "duration": 18,
+    "reveal": 6,
+    "end": 12,
+    "bytes": 263628,
+    "digest": "91ded83e13d915eca3b5519d193f29e0665d863dc2ddffc4984a6aa34a16491c",
+    "transcript": "Think you can score ten out of ten? One question at a time. You've got this! Take your free readiness check on Brilla Prep."
+  },
+  "season": {
+    "duration": 18,
+    "reveal": 6,
+    "end": 12,
+    "bytes": 264147,
+    "digest": "04e44642b871493dc2be953e8475fd7f0c5f3330bbe18f96e52e669ac92b0c68",
+    "transcript": "One question at a time. You've got this! Think you can score ten out of ten? Try ten free questions on Brilla Prep."
+  },
+  "quote": {
+    "duration": 16,
+    "reveal": 5,
+    "end": 10,
+    "bytes": 232722,
+    "digest": "2616246a4d7f41c124b7aedb1d0520869e698d673e3eb09235eef322b3c74847",
+    "transcript": "Take your free readiness check on Brilla Prep."
+  }
+}
