@@ -22,7 +22,9 @@ const live = process.env.VITE_DEPLOYMENT_TARGET === 'production' &&
   (!process.env.CF_PAGES_BRANCH || process.env.CF_PAGES_BRANCH === 'main')
 const links = new Map()
 const topicPages = paths.filter(path => !path.startsWith('/revision/videos/') && /^\/revision\/[^/]+\/[^/]+\/$/.test(path))
-assert(topicPages.length >= 4, 'Missing topic lessons')
+assert(topicPages.length >= 13, 'Missing topic lessons')
+const filmed = topicPages.filter(p => read(p.slice(1)+'index.html').includes('https://www.youtube.com/shorts/'))
+assert(filmed.length >= 4, 'Missing original video lessons')
 const titles = new Set()
 const descriptions = new Set()
 for (const url of urls) {
@@ -59,7 +61,7 @@ for (const url of urls) {
       assert.deepEqual(entity.itemListElement,directory.map((a,i)=>({
         '@type':'ListItem',position:i+1,name:a.querySelector('span').textContent,url:a.href,
       })))
-      assert.deepEqual(directory.map(a=>a.pathname).sort(),[...topicPages,...paths.filter(p=>p.startsWith(path)&&p!==path)].sort())
+      assert.deepEqual(directory.map(a=>a.pathname).sort(),[...filmed,...paths.filter(p=>p.startsWith(path)&&p!==path)].sort())
     }else{
       assert.equal(entity['@type'],'LearningResource')
       for(const section of doc.querySelectorAll('article section')){
@@ -84,12 +86,15 @@ for (const url of urls) {
     assert(doc.title.startsWith('Brilla Prep | '))
   }
   assert(JSON.parse(one('#brilla-schema').textContent)['@graph'].some(item => item['@type'] === 'WebPage' && item.url === url))
+  if (path === '/nsmq') assert.equal(doc.querySelectorAll('#science-riddles details').length, 2)
   if (topicPages.includes(path)) {
-    assert.match(one('article a[href^="https://www.youtube.com/shorts/"]').href, /\/shorts\/[\w-]{11}$/)
+    if (filmed.includes(path)) assert.match(one('article a[href^="https://www.youtube.com/shorts/"]').href, /\/shorts\/[\w-]{11}$/)
     assert(one('article a[href^="/readiness?"]').href.includes('subject='))
     assert(doc.querySelectorAll('article details').length >= 4, 'Missing offline answers ' + path)
     const resource = JSON.parse(one('#brilla-schema').textContent)['@graph'].find(item => item['@type'] === 'LearningResource')
-    assert.equal(resource.subjectOf.url, one('article a[href^="https://www.youtube.com/shorts/"]').href)
+    assert(resource?.isAccessibleForFree)
+    if (!filmed.includes(path)) assert.equal(resource.subjectOf, undefined)
+    else assert.equal(resource.subjectOf.url, one('article a[href^="https://www.youtube.com/shorts/"]').href)
   }
   links.set(path, [...doc.querySelectorAll('main a[href]')].map(a => a.pathname))
   doc.defaultView.close()
