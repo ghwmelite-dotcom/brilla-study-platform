@@ -1,0 +1,54 @@
+[
+  {
+    "key": "practice",
+    "exam": "All exams",
+    "subject": "Free practice",
+    "hook": "Which topic would you revise first? Try 10 free questions and see where to focus.",
+    "answer": "Readiness check",
+    "reveal": 4,
+    "end": 8,
+    "duration": 14,
+    "bytes": 749228,
+    "digest": "aceb2f8d5b6ef3e8f452ec166c177b130851ffad79c31c5ead6a8e756dda7aac",
+    "transcript": "Think you can score ten out of ten? One question at a time. You've got this! Try ten free questions on Brilla Prep."
+  },
+  {
+    "key": "soil",
+    "exam": "BECE",
+    "subject": "Science",
+    "hook": "Can you predict which soil stays wet longest?",
+    "answer": "Clay",
+    "reveal": 7,
+    "end": 13,
+    "duration": 20,
+    "bytes": 1195806,
+    "digest": "254326bad91a29671f120d779b45629d78a25776d0433cc5a7b7c56f95f0662a",
+    "transcript": "Which type of soil holds the most water? Clay has tiny gaps between its particles, so water drains slowly. Think you can score ten out of ten? Try ten free questions on Brilla Prep."
+  },
+  {
+    "key": "turn",
+    "exam": "WASSCE",
+    "subject": "Core Maths",
+    "hook": "One lap of a regular octagon. How far do you turn at each corner?",
+    "answer": "45°",
+    "reveal": 8,
+    "end": 16,
+    "duration": 23,
+    "bytes": 1259058,
+    "digest": "ab7d29a15502bd88c18eb1baae26cf9d039f6dfdf2ffcb98f78d6c9e3a3d8551",
+    "transcript": "A regular octagon has eight sides. What's each exterior angle? One full turn is three hundred and sixty degrees. Divide by eight to get forty-five degrees. Think you can score ten out of ten? Try ten free questions on Brilla Prep."
+  },
+  {
+    "key": "bond",
+    "exam": "NSMQ",
+    "subject": "Chemistry",
+    "hook": "What holds hydrogen and oxygen together inside a water molecule?",
+    "answer": "Covalent",
+    "reveal": 8,
+    "end": 14,
+    "duration": 21,
+    "bytes": 1202271,
+    "digest": "47be8c89cb3dd25308b85567089fce86795bc76428473762d8d4006446b52039",
+    "transcript": "What type of bond holds the atoms together in a water molecule? Hydrogen and oxygen share electrons. That's a covalent bond. Think you can score ten out of ten? Try ten free questions on Brilla Prep."
+  }
+]
