@@ -13,7 +13,9 @@ const release = JSON.parse(read('revision-release.json'))
 assert.match(release.version, /^[a-f0-9]{64}$/)
 assert.equal(release.pages, paths.filter(path=>path.startsWith('/revision/videos/')).length)
 const resources=['/about','/schools','/contact','/editorial-standards','/study-planner']
-const expected = [...resources,'/revision/videos/', '/', '/readiness', '/exam-timetable', '/bece-2027', '/wassce-2027', '/nsmq', '/pricing', '/tutors', '/study-minute']
+const banks=['physics','mathematics','chemistry','biology'].map(s=>'/formulas/'+s+'/')
+const study=['/revision/','/formulas/',...banks]
+const expected = [...study,...resources,'/revision/videos/', '/', '/readiness', '/exam-timetable', '/bece-2027', '/wassce-2027', '/nsmq', '/pricing', '/tutors', '/study-minute']
 assert.equal(new Set(paths).size, urls.length, 'Duplicate sitemap entry')
 for (const path of expected) assert(paths.includes(path), 'Missing ' + path)
 assert(paths.includes('/telegram/'))
@@ -101,6 +103,18 @@ for (const url of urls) {
       assert(doc.querySelector('article details'), 'Missing worked answer ' + path)
       assert(doc.querySelector('article a[href^="https://www.youtube.com/"]'), path)
       assert(doc.querySelector('main a[href^="/readiness?"]'), path)
+    }
+  } else if(study.includes(path)){
+    one('main.fb')
+    one('script[src="/formula-tools.js"]')
+    one('link[href="/formula-bank.css"]')
+    const list=JSON.parse(one('#brilla-schema').textContent)['@graph'].find(item=>item['@type']==='ItemList')
+    assert.equal(list.numberOfItems,doc.querySelectorAll('[data-item]').length)
+    for(const item of list.itemListElement)assert(paths.includes(new URL(item.url).pathname),item.url)
+    if(path.startsWith('/formulas/')){
+      assert(list.numberOfItems>0)
+      for(const a of doc.querySelectorAll('a[download]'))assert.equal(read(a.pathname.slice(1)).slice(0,5),'%PDF-')
+      for(const card of doc.querySelectorAll('article'))assert(card.querySelector('details .fb-result')&&!card.textContent.includes('NaN'))
     }
   } else if(resources.includes(path)){
     one('.bpInfo article')

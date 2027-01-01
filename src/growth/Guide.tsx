@@ -40,6 +40,7 @@ export default function Guide(){
      <h3 className="mt-4 border-t border-emerald-200 pt-4 font-semibold">{changesOfState.exercise}</h3>
      <details><summary className="cursor-pointer py-3 font-bold text-emerald-800">Check the change of state</summary><p>{changesOfState.solution}</p></details>
    </section>}
+   <a className="inline-block py-3 font-bold text-emerald-800 underline" href={['Mathematics','Physics','Chemistry','Biology'].includes(g.subject)?'/formulas/'+g.subject.toLowerCase()+'/':'/revision/'}>Explore revision resources</a>
    <TopicLinks guide={g.slug} />
    <p>Try five original questions without signing up. Check your score and review the answers. These are independent practice exercises.</p>
    <Link className="inline-block rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white" onClick={()=>void track('guide_start',false,g.subject)} to={'/readiness?'+query}>Try five free questions</Link>
