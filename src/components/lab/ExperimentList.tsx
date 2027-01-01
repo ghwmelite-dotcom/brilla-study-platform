@@ -5,10 +5,11 @@ import type { Experiment } from '@/types';
 
 interface ExperimentListProps {
   experiments: Experiment[];
+  view?: 'grid' | 'list';
   onStartExperiment: (experiment: Experiment) => void;
 }
 
-export function ExperimentList({ experiments, onStartExperiment }: ExperimentListProps) {
+export function ExperimentList({ experiments, onStartExperiment, view }: ExperimentListProps) {
   // Fetch usage once for the list so premium locks render correctly.
   const { fetchDailyUsage } = useUsageStore();
   useEffect(() => {
@@ -24,11 +25,12 @@ export function ExperimentList({ experiments, onStartExperiment }: ExperimentLis
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div className={view === 'list' ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6'}>
       {experiments.map((experiment) => (
         <ExperimentCard
           key={experiment.id}
           experiment={experiment}
+          compact={view === 'list'}
           onStart={onStartExperiment}
         />
       ))}

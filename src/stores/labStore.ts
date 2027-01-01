@@ -121,7 +121,7 @@ interface LabState {
   adjustApparatus: (instanceId: string, value: number) => void;
 
   // Measurement actions
-  recordMeasurement: (value: number, unit: string, label: string, condition?: string, apparatusId?: string) => void;
+  recordMeasurement: (value: number, unit: string, label: string, condition?: string, apparatusId?: string, trial?: Measurement['trial']) => void;
   deleteMeasurement: (measurementId: string) => void;
   updateMeasurement: (measurementId: string, value: number) => void;
 
@@ -363,11 +363,13 @@ export const useLabStore = create<LabState>()(
       },
 
       // Measurement Actions
-      recordMeasurement: (value, unit, label, condition, apparatusId) => {
+      recordMeasurement: (value, unit, label, condition, apparatusId, trial) => {
         const { currentStepIndex } = get();
         const measurement: Measurement = {
           id: `meas_${Date.now()}`,
           apparatusId: apparatusId ?? 'app_generic',
+          label,
+          ...(trial && { trial }),
           value,
           unit,
           timestamp: new Date().toISOString(),
@@ -652,6 +654,7 @@ export const useLabStore = create<LabState>()(
         if (currentExperiment.simulationType !== 'phet') return;
 
         if (serverSessionId) {
+          await get().flushEventQueue();
           await api.submitLabSession(serverSessionId).catch(() => undefined);
         }
         stopFlushTimer();

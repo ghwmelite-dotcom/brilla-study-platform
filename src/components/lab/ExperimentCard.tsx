@@ -1,4 +1,5 @@
-import { Clock, FlaskConical, Beaker, Microscope, Star, Play, BookOpen, Lock } from 'lucide-react';
+import { isLab } from './physics/models';
+import { Clock, FlaskConical, Atom, Timer, Zap, Cable, Scale, Rainbow, Focus, MoveVertical, Microscope, Star, Play, BookOpen, Lock } from 'lucide-react';
 import { Card, Badge, Button } from '@/components/common';
 import { useUsageStore } from '@/stores/usageStore';
 import { cn } from '@/utils';
@@ -8,11 +9,12 @@ interface ExperimentCardProps {
   experiment: Experiment;
   onStart: (experiment: Experiment) => void;
   className?: string;
+  compact?: boolean;
 }
 
 // Subject icon mapping
 const subjectIcons: Record<string, typeof FlaskConical> = {
-  'subj_wassce_physics': Beaker,
+  'subj_wassce_physics': Atom,
   'subj_wassce_chemistry': FlaskConical,
   'subj_wassce_biology': Microscope,
 };
@@ -38,8 +40,18 @@ const difficultyColors: Record<string, string> = {
   hard: 'bg-red-100 text-red-700',
 };
 
-export function ExperimentCard({ experiment, onStart, className }: ExperimentCardProps) {
-  const SubjectIcon = subjectIcons[experiment.subjectId] || FlaskConical;
+const physicsIcons: Record<string, typeof Atom> = {
+  'simple-pendulum': Timer,
+  'ohms-law': Zap,
+  'hookes-law': MoveVertical,
+  'refraction-snells-law': Rainbow,
+  'lens-formula': Focus,
+  'principle-of-moments': Scale,
+  'resistance-wire-length': Cable,
+};
+
+export function ExperimentCard({ experiment, onStart, className, compact }: ExperimentCardProps) {
+  const SubjectIcon = physicsIcons[experiment.slug] || subjectIcons[experiment.subjectId] || FlaskConical;
   const iconColor = subjectColors[experiment.subjectId] || 'bg-gray-500';
   const bgColor = subjectBgColors[experiment.subjectId] || 'bg-gray-50';
 
@@ -62,7 +74,7 @@ export function ExperimentCard({ experiment, onStart, className }: ExperimentCar
   const totalMarks = experiment.procedure.reduce((sum, step) => sum + step.maxMarks, 0);
 
   return (
-    <Card hoverable className={cn('overflow-hidden relative', className)}>
+    <Card hoverable className={cn('overflow-hidden relative flex flex-col', compact && 'lg:flex-row lg:items-center', className)}>
       {/* Premium lock overlay */}
       {isLocked && (
         <div className="absolute top-3 right-3 z-10">
@@ -72,12 +84,12 @@ export function ExperimentCard({ experiment, onStart, className }: ExperimentCar
         </div>
       )}
       {/* Header with Subject Icon */}
-      <div className={cn('p-4 flex items-start gap-4', bgColor)}>
+      <div className={cn('p-4 flex items-start gap-3', compact && 'lg:w-1/2', bgColor)}>
         <div className={cn('w-12 h-12 rounded-xl flex items-center justify-center text-white shrink-0', iconColor)}>
           <SubjectIcon className="w-6 h-6" />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
+          <div className={cn('flex flex-wrap items-center gap-2 mb-1', isLocked && 'pr-16')}>
             <Badge variant="secondary" size="sm">
               {getSubjectName(experiment.subjectId)}
             </Badge>
@@ -95,10 +107,10 @@ export function ExperimentCard({ experiment, onStart, className }: ExperimentCar
       </div>
 
       {/* Content */}
-      <div className="p-4 space-y-4">
-        <p className="text-sm text-neutral-600 line-clamp-2">
+      <div className="p-4 space-y-4 flex-1">
+        {!compact && <p className="text-sm text-neutral-600 line-clamp-2">
           {experiment.description}
-        </p>
+        </p>}
 
         {/* Meta Info */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-neutral-500">
@@ -119,7 +131,7 @@ export function ExperimentCard({ experiment, onStart, className }: ExperimentCar
         </div>
 
         {/* Objectives Preview */}
-        <div className="space-y-1">
+        {!compact && <div className="space-y-1">
           <p className="text-xs font-medium text-neutral-500 uppercase">Objectives:</p>
           <ul className="text-xs text-neutral-600 space-y-0.5">
             {experiment.objectives.slice(0, 2).map((obj, idx) => (
@@ -134,17 +146,17 @@ export function ExperimentCard({ experiment, onStart, className }: ExperimentCar
               </li>
             )}
           </ul>
-        </div>
+        </div>}
 
         {/* Simulation Type Badge */}
         {experiment.simulationType === 'phet' && (
-          <Badge variant="secondary" size="sm" className="bg-blue-50 text-blue-700">
-            PhET · Ungraded practice
+          <Badge variant="secondary" size="sm" className="bg-teal-50 text-teal-800 whitespace-normal">
+            {isLab(experiment.slug) ? 'Interactive bench + PhET' : 'PhET'} · Ungraded practice
           </Badge>
         )}
 
         {/* WAEC Past Years */}
-        {experiment.waecPastYears && experiment.waecPastYears.length > 0 && (
+        {!compact && experiment.waecPastYears && experiment.waecPastYears.length > 0 && (
           <p className="text-xs text-neutral-400">
             WAEC: {experiment.waecPastYears.slice(-3).join(', ')}
           </p>

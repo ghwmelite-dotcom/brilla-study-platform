@@ -27,6 +27,8 @@ import {
   Sun,
   Moon,
 } from 'lucide-react';
+import { PhysicsBench } from './physics/PhysicsBench';
+import { isLab, labs } from './physics/models';
 import { PhETEmbed } from './PhETEmbed';
 import {
   TitrationSimulation,
@@ -105,6 +107,8 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
   const [showDataPanel, setShowDataPanel] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showMobileProcedure, setShowMobileProcedure] = useState(false);
+  const [benchHints, setBenchHints] = useState(false);
+  const [useExternal, setUseExternal] = useState(false);
   const [practiceComplete, setPracticeComplete] = useState(false);
   const dataPanelRef = useRef<HTMLDivElement>(null);
 
@@ -189,9 +193,13 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
     );
   }
 
+  const bench = currentExperiment.simulationType === 'phet' && isLab(currentExperiment.slug)
+    ? currentExperiment.slug : null;
+  const native = bench && !useExternal ? labs[bench] : null;
+  const hintVisible = native ? benchHints : showHints;
   const currentStep = currentExperiment.procedure[currentStepIndex];
   // Authored plain-language help: inline step fields win, corpus fills the rest.
-  const stepGuidance = getStepGuidance(currentExperiment, currentStep.stepNumber);
+  const stepGuidance = native ? { hint: native.hint, why: '' } : getStepGuidance(currentExperiment, currentStep.stepNumber);
   const completedSteps = stepCompletionStatus.filter(Boolean).length;
   const totalSteps = currentExperiment.procedure.length;
   const progressPercent = Math.round((completedSteps / totalSteps) * 100);
@@ -627,7 +635,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
           (row -> column): on short screens the step card + sim + nav bar keep
           their natural height and the root's overflow-y-auto scrolls; when
           content fits the viewport, flex-1 behaves exactly as before. */}
-      <div className="relative z-10 flex flex-1">
+      <div className="relative z-10 flex flex-1 min-w-0">
         {/* Left Panel - Procedure Guide */}
         <div className={cn(
           'backdrop-blur-xl border-r overflow-y-auto transition-all shrink-0 hidden md:flex flex-col',
@@ -695,7 +703,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
                         Step {step.stepNumber}
                       </p>
                       <p className={cn("text-xs line-clamp-2 mt-0.5", isDark ? "text-white/50" : "text-slate-500")}>
-                        {step.instruction}
+                        {native?.steps[idx] ?? step.instruction}
                       </p>
                     </div>
                   </div>
@@ -712,9 +720,17 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
             "mx-3 mt-3 p-4 backdrop-blur-xl rounded-xl border shrink-0",
             isDark ? "bg-black/20 border-white/10" : "bg-white/80 border-slate-200 shadow-sm"
           )}>
-            <div className="flex items-start justify-between gap-3">
+            <div className={native ? 'relative' : 'flex items-start justify-between gap-3'}>
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-2">
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  {bench && (
+                    <button
+                      className={cn('rounded-lg border border-purple-400/50 px-3 py-2 text-xs font-semibold', isDark ? 'text-white' : 'text-purple-800')}
+                      onClick={() => setUseExternal(v => !v)}
+                    >
+                      {useExternal ? 'Return to Brilla bench' : 'Switch to PhET'}
+                    </button>
+                  )}
                   <span className={cn(
                     "px-2 py-0.5 rounded-full text-xs font-medium",
                     isDark ? "bg-purple-500/20 text-purple-300" : "bg-purple-100 text-purple-700"
@@ -730,7 +746,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
                     </span>
                   )}
                 </div>
-                <p className={isDark ? "text-white" : "text-slate-900"}>{currentStep.instruction}</p>
+                <p className={cn(native && 'text-sm',isDark ? "text-white" : "text-slate-900")}>{native?.steps[currentStepIndex] ?? currentStep.instruction}</p>
                 {stepGuidance?.why && (
                   <div className={cn(
                     "mt-2 rounded-lg border p-3 text-sm",
@@ -743,7 +759,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
                     <p>{stepGuidance.why}</p>
                   </div>
                 )}
-                {showHints && stepGuidance?.hint && (
+                {hintVisible && stepGuidance?.hint && (
                   <div className={cn(
                     "mt-3 p-3 rounded-lg border flex items-start gap-2",
                     isDark ? "bg-amber-500/10 border-amber-500/20" : "bg-amber-50 border-amber-200"
@@ -756,11 +772,13 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
               <button
                 className={cn(
                   'flex items-center gap-1.5 px-2 py-2 rounded-lg transition-colors',
-                  showHints
+                  native && 'absolute right-0 top-0',
+                  hintVisible
                     ? 'bg-amber-500/20 text-amber-500'
                     : isDark ? 'text-white/50 hover:bg-white/10' : 'text-slate-400 hover:bg-slate-100'
                 )}
-                onClick={toggleHints}
+                aria-expanded={hintVisible}
+                onClick={native ? () => setBenchHints(v => !v) : toggleHints}
                 title="Toggle hints"
               >
                 <Lightbulb className="w-5 h-5" />
@@ -769,8 +787,25 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
             </div>
           </div>
 
+          {bench && (
+            <div className="m-3 rounded-xl overflow-hidden bg-slate-900" hidden={useExternal}>
+              <span className="sr-only">Practice mode — ungraded</span>
+              <PhysicsBench
+                key={currentSession.id}
+                lab={bench}
+                active={!useExternal && !showExitConfirm && !showMobileProcedure}
+                measurements={measurements}
+                save={trial => {
+                  const [horizontal, vertical] = labs[bench].axes;
+                  recordMeasurement(Number(trial.y.toPrecision(5)), vertical,
+                    horizontal + ' = ' + trial.x.toPrecision(5) + ' · ' + trial.detail,
+                    undefined, 'app_' + bench, trial);
+                }}
+              />
+            </div>
+          )}
           {/* Simulation Canvas */}
-          <div className={cn(
+          {!native && <div className={cn(
             "flex-1 m-3 min-h-[250px] overflow-hidden rounded-xl border bg-white",
             isDark ? "border-white/10" : "border-slate-200 shadow-sm"
           )}>
@@ -833,7 +868,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
                 </div>
               </div>
             )}
-          </div>
+          </div>}
 
           {/* Data Recording Panel — expands upward above the nav bar.
               Lives inside the lab-area column so the sim canvas shrinks to
@@ -875,7 +910,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
                             "text-xs p-2 rounded-lg flex justify-between border",
                             isDark ? "bg-white/5 border-white/10" : "bg-slate-50 border-slate-200"
                           )}>
-                            <span className={cn("font-mono", isDark ? "text-white" : "text-slate-900")}>{m.value} {m.unit}</span>
+                            <span className={cn("font-mono", isDark ? "text-white" : "text-slate-900")}>{m.trial?.detail ?? [m.label, m.value, m.unit].filter(v => v != null).join(' ')}</span>
                             <span className={isDark ? "text-white/40" : "text-slate-500"}>Step {m.stepNumber}</span>
                           </div>
                         ))}
@@ -957,6 +992,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
             isDark ? "bg-black/20 border-white/10" : "bg-white/70 border-slate-200"
           )}>
             <button
+              aria-label="Previous step"
               onClick={previousStep}
               disabled={currentStepIndex === 0}
               className={cn(
@@ -985,6 +1021,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
 
               {/* Data Recording Toggle */}
               <button
+                aria-label="Toggle lab data"
                 onClick={() => setShowDataPanel(!showDataPanel)}
                 className={cn(
                   'flex items-center gap-1.5 px-3 py-2 rounded-lg font-medium transition-colors',
@@ -1005,6 +1042,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
 
               {!stepCompletionStatus[currentStepIndex] && (
                 <button
+                  aria-label="Mark step done"
                   onClick={completeStep}
                   className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-lg font-medium hover:from-emerald-700 hover:to-teal-700 transition-colors"
                 >
@@ -1015,6 +1053,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
             </div>
 
             <button
+              aria-label="Next step"
               onClick={nextStep}
               disabled={currentStepIndex === totalSteps - 1}
               className={cn(
@@ -1168,7 +1207,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
                         Step {step.stepNumber}
                       </p>
                       <p className={cn("text-xs mt-0.5 line-clamp-2", isDark ? "text-white/60" : "text-slate-500")}>
-                        {step.instruction}
+                        {native?.steps[idx] ?? step.instruction}
                       </p>
                     </div>
                   </div>
