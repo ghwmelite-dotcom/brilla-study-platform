@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CalendarDays } from 'lucide-react';
 import { exams } from '../../shared/readiness';
 import {publicSubjects as subjectsFor} from './publicSubjects';
 
@@ -12,8 +13,26 @@ function Campaign({exam,referral}:{exam:string;referral:string|null}){
  const {today,schedules,status}=useCalendar();
  const s=schedules.find(row=>row.exam===exam.toLowerCase());
  if(!s)return null;
+ const {label}=timing(s,today);
+ const countdown=label.match(/^(\d+) (.+)$/);
+ const wassce=s.exam==='wassce';
  return <div className="mb-5 text-white">
- <p className="font-display text-2xl font-bold">{exam} 2027 · {timing(s,today).label}</p>
+ <p className={`mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border bg-gradient-to-r from-slate-900 px-3 py-2 font-display font-bold shadow-lg sm:gap-x-4 sm:px-5 sm:py-2.5 ${
+   wassce ? 'border-amber-300/40 to-amber-400/10 text-[#ffda68] shadow-amber-400/10'
+          : 'border-rose-300/40 to-rose-400/10 text-[#ff8984] shadow-rose-400/10'
+ }`}>
+   <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm min-[360px]:text-base sm:gap-2 sm:text-xl">
+     <CalendarDays aria-hidden="true" className="size-4 sm:size-6" />
+     <span className="text-white">{exam} 2027</span>
+   </span>{' '}
+   <span aria-hidden="true" className="text-lg opacity-70 sm:text-2xl">·</span>{' '}
+   <span className="text-balance text-sm font-semibold min-[360px]:text-base sm:text-lg">
+     {countdown ? <span className="inline-flex items-center gap-1 whitespace-nowrap sm:gap-2">
+       <strong className="text-2xl leading-none tabular-nums min-[360px]:text-3xl sm:text-4xl">{countdown[1]}</strong>{' '}
+       {countdown[2]}
+     </span> : label}
+   </span>
+ </p>
  <Link className="inline-block py-3 underline" to={'/'+s.exam+'-2027'+(referral?'?ref='+encodeURIComponent(referral):'')}>
  School exam window from {displayDate(s.start)}{!s.confirmed?' (provisional)':''} · View timetable</Link>
  {challenges&&<SubjectLinks exam={exam} referral={referral}/>}
