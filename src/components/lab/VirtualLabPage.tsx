@@ -9,7 +9,7 @@ import {
   LayoutGrid,
   List,
 } from 'lucide-react';
-import { Card, Button, Badge, Input, Select } from '@/components/common';
+import { Card, Button, Input, Select } from '@/components/common';
 import { ExperimentList } from './ExperimentList';
 import { LabWorkspace } from './LabWorkspace';
 import { allExperiments, getExperimentBySlug } from '@/data/experiments';
@@ -269,9 +269,9 @@ export function VirtualLabPage() {
 
       {/* Mode Selection Modal */}
       {isModalOpen && experimentForModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <Card className="w-full max-w-lg p-6">
-            <div className="flex items-center justify-between mb-6">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-3">
+          <Card className="w-full max-w-lg max-h-full overflow-y-auto overscroll-contain p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-1 mb-3">
               <h2 className="text-xl font-bold text-neutral-900">Select Lab Mode</h2>
               <Button
                 variant="ghost"
@@ -288,7 +288,7 @@ export function VirtualLabPage() {
               </Button>
             </div>
 
-            <p className="text-neutral-600 mb-6">
+            <p className="text-neutral-600 mb-4">
               <strong>{experimentForModal.name}</strong>
             </p>
 
@@ -300,49 +300,29 @@ export function VirtualLabPage() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Guided Mode */}
-              <Card
-                hoverable
-                className="p-4 cursor-pointer border-2 border-transparent hover:border-primary"
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                className="rounded-xl border-2 border-blue-200 p-4 text-left hover:border-blue-500"
                 onClick={() => void handleModeSelect('guided')}
               >
-                <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center mb-3">
-                  <FlaskConical className="w-6 h-6 text-blue-600" />
-                </div>
-                <h3 className="font-semibold text-neutral-900 mb-1">Guided Mode</h3>
-                <p className="text-sm text-neutral-500 mb-3">
-                  Follow step-by-step instructions with hints and feedback
-                </p>
-                <ul className="text-xs text-neutral-400 space-y-1">
-                  <li>- Step-by-step guidance</li>
-                  <li>- Hints available</li>
-                  <li>- Progress tracking</li>
-                  <li>- Assessment at end</li>
-                </ul>
-                <Badge variant="primary" className="mt-3">Recommended</Badge>
-              </Card>
-
-              {/* Sandbox Mode */}
-              <Card
-                hoverable
-                className="p-4 cursor-pointer border-2 border-transparent hover:border-primary"
+                <FlaskConical className="mb-2 h-6 w-6 text-blue-600" aria-hidden />
+                <h3 className="font-semibold text-neutral-900">Guided Mode</h3>
+                <p className="my-2 text-sm text-neutral-600">Follow each step with hints and progress tracking.</p>
+                <span className="text-sm font-semibold text-blue-800">
+                  {experimentForModal.simulationType === 'phet' ? 'Ungraded practice' : 'Scored assessment at the end'}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="rounded-xl border-2 border-green-200 p-4 text-left hover:border-green-600"
                 onClick={() => void handleModeSelect('sandbox')}
               >
-                <div className="w-12 h-12 rounded-xl bg-green-100 flex items-center justify-center mb-3">
-                  <Beaker className="w-6 h-6 text-green-600" />
-                </div>
-                <h3 className="font-semibold text-neutral-900 mb-1">Sandbox Mode</h3>
-                <p className="text-sm text-neutral-500 mb-3">
-                  Free exploration without guidance - experiment freely
-                </p>
-                <ul className="text-xs text-neutral-400 space-y-1">
-                  <li>- Free exploration</li>
-                  <li>- No step restrictions</li>
-                  <li>- Practice at your pace</li>
-                  <li>- Optional assessment</li>
-                </ul>
-              </Card>
+                <Beaker className="mb-2 h-6 w-6 text-green-700" aria-hidden />
+                <h3 className="font-semibold text-neutral-900">Sandbox Mode</h3>
+                <p className="my-2 text-sm text-neutral-600">Explore the equipment and try steps in any order.</p>
+                <span className="text-sm font-semibold text-green-800">Ungraded practice</span>
+              </button>
             </div>
           </Card>
         </div>

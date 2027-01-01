@@ -602,6 +602,9 @@ export const useLabStore = create<LabState>()(
         if (!currentSession || !currentExperiment) {
           throw new Error('No active session');
         }
+        if (currentSession.mode === 'sandbox') {
+          throw new Error('Sandbox sessions are not graded.');
+        }
         if (currentExperiment.simulationType === 'phet') {
           throw new Error('Practice sessions are not graded — use finishPractice()');
         }

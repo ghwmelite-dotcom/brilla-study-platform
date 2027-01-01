@@ -1,0 +1,123 @@
+#science-lab {
+  scroll-margin-top:5rem;
+  padding:clamp(2.5rem,6vw,6.5rem) 1rem;
+  color:#f8fafc;
+  background:radial-gradient(ellipse at 72% 50%,#084850 0%,transparent 57%),#020617;
+}
+.vl-grid {
+  max-width:68rem;
+  margin:auto;
+  display:grid;
+  grid-template-columns: .94fr 1.06fr;
+  align-items:center;
+  gap:clamp(2rem,6vw,6rem);
+}
+.vl-tag,.vl-free,.vl-subjects button,.vl-head,.vl-head button,.vl-action,.vl-go,.vl-options {
+  display:flex;
+  align-items:center;
+  gap:.6rem;
+}
+.vl-tag {
+  color:#62edd2;
+  font-size:.85rem;
+  font-weight:750;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+}
+#vl-title {
+  font:750 clamp(2.3rem,4.3vw,3.4rem)/1.1 Poppins,system-ui,sans-serif;
+  letter-spacing:-.055em;
+  margin:1.1rem 0;
+  color:white;
+}
+#vl-title em { font-style:normal; color:#72f2d3 }
+.vl-copy p { color:#c8d7e8; font-size:1.075rem; line-height:1.6; max-width:25rem }
+.vl-subjects { display:grid; gap:.55rem; margin:1.6rem 0 1rem; max-width:24rem }
+.vl-subjects button {
+  width:100%; padding:.7rem 1rem; text-align:left; border-radius:1rem;
+  font-weight:700; color:white; background:#101c2f; border:1px solid #28384f; gap:1rem;
+}
+.vl-subjects button:hover { background:#172b43 }
+.vl-subjects button[aria-pressed=true] { background:#0a373c; border-color:#5ae5cc; color:#87ffe2 }
+.vl-subjects small { display:block; color:#b7cde0; font-weight:500 }
+.vl-subjects svg:last-child { margin-left:auto }
+.vl-free { color:#b7cde0; font-size:.89rem }
+.vl-free svg { color:#5ae5cc }
+.vl-bench {
+  border-radius:1.65rem; background:#f8fffd; color:#102f43; overflow:hidden;
+  border:1px solid #bbfff1; box-shadow:0 24px 70px #0004, 0 0 0 7px #a0ffeb12;
+}
+.vl-head { justify-content:space-between; padding:.8rem 1.3rem; background:#e0f7f3 }
+.vl-head h3 { color:#10384a; font-size:1.2rem; font-weight:750; letter-spacing:-.03em }
+.vl-head button { color:#164356; justify-content:center; width:44px; height:44px; border:1px solid #a3ceca; border-radius:50% }
+.vl-head button:hover { background:white }
+.vl-scene {
+  background-color:#e0f7f3;
+  background-image:radial-gradient(#5d9f9b42 1px, transparent 1.2px);
+  background-size:16px 16px; padding-bottom:.8rem;
+}
+.vl-scene svg { display:block; width:100%; max-width:30rem; margin:auto }
+.vl-scene text { font:650 16px system-ui,sans-serif }
+.vl-scene text:not([fill]) { fill:#183e52 }
+.vl-task { text-align:center; padding:1.35rem 1.6rem .55rem }
+.vl-task p { color:#143744; font-size:1rem; font-weight:600; line-height:1.45; text-wrap:pretty }
+.vl-task .vl-observation { font-size:.89rem; color:#116960; margin-bottom:.4rem }
+.vl-action,.vl-go { width:100%; justify-content:center; font-weight:700; min-height:48px }
+.vl-action { background:#095958; color:white; border-radius:.9rem; margin:1rem 0 .25rem; padding:.65rem }
+.vl-action:hover { background:#073940 }
+.vl-go { color:#0c625e; font-size:.91rem; margin-top:.25rem }
+.vl-go:hover { text-decoration:underline }
+.vl-options { gap:.45rem; margin:1rem 0 .4rem; align-items:stretch }
+.vl-options button {
+  flex:1; min-width:0; min-height:48px; padding:.4rem .2rem; font-size:.92rem;
+  font-weight:700; color:#174353; border-radius:.8rem; border:1px solid #87b4b6;
+}
+.vl-options button:hover { background:#e6f6f4 }
+.vl-options [data-result=right] { background:#ccf7e6; border-color:#008669; color:#00553e }
+.vl-options [data-result=wrong] { background:#ffe6dd; border-color:#be5946; color:#932a18 }
+.vl-task .vl-feedback { padding:.65rem; font-size:.9rem; font-weight:500; border-radius:.65rem; background:#e5f3f3 }
+#science-lab button:focus-visible { outline:3px solid #4185ff; outline-offset:2px }
+
+.vl-scene .vl-slide { filter:blur(6px) }
+.vl-scene .vl-knob { transform-origin:61px 127px }
+.vl-scene .vl-switch { transform:rotate(-30deg); transform-origin:181px 194px }
+.vl-current,.vl-light { opacity:0 }
+.vl-scene[data-active=true] .vl-slide { filter:none }
+.vl-scene[data-active=true] .vl-knob { transform:rotate(125deg) }
+.vl-scene[data-active=true] .vl-switch { transform:rotate(0) }
+.vl-scene[data-active=true] :is(.vl-light,.vl-current) { opacity:1 }
+.vl-scene[data-active=true] .vl-drop { opacity:0 }
+@keyframes vl-fall {
+  0% { opacity:1; transform:translateY(0) }
+  85% { opacity:1; transform:translateY(79px) }
+  100% { opacity:0; transform:translateY(86px) }
+}
+@keyframes vl-flow { to { stroke-dashoffset:-68 } }
+@media (prefers-reduced-motion:no-preference) {
+  #science-lab[data-lite=false] .vl-scene[data-active=true] {
+    & .vl-drop { animation:vl-fall .65s ease-in both }
+    & .vl-changed { transition:opacity .6s .51s,fill .6s .51s }
+    & .vl-slide { transition:filter .85s }
+    & .vl-knob { transition:transform .8s }
+    & .vl-switch { transition:transform .35s }
+    & .vl-light { transition:opacity .25s .32s }
+    & .vl-current { transition:opacity .05s .32s; animation:vl-flow 1.25s .32s linear 3 }
+  }
+}
+@media (max-width:850px) {
+  .vl-grid { grid-template-columns:minmax(0,1fr); gap:1.3rem; max-width:32rem }
+  .vl-copy { text-align:center }
+  .vl-tag,.vl-free { justify-content:center }
+  #vl-title { margin:.75rem 0; font-size:clamp(1.95rem,8.8vw,2.8rem) }
+  .vl-copy p { margin:auto; font-size:.96rem; line-height:1.45 }
+  .vl-subjects { grid-template-columns:repeat(3,minmax(0,1fr)); max-width:none; margin:1rem 0 .6rem; gap:.35rem }
+  .vl-subjects button { flex-direction:column; padding:.55rem 0; gap:.25rem; font-size:clamp(.79rem,3.5vw,.98rem); border-radius:.8rem }
+  .vl-subjects small,.vl-subjects svg:last-child { display:none }
+  .vl-free { font-size:.82rem }
+  .vl-head { padding:.5rem .9rem }
+  .vl-head h3 { font-size:1.07rem }
+  .vl-task { padding:1rem .8rem .25rem }
+  .vl-task p { font-size:.94rem }
+  .vl-options button { font-size:.84rem }
+  .vl-scene text { font-size:18px }
+}

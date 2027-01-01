@@ -203,18 +203,19 @@ function apiRequest(
 // ---------------------------------------------------------------------------
 // Code redemption state machine
 // ---------------------------------------------------------------------------
-// These redemption fixtures model active subscriptions in September 2026.
-// Keep timer callbacks real and restore the wall clock outside these suites.
+// These redemption fixtures model an active school year ending on 1 January 2027.
+// Keep the wall clock inside that year without replacing async timers.
 function useRedemptionClock() {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-09-08T12:00:00Z'));
+    vi.setSystemTime(new Date('2026-09-08T12:00:00.000Z'));
   });
   afterEach(() => { vi.useRealTimers(); });
 }
 
 describe('POST /api/schools/redeem-code', () => {
   useRedemptionClock();
+
   it('valid code under cap grants the seat, snapshots prior (free) entitlement, extends coverage', async () => {
     const { db, batchCalls, runs } = makeDb({ userRow: FREE_STUDENT, schoolByCode: SCHOOL });
     const res = await worker.fetch(
@@ -330,6 +331,18 @@ describe('POST /api/schools/redeem-code', () => {
     expect(batchCalls).toHaveLength(0);
   });
 
+  it('rejects redemption at the exact expiry instant without claiming a seat', async () => {
+    vi.setSystemTime(new Date(SCHOOL.seat_expires_at));
+    const { db, batchCalls, runs } = makeDb({ userRow: FREE_STUDENT, schoolByCode: SCHOOL });
+    const res = await worker.fetch(
+      apiRequest('/api/schools/redeem-code', 'POST', { code: SCHOOL.seat_code }, await authHeader()),
+      { DB: db, JWT_SECRET },
+    );
+    expect(res.status).toBe(410);
+    expect(batchCalls).toHaveLength(0);
+    expect(runs).toHaveLength(0);
+  });
+
   it('lapsed school package → 410', async () => {
     const { db, batchCalls } = makeDb({
       userRow: FREE_STUDENT,
@@ -373,6 +386,7 @@ describe('POST /api/schools/redeem-code', () => {
 // ---------------------------------------------------------------------------
 describe('conflict rule: individual sub vs school seat', () => {
   useRedemptionClock();
+
   it('individual paid student with LATER expiry keeps it — seat granted, tier untouched', async () => {
     const paid = {
       ...FREE_STUDENT,
