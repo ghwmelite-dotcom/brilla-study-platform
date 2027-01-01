@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { examPath, parentPath, practicePath, referral, shortUrl, type Topic } from '../../shared/revisionTopics'
+import { topics, topicPath, examPath, parentPath, practicePath, referral, shortUrl, type Topic } from '../../shared/revisionTopics'
 import { lessons, type Check } from './topicLessons'
 
 function Board({ id }: { id: Topic['id'] }) {
@@ -70,6 +70,14 @@ export function TopicArticle({ topic, search = '', interactive = false, onPracti
   topic: Topic, search?: string, interactive?: boolean, onPractice?: () => void
 }) {
   const lesson = lessons[topic.id]
+  const connections: Partial<Record<Topic['id'], [Topic['id'], string]>> = {
+    water: ['acids', 'What changes when the hydrogen ion concentration in water rises?'],
+    acids: ['enzymes', 'Switch from acidity to temperature. Why might an enzyme stay inactive after cooling?'],
+    speed: ['energy', 'How much kinetic energy does a falling object gain?'],
+    squares: ['remainders', 'Can you use a nearby multiple to find the remainder without long division?'],
+  }
+  const connection = connections[topic.id]
+  const next = connection && topics.find(t => t.id === connection[0])
   const ref = referral(search)
   return <main id="main-content" className="min-h-screen bg-slate-50 text-slate-900">
     <article className="mx-auto max-w-5xl px-5 pb-12 pt-5 sm:px-8">
@@ -114,6 +122,11 @@ export function TopicArticle({ topic, search = '', interactive = false, onPracti
           <a href={practicePath(topic, search)} onClick={onPractice} className="mt-4 inline-block rounded-xl bg-emerald-800 px-5 py-3 font-bold text-white hover:bg-emerald-900">Try {topic.exam === 'NSMQ' ? '10' : '5'} free questions</a>
           {topic.exam !== 'NSMQ' && <a href="/telegram/" className="mt-2 block py-3 font-bold text-sky-900 underline">Try the daily quiz on Telegram</a>}
         </div>
+        {connection && next && <aside className="mt-6">
+          <h2 className="text-xl font-bold">Try a related NSMQ question</h2>
+          <p className="mt-2">{connection[1]}</p>
+          <a href={topicPath(next) + ref} className="inline-flex min-h-12 items-center font-bold text-emerald-800 underline">{next.name}</a>
+        </aside>}
         <p className="mt-6 text-sm text-slate-700">{topic.video ? 'Further reading (PDF)' : 'Next lesson'} <a className="font-semibold text-emerald-800 underline" href={lesson.reading[1]}>{lesson.reading[0]}</a></p>
       </div>
     </article>

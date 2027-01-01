@@ -34,13 +34,20 @@ const pages:readonly (readonly [string,string,string,string,React.ReactNode])[]=
  <h2>A simple routine</h2><p>Alternate the two topics for six days. Each day, use the last five minutes to explain a mistake. On day seven, retest yourself on both. Print your plan using your browser’s print menu.</p><p><a href="/readiness">Choose a free practice check</a> or <a href="/study-minute">try the daily question</a>.</p></>]
 ] as const
 
-export function trustPages():SearchPage[]{
+export function trustPages(videos:Pick<SearchPage,'path'|'heading'>[]=[]):SearchPage[]{
+ const picks=['bece','wassce','nsmq'].flatMap(exam=>videos.filter(v=>v.path.startsWith('/revision/videos/'+exam+'-')).slice(-1))
  return pages.map(([path,name,heading,description,body])=>({
   path,heading,description,title:name+' | Brilla Prep',
   markup:renderToStaticMarkup(<main id="main-content" className="bpInfo" lang="en-GH">
    <nav><a href="/"><img width="36" height="36" alt="" src="/icons/icon-192x192.png"/>Brilla Prep</a><a href="/revision/videos/">Video lessons</a></nav>
    <header><small>BRILLA PREP &nbsp; / &nbsp; GHANA</small><h1>{heading}</h1><p>{description}</p></header>
-   <article>{body}</article><footer>{pages.filter(([href])=>href!==path).map(([href,label])=><a key={href} href={href}>{label}</a>)}</footer>
+   <article>{body}
+    {path==='/schools'&&picks.length>0&&<section>
+     <h2>Choose a question for your class</h2>
+     <p>Ask everyone to write down an answer before you reveal the working. Invite two learners to explain how they got there.</p>
+     <ul>{picks.map(v=><li key={v.path}><a href={v.path}>{v.heading}</a></li>)}</ul>
+    </section>}
+   </article><footer>{pages.filter(([href])=>href!==path).map(([href,label])=><a key={href} href={href}>{label}</a>)}</footer>
   </main>)
  }))
 }
