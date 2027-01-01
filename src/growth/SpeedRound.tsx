@@ -1,3 +1,4 @@
+import {ScienceFollowUps} from './ScienceFollowUps'
 import {TopicLinks} from './TopicLinks'
 import {Link} from 'react-router-dom'
 import {speedRound,plantRiddles} from '../../shared/searchPages'
@@ -26,6 +27,7 @@ export default function SpeedRound(){
           <Link className="mt-3 inline-block rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white" to={'/readiness?'+params}>Try 10 free {subject} questions</Link>
         </section>
       })}
+      <ScienceFollowUps/>
       <section id="science-riddles" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
         <h2 className="text-2xl font-bold">Science riddles on plant transport</h2>
         <p className="mt-2">Bonus round · Name each tissue and explain which clue gave it away.</p>

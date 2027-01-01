@@ -7,6 +7,7 @@ import {library, studioPages} from './studioPages'
 import {brandSummary} from '../shared/searchPages'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
+import {ScienceFollowUps} from '../src/growth/ScienceFollowUps'
 import {TopicArticle} from '../src/growth/TopicArticle'
 import {topicFor,topicPath,topics} from '../shared/revisionTopics'
 import type {Plugin} from 'vite'
@@ -36,6 +37,7 @@ function content(page:SearchPage,agriculture:boolean){
  }else if(page.path==='/nsmq'){
   body='<p>National Science and Maths Quiz practice for Ghana. Give yourself 10 seconds per question. Score one point for each correct answer, then check the reasoning.</p>'+
    speedRound.map(([subject,q,a])=>'<h2>'+subject+'</h2><p>'+esc(q)+'</p><details><summary>Show answer and reasoning</summary><p>'+esc(a)+'</p></details>'+practice('NSMQ',subject)).join('')+
+   renderToStaticMarkup(createElement(ScienceFollowUps))+
    '<section id="science-riddles"><h2>Science riddles on plant transport</h2><p>Bonus round · Name each tissue and explain which clue gave it away.</p>'+
    plantRiddles.map(([q,a],i)=>'<h3>Riddle '+(i+1)+'</h3><p>'+esc(q)+'</p><details><summary>Reveal answer '+(i+1)+'</summary><p>'+esc(a)+'</p></details>').join('')+'</section>'
  }else if(page.path==='/'||page.path==='/readiness'){
