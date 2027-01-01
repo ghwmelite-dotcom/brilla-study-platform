@@ -34,7 +34,7 @@ export function normalizeSubscriptionPlan(plan: SubscriptionPlanApiResponse): Su
 
   return {
     id: plan.id,
-    ...(plan.flexibleMonths === true ? { flexibleMonths: true } : {}),
+    ...(typeof plan.flexibleMonths === 'boolean' ? { flexibleMonths: plan.flexibleMonths } : {}),
     name: plan.name,
     description: plan.description,
     userType: plan.userType ?? (plan.id.includes('teacher') ? 'teacher' : 'student'),

@@ -714,7 +714,7 @@ describe('student prepayment and pickup',()=>{
     sqlite.exec(`UPDATE subscription_tiers SET price_monthly=50 WHERE id='tier_student_monthly';
       INSERT INTO subscription_tiers(id,ai_grading_quota,price_yearly,price_monthly) VALUES('tier_student_yearly',-1,480,NULL);
       INSERT INTO users(id,role) VALUES('staff','admin');`);
-    const env={DB:db,JWT_SECRET:'local-only',PAYSTACK_SECRET_KEY:'sk_test_mock',APP_URL:'https://example.org'};
+    const env={DB:db,JWT_SECRET:'local-only',PAYSTACK_SECRET_KEY:'sk_test_mock',PAYSTACK_WEBHOOK_SECRET:'sk_test_mock',APP_URL:'https://example.org'};
     const headers=async(userId:string)=>({Authorization:'Bearer '+await sign({userId},env.JWT_SECRET,'HS256')});
     const annual=months===12;
     const quotedPesewas=annual?48000:5000*months;

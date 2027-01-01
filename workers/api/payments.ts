@@ -1,3 +1,4 @@
+import { studentCheckoutReady } from './student-checkout';
 import { annualId, giftMinimum, isFlexibleTerm, monthlyId } from '../../shared/studentTerms';
 import { sponsorRoutes } from './sponsors';
 import { Hono } from 'hono';
@@ -24,6 +25,7 @@ import {
 
 // Types for Cloudflare bindings
 interface Env {
+  ENVIRONMENT?: string;
   DB: D1Database;
   JWT_SECRET: string;
   PAYSTACK_SECRET_KEY: string;
@@ -301,6 +303,9 @@ paymentsApp.post('/initialize', requireAuth, async (c) => {
 
     if ((prepaid || quotedPesewas !== undefined) && quotedPesewas !== amountInPesewas) {
       return c.json({ success: false, error: 'Prices changed. Refresh the plan and check the total.' }, 409);
+    }
+    if ((planId === monthlyId || planId === annualId) && !studentCheckoutReady(c.env)) {
+      return c.json({ success: false, error: 'Student checkout is temporarily unavailable.' }, 503);
     }
     // Generate unique reference
     const reference = generateReference('SUB');

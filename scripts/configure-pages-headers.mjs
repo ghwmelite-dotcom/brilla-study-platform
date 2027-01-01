@@ -1,3 +1,4 @@
+import { installGoogleTag } from './install-google-tag.mjs';
 import { readFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -82,7 +83,9 @@ async function main() {
     configuredUrl,
     deploymentTarget,
   );
-  if (output !== source) await writeFile(headersUrl, output, 'utf8');
+  const live = deploymentTarget === 'production' && (!process.env.CF_PAGES_BRANCH || process.env.CF_PAGES_BRANCH === 'main');
+  const headers = live ? await installGoogleTag(fileURLToPath(new URL('../dist/', import.meta.url)), output) : output;
+  if (headers !== source) await writeFile(headersUrl, headers, 'utf8');
   console.log(`Pages CSP API origin: ${apiOrigin}`);
 }
 
