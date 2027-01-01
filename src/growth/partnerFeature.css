@@ -1,0 +1,43 @@
+.partnerStory{--p-ink:#073b32;--p-teal:#00604b;--p-line:#b3caba;--p-cream:#fff8e7;--p-gold:#ffda52;--p-paper:#fff;--p-muted:#426158;--p-mint:#e9f6ee;background:var(--p-cream);color:var(--p-ink);position:relative;scroll-margin-top:84px}
+.partnerLayout{max-width:1192px;display:grid;grid-template-columns:1fr 1fr;gap:42px clamp(30px,5vw,84px);padding:clamp(48px,6vw,84px) 28px;margin:auto;align-items:center}
+.partnerLabel,.partnerLinks,.partnerLinks a,.partnerCount,.partnerTeacher,.partnerCalcTitle,.partnerReceipt p{display:flex;align-items:center}
+.partnerLabel{gap:10px;font-size:.86rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--p-teal)}
+.partnerStory h2{font-size:clamp(2.55rem,4.6vw,4.15rem);line-height:1.06;letter-spacing:-.055em;font-weight:850;margin:24px 0;color:inherit}
+.partnerStory h2 em{font-style:normal;white-space:nowrap;background:linear-gradient(transparent 65%,var(--p-gold) 65% 92%,transparent 92%)}
+.partnerCopy p{line-height:1.65;font-size:1.1rem;max-width:44ch}
+.partnerLinks{gap:10px 18px;flex-wrap:wrap;margin:30px 0 12px}
+.partnerLinks a{background:var(--p-ink);color:var(--p-paper);min-height:56px;justify-content:center;padding:14px 18px;gap:8px;border-radius:12px;font-weight:700}
+.partnerLinks a:hover{background:var(--p-teal)}
+.partnerLinks button,.partnerHelp a{color:var(--p-teal);font-weight:700;min-height:48px;text-decoration:underline;text-underline-offset:4px;display:inline-flex;align-items:center}
+.partnerCopy .partnerHelp{font-size:.94rem;color:var(--p-muted)}
+.partnerCalc{background:var(--p-paper);border:1px solid var(--p-line);border-radius:22px;position:relative;padding:32px;box-shadow:0 10px 0 #073b3210,0 12px 34px #073b320a;min-width:0}
+.partnerPrint{position:absolute;inset:0 0 auto;border-radius:22px 22px 0 0;overflow:hidden;height:12px;background:repeating-linear-gradient(120deg,var(--p-ink) 0 14px,var(--p-gold) 14px 24px,var(--p-teal) 24px 40px,#f49257 40px 48px)}
+.partnerCalcTitle,.partnerReceipt p{justify-content:space-between;gap:8px;flex-wrap:wrap}
+.partnerCalc h3{color:inherit;font-size:1.3rem;letter-spacing:-.025em;font-weight:750}
+.partnerCalcTitle span{font-weight:700;background:var(--p-mint);border-radius:30px;padding:5px 10px;font-size:.8rem}
+.partnerBilling{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0 14px}
+.partnerBilling button{padding:12px 8px;min-height:48px;font-size:.95rem;border:1px solid var(--p-line);border-radius:10px}
+.partnerBilling b{display:inline-block}
+.partnerBilling button[aria-pressed=true]{border-color:var(--p-teal);box-shadow:inset 0 0 0 1px var(--p-teal);background:var(--p-mint)}
+.partnerCount label{margin-right:auto;font-weight:650}
+.partnerCount output{font-variant-numeric:tabular-nums;min-width:46px;text-align:center;font-size:1.1rem;font-weight:750}
+.partnerCount button{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:var(--p-mint);color:var(--p-teal)}
+.partnerCount button:disabled{opacity:.5}
+.partnerStory input{accent-color:var(--p-teal);cursor:pointer}
+.partnerStory input[type=range]{display:block;width:100%;height:40px}
+.partnerTeacher{min-height:48px;cursor:pointer;gap:10px;font-size:.94rem}
+.partnerTeacher input{width:19px;height:19px;flex:none}
+.partnerReceipt{background:var(--p-ink);color:var(--p-paper);padding:18px 22px;border-radius:14px;margin:10px 0 15px;font-size:.94rem}
+.partnerReceipt strong{display:block;font-size:clamp(1.85rem,3vw,2.7rem);font-weight:800;color:var(--p-gold);line-height:1.3;letter-spacing:-.04em;overflow-wrap:anywhere}
+.partnerReceipt p{margin-top:10px;padding-top:10px;border-top:1px dashed #ffffff70}
+.partnerTerms{font-size:.875rem;line-height:1.55;color:var(--p-muted)}
+.partnerLadder{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--p-line);background:var(--p-paper);border-radius:16px;overflow:hidden}
+.partnerLadder>div{display:grid;gap:2px;padding:18px 22px;position:relative;font-weight:650}
+.partnerLadder>div+div{border-left:1px solid var(--p-line)}
+.partnerLadder>div[data-active=true]{background:var(--p-gold)}
+.partnerLadder b{font-size:1.75rem;letter-spacing:-.03em}
+.partnerLadder small{font-weight:500;font-size:.86rem}
+.partnerLadder svg{position:absolute;right:14px;top:14px;width:22px;color:var(--p-teal)}
+.partnerStory :focus-visible{outline:3px solid var(--p-teal);outline-offset:4px}
+@media(max-width:900px){.partnerLayout{grid-template-columns:minmax(0,1fr);max-width:620px;gap:26px;padding-inline:18px}.partnerLadder{grid-template-columns:1fr}.partnerLadder>div{grid-template-columns:1fr auto;align-items:center;padding:12px 20px}.partnerLadder b{grid-column:2;grid-row:1/3;font-size:1.4rem}.partnerLadder>div+div{border-left:0;border-top:1px solid var(--p-line)}.partnerLadder svg{display:none}.partnerCalc{padding:30px 18px 18px}}
+@media(max-width:460px){.partnerStory h2{font-size:clamp(2rem,9.3vw,2.65rem)}.partnerLinks a,.partnerLinks button{width:100%;justify-content:center;font-size:.94rem}.partnerLinks{gap:4px;margin-bottom:0}.partnerCopy .partnerHelp{text-align:center}.partnerCount label,.partnerTeacher{font-size:.875rem}.partnerReceipt{padding:14px}.partnerBilling b{display:block}.partnerCalcTitle span{display:none}.partnerCopy p{font-size:1rem}}

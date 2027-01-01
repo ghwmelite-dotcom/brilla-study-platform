@@ -160,6 +160,12 @@ if(live){
  const env={ASSETS:{fetch:()=>new Response(null,{status:204})}}
  const handle=(path,method='GET',host='https://www.brillaprep.org')=>worker.fetch(new Request(host+path,{method}),env)
  assert(routes.include.includes('/google-measure'))
+ assert(routes.include.includes('/ref/*'))
+ const invite=await handle('/ref/test01/?next=ignored','GET',origin)
+ assert.equal(invite.status,302)
+ assert.equal(invite.headers.get('Location'),'https://brilla-api.ghwmelite.workers.dev/api/affiliates/ref/TEST01')
+ assert.equal((await handle('/ref/test01','POST')).status,204)
+ assert.equal((await handle('/ref/bad')).status,204)
  const measurement=await handle('/google-measure','GET',origin)
  assert.equal(measurement.headers.get('x-robots-tag'),'noindex, nofollow')
  assert.match(measurement.headers.get('content-security-policy'),/frame-ancestors 'self'/)

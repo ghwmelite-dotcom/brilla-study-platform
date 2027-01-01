@@ -1,3 +1,4 @@
+import { PartnerActivity } from '@/components/affiliate/PartnerActivity';
 import { AFFILIATE_CONFIG, commissionRange, formatRefRange } from '@/config/landing';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -43,7 +44,8 @@ export default function Affiliate() {
     challenges,
     leaderboard,
     schoolLeaderboard,
-    isAffiliate,
+    isAffiliate: enrolled,
+    reset,
     fetchProfile,
     fetchDashboard,
     fetchReferrals,
@@ -56,6 +58,7 @@ export default function Affiliate() {
     updateMobileMoneyDetails,
   } = useAffiliateStore();
 
+  const isAffiliate = enrolled && isAuthenticated && !!user && profile?.userId === user.id;
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const [copied, setCopied] = useState(false);
   const [leaderboardType, setLeaderboardType] = useState<'individual' | 'school'>('individual');
@@ -71,7 +74,8 @@ export default function Affiliate() {
     if (isAuthenticated) {
       fetchProfile();
     }
-  }, [isAuthenticated, fetchProfile]);
+    return () => reset?.();
+  }, [isAuthenticated, user?.id, fetchProfile, reset]);
 
   useEffect(() => {
     if (isAffiliate) {
@@ -468,7 +472,7 @@ export default function Affiliate() {
                 <span className="text-sm">Conversions</span>
               </div>
               <p className="text-2xl font-bold text-neutral-900">{dashboard.stats.successfulConversions}</p>
-              <p className="text-xs text-neutral-500">{dashboard.stats.conversionRate}% rate</p>
+              <p className="text-xs text-neutral-500">{dashboard.stats.conversionsThisMonth} this month · {dashboard.stats.conversionRate}% lifetime</p>
             </div>
 
             <div className="bg-white rounded-xl p-4 border border-neutral-200">
@@ -490,11 +494,16 @@ export default function Affiliate() {
                 onClick={() => setActiveTab('earnings')}
                 className="text-xs text-primary hover:underline"
               >
-                Withdraw
+                View balance
               </button>
             </div>
           </div>
         )}
+
+        {dashboard?.activity && <PartnerActivity days={dashboard.activity} />}
+        {!dashboard?.activity && <div role="status" className="mb-5">
+          Activity report unavailable or loading. <button className="underline py-3" onClick={() => void fetchDashboard()}>Refresh report</button>
+        </div>}
 
         {/* Tabs */}
         <div className="bg-white rounded-xl border border-neutral-200 mb-8">
@@ -930,12 +939,10 @@ export default function Affiliate() {
                       </div>
 
                       <button
-                        disabled={profile.stats.availableEarnings < 100}
+                        disabled
                         className="w-full bg-primary text-white py-3 rounded-xl font-medium hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        {profile.stats.availableEarnings < 100
-                          ? 'Minimum withdrawal: 100 GHS'
-                          : `Withdraw ${profile.stats.availableEarnings} GHS`}
+                        Withdrawals on hold
                       </button>
                     </div>
                   ) : (
