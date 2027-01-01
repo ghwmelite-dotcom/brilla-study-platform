@@ -122,6 +122,15 @@ export function structured(page:SearchPage){
       inLanguage:'en-GH',isAccessibleForFree:true,teaches:practical.skills,learningResourceType:'Worked examples',
       author:{'@id':home+'#org','@type':'EducationalOrganization',name:brand.name,url:home}})
   }else if(page.lessons){
+    if(page.path.startsWith('/formulas/')){
+      crumbs.push(['Revision Hub',origin+'/revision/'])
+      if(page.path!=='/formulas/'){
+        crumbs.push(['Formula Bank',origin+'/formulas/'])
+        graph.push({'@type':'LearningResource',name:page.heading,url,inLanguage:'en-GH',isAccessibleForFree:true,
+          learningResourceType:'Formula sheet',teaches:page.lessons.map(item=>item.name),
+          encoding:{'@type':'MediaObject',encodingFormat:'application/pdf',contentUrl:origin+'/sheets/'+page.path.split('/')[2]+'.pdf'}})
+      }
+    }
     graph.push({'@type':'ItemList','@id':entity,name:page.heading,numberOfItems:page.lessons.length,
       itemListElement:page.lessons.map((item,i)=>({'@type':'ListItem',position:i+1,name:item.name,url:origin+item.path}))})
   }else if(page.videoLinks){

@@ -1,3 +1,4 @@
+import { referral as studyReferral } from '../../shared/revisionTopics';
 import { StudyTerm, CalculatorWelcome } from '@/growth/StudyTerm';
 import { PartnerFeature } from '../growth/PartnerFeature';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
@@ -1106,6 +1107,9 @@ export function LandingPage({ onLabIntent, firstVisit=false }: { onLabIntent?: (
           <div className="mt-3 flex flex-wrap justify-center gap-x-6">
             <a href="#telegram" className="inline-flex min-h-12 items-center gap-2 font-semibold text-sky-200 underline underline-offset-4 hover:text-white">
               <MessageCircle size={18} aria-hidden />Try a Telegram quiz
+            </a>
+            <a href={'/formulas/'+studyReferral(window.location.search)} className="inline-flex min-h-12 items-center gap-2 font-semibold text-amber-200 underline underline-offset-4 hover:text-white">
+              <BookOpen size={18} aria-hidden />Explore the Formula Bank
             </a>
             <a href="#science-lab" className="inline-flex min-h-12 items-center gap-2 font-semibold text-teal-200 underline underline-offset-4 hover:text-white">
               <FlaskConical size={18} aria-hidden />Try a free experiment
@@ -4004,6 +4008,8 @@ export function LandingPage({ onLabIntent, firstVisit=false }: { onLabIntent?: (
               <h3 className="font-semibold text-white text-sm sm:text-base mb-3 sm:mb-4">Exams & More</h3>
               <ul className="space-y-2 sm:space-y-3 text-white/50 text-sm sm:text-base">
                 {challenges&&!!warsDay(ghToday())&&<li><Link className="inline-flex min-h-12 items-center font-bold text-amber-300" to="/school-wars">Brilla School Wars</Link></li>}
+                <li><a href={'/revision/'+studyReferral(window.location.search)} className="text-white/80 hover:text-white">Revision Hub</a></li>
+                <li><a href={'/formulas/'+studyReferral(window.location.search)} className="text-white/80 hover:text-white">Formula Bank and PDFs</a></li>
                 <li><a href="/revision/videos/" className="text-white/80 hover:text-white">Video revision lessons</a></li>
                 <li><Link to="/nsmq" className="text-white/80 hover:text-white">NSMQ practice questions</Link></li>
                 <li><Link to="/wassce-2027" className="text-white/80 hover:text-white">WASSCE 2027 revision</Link></li>

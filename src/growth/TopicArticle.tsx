@@ -122,6 +122,7 @@ export function TopicArticle({ topic, search = '', interactive = false, onPracti
           <a href={practicePath(topic, search)} onClick={onPractice} className="mt-4 inline-block rounded-xl bg-emerald-800 px-5 py-3 font-bold text-white hover:bg-emerald-900">Try {topic.exam === 'NSMQ' ? '10' : '5'} free questions</a>
           {topic.exam !== 'NSMQ' && <a href="/telegram/" className="mt-2 block py-3 font-bold text-sky-900 underline">Try the daily quiz on Telegram</a>}
         </div>
+        <a href={(['Physics','Chemistry','Biology','Mathematics'].includes(topic.subject)?'/formulas/'+topic.subject.toLowerCase()+'/':'/revision/')+ref} className="inline-flex min-h-12 items-center font-bold text-emerald-800 underline">More revision resources</a>
         {connection && next && <aside className="mt-6">
           <h2 className="text-xl font-bold">Try a related NSMQ question</h2>
           <p className="mt-2">{connection[1]}</p>
