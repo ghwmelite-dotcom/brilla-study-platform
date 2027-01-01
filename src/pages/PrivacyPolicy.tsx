@@ -74,7 +74,7 @@ export default function PrivacyPolicy() {
     }
   };
 
-  const lastUpdated = new Date('2026-08-29').toLocaleDateString('en-US', {
+  const lastUpdated = new Date('2027-01-01').toLocaleDateString('en-US', {
     month: 'long',
     day: 'numeric',
     year: 'numeric'
@@ -523,6 +523,13 @@ export default function PrivacyPolicy() {
                     />
                   </div>
 
+                  <p>
+                    On public study and information pages, we use Google Analytics through Google Tag Manager
+                    to measure page views without Google Analytics cookies. We send the public page path and
+                    referring website, excluding query strings and form entries. Google receives network and
+                    browser information when your device connects. Advertising features are disabled.
+                    We exclude account, sign-in and payment pages from this measurement.
+                  </p>
                   <p>
                     You can manage cookie preferences through your browser settings. Note that disabling certain
                     cookies may affect the functionality of our platform.

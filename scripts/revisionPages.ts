@@ -131,12 +131,20 @@ export function revisionPages():Plugin{
   const rewrites:string[]=[]
   if(production){
    const allowed=pages.map(p=>p.path)
-   const include=[...allowed.filter(p=>!p.startsWith('/revision/')),'/revision/*']
+   const include=[...allowed.filter(p=>!p.startsWith('/revision/')),'/revision/*','/google-measure']
    write('_routes.json',JSON.stringify({version:1,include,exclude:[]}))
    write('_worker.js',`const paths=new Set(${JSON.stringify(allowed)})
 export default {
  fetch(request,env){
   const url=new URL(request.url)
+  if(url.pathname==='/google-measure'){
+   // This document has no forms, user data, app bundle or history changes.
+   return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Brilla Prep</title></head><body id="measurement"></body></html>',{headers:{
+    'Content-Type':'text/html; charset=utf-8','X-Robots-Tag':'noindex, nofollow','Cache-Control':'no-store',
+    'X-Frame-Options':'SAMEORIGIN','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
+    'Content-Security-Policy':"default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; script-src https://www.googletagmanager.com; connect-src https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; img-src https://www.googletagmanager.com https://*.google-analytics.com"
+   }})
+  }
   if(url.hostname==='www.brillaprep.org' && ['GET','HEAD'].includes(request.method) && paths.has(url.pathname)
    && !['code','state','access_token','token','trxref','reference'].some(k=>url.searchParams.has(k))){
    url.host='brillaprep.org'
