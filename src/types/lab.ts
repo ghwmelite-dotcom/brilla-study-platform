@@ -92,6 +92,9 @@ export interface StepProgress {
 }
 
 export interface Measurement {
+  label?: string;
+  /** Local graph data for ungraded physics practice. */
+  trial?: { x: number; y: number; settings: number[]; detail: string };
   id: string;
   apparatusId: string;
   value: number;

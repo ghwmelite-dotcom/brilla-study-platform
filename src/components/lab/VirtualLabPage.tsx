@@ -1,7 +1,9 @@
+import { isLab } from './physics/models';
 import { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   FlaskConical,
+  Atom,
   Beaker,
   Microscope,
   Search,
@@ -20,7 +22,7 @@ import type { Experiment } from '@/types';
 // Subject filter options
 const subjectFilters = [
   { value: 'all', label: 'All Subjects', icon: FlaskConical },
-  { value: 'subj_wassce_physics', label: 'Physics', icon: Beaker },
+  { value: 'subj_wassce_physics', label: 'Physics', icon: Atom },
   { value: 'subj_wassce_chemistry', label: 'Chemistry', icon: FlaskConical },
   { value: 'subj_wassce_biology', label: 'Biology', icon: Microscope },
 ];
@@ -36,7 +38,7 @@ const difficultyOptions = [
 // Simulation type options
 const simTypeOptions = [
   { value: 'all', label: 'All Types' },
-  { value: 'phet', label: 'PhET Simulations' },
+  { value: 'phet', label: 'Interactive bench + PhET' },
   { value: 'custom', label: 'Custom Labs' },
 ];
 
@@ -146,7 +148,7 @@ export function VirtualLabPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap gap-2 items-center justify-between">
         <div>
           <h1 className="text-2xl font-display font-bold text-neutral-900">
             Virtual Laboratory
@@ -159,14 +161,18 @@ export function VirtualLabPage() {
           <Button
             variant={viewMode === 'grid' ? 'primary' : 'ghost'}
             size="sm"
-            onClick={() => setViewMode('grid')}
+            aria-label="Show grid view"
+              aria-pressed={viewMode === 'grid'}
+              onClick={() => setViewMode('grid')}
           >
             <LayoutGrid className="w-4 h-4" />
           </Button>
           <Button
             variant={viewMode === 'list' ? 'primary' : 'ghost'}
             size="sm"
-            onClick={() => setViewMode('list')}
+            aria-label="Show list view"
+              aria-pressed={viewMode === 'list'}
+              onClick={() => setViewMode('list')}
           >
             <List className="w-4 h-4" />
           </Button>
@@ -174,14 +180,14 @@ export function VirtualLabPage() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
         {[
           { label: 'Total Experiments', value: experimentStats.total, color: 'bg-primary' },
           { label: 'Physics', value: experimentStats.physics, color: 'bg-purple-500' },
           { label: 'Chemistry', value: experimentStats.chemistry, color: 'bg-green-500' },
           { label: 'Biology', value: experimentStats.biology, color: 'bg-amber-500' },
         ].map((stat, idx) => (
-          <Card key={idx} className="p-4">
+          <Card key={idx} className="p-2 sm:p-4">
             <div className="flex items-center gap-3">
               <div className={cn('w-10 h-10 rounded-lg flex items-center justify-center text-white', stat.color)}>
                 <FlaskConical className="w-5 h-5" />
@@ -223,18 +229,18 @@ export function VirtualLabPage() {
               className="pl-10"
             />
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <Select
               options={difficultyOptions}
               value={difficultyFilter}
               onChange={(e) => setDifficultyFilter(e.target.value)}
-              className="w-40"
+              aria-label="Difficulty" className="w-full sm:w-40"
             />
             <Select
               options={simTypeOptions}
               value={simTypeFilter}
               onChange={(e) => setSimTypeFilter(e.target.value)}
-              className="w-44"
+              aria-label="Experiment type" className="w-full sm:w-56"
             />
           </div>
         </div>
@@ -265,6 +271,7 @@ export function VirtualLabPage() {
       <ExperimentList
         experiments={filteredExperiments}
         onStartExperiment={handleStartExperiment}
+        view={viewMode}
       />
 
       {/* Mode Selection Modal */}
@@ -292,6 +299,11 @@ export function VirtualLabPage() {
               <strong>{experimentForModal.name}</strong>
             </p>
 
+            {isLab(experimentForModal.slug) && (
+              <p className="mb-4 rounded-lg bg-teal-50 p-3 text-sm text-teal-900">
+                Use the Brilla bench to adjust equipment, record readings and plot your graph. You can also switch to PhET.
+              </p>
+            )}
             {startError && (
               <div role="alert" className="mb-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm">
                 {startError === 'Too many requests. Please slow down.'

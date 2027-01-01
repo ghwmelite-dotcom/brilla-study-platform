@@ -155,6 +155,24 @@ describe('Lab results UI', () => {
     expect(buttonLabels.some((label) => label.includes('Submit'))).toBe(false);
   });
 
+  it('records a circuit trial into practice data and keeps it when switching benches', async () => {
+    useLabStore.setState({
+      currentExperiment: phet, currentSession: makeSession(phet), mode: 'guided',
+      stepCompletionStatus: phet.procedure.map(() => false),
+    });
+    await render(<LabWorkspace onExit={() => {}} />);
+    const button = (label: string) => [...container.querySelectorAll('button')]
+      .find(b => b.textContent?.includes(label))!;
+    expect(button('Record reading').disabled).toBe(true);
+    await act(async () => button('Close switch').click());
+    await act(async () => button('Record reading').click());
+    expect(useLabStore.getState().measurements[0].trial).toMatchObject({ x: 0.4, y: 6, settings: [6,15] });
+    await act(async () => button('Switch to PhET').click());
+    await act(async () => button('Return to Brilla bench').click());
+    expect(button('Show graph').textContent).toContain('1');
+    expect(button('Recorded').disabled).toBe(true);
+  });
+
   it('locks premium experiments for free users and opens them for premium users', async () => {
     const premiumExperiment: Experiment = { ...titration, isPremium: true };
 
