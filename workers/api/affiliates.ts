@@ -175,6 +175,7 @@ affiliatesApp.get('/profile', requireAuth, async (c) => {
     const profile = await c.env.DB.prepare(`
       SELECT
         ap.*,
+        (SELECT COUNT(*) FROM affiliate_referrals r WHERE r.affiliate_id=ap.id) AS attributed_signups,
         u.name, u.email, u.role, u.school_name, u.affiliate_xp,
         at.name as tier_name, at.title as tier_title,
         at.commission_rate, at.badge_icon, at.badge_color,
@@ -210,8 +211,8 @@ affiliatesApp.get('/profile', requireAuth, async (c) => {
     }
 
     // Calculate conversion rate
-    const conversionRate = (profile.total_referrals as number) > 0
-      ? ((profile.successful_conversions as number) / (profile.total_referrals as number)) * 100
+    const conversionRate = (profile.attributed_signups as number) > 0
+      ? ((profile.successful_conversions as number) / (profile.attributed_signups as number)) * 100
       : 0;
 
     return c.json({
@@ -231,7 +232,7 @@ affiliatesApp.get('/profile', requireAuth, async (c) => {
           perks: JSON.parse((profile.perks as string) || '[]'),
         },
         stats: {
-          totalReferrals: profile.total_referrals,
+          totalReferrals: profile.attributed_signups,
           successfulConversions: profile.successful_conversions,
           effectiveReferrals,
           totalClicks: profile.total_clicks,
@@ -272,7 +273,8 @@ affiliatesApp.get('/dashboard', requireAuth, async (c) => {
     const summaryOnly = c.req.query('summary') === '1';
 
     const profile = await c.env.DB.prepare(`
-      SELECT ap.*, u.role, u.school_name
+      SELECT ap.*, u.role, u.school_name,
+        (SELECT COUNT(*) FROM affiliate_referrals r WHERE r.affiliate_id=ap.id) AS attributed_signups
       FROM affiliate_profiles ap
       JOIN users u ON ap.user_id = u.id
       WHERE ap.user_id = ? AND ap.is_active = 1
@@ -369,7 +371,7 @@ affiliatesApp.get('/dashboard', requireAuth, async (c) => {
       data: {
         ...(summaryOnly ? {} : { activity: await partnerActivity(c.env.DB, String(profile.id)) }),
         stats: {
-          totalReferrals: profile.total_referrals,
+          totalReferrals: profile.attributed_signups,
           referralsThisMonth: monthStats?.referrals_this_month || 0,
           conversionsThisMonth: monthStats?.conversions_this_month || 0,
           successfulConversions: profile.successful_conversions,
@@ -379,8 +381,8 @@ affiliatesApp.get('/dashboard', requireAuth, async (c) => {
           totalEarnings: profile.total_earnings,
           pendingEarnings: profile.pending_earnings,
           availableEarnings: profile.available_earnings,
-          conversionRate: (profile.total_referrals as number) > 0
-            ? Math.round(((profile.successful_conversions as number) / (profile.total_referrals as number)) * 1000) / 10
+          conversionRate: (profile.attributed_signups as number) > 0
+            ? Math.round(((profile.successful_conversions as number) / (profile.attributed_signups as number)) * 1000) / 10
             : 0,
         },
         ranking: {
@@ -649,7 +651,7 @@ affiliatesApp.get('/leaderboard/schools', async (c) => {
       SELECT
         u.school_name,
         COUNT(DISTINCT ap.id) as total_affiliates,
-        SUM(ap.total_referrals) as total_referrals,
+        SUM((SELECT COUNT(*) FROM affiliate_referrals r WHERE r.affiliate_id=ap.id)) as total_referrals,
         SUM(ap.successful_conversions) as total_conversions,
         SUM(ap.total_earnings) as total_earnings
       FROM affiliate_profiles ap

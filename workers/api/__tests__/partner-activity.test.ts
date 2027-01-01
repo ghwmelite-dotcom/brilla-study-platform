@@ -11,7 +11,7 @@ it('attributes events separately, scopes to the signed-in owner and reconciles m
  CREATE TABLE users(id, name, role, school_name, avatar_url, status, is_active, session_version);
  INSERT INTO users VALUES ('me','Partner','student',NULL,NULL,'approved',1,0);
  CREATE TABLE affiliate_profiles(id,user_id,is_active,successful_conversions,total_referrals,tier_id,referral_code);
- INSERT INTO affiliate_profiles VALUES ('a','me',1,2,4,'s','CODE001'),('b','other',1,3,3,'s','OTHER01');
+ INSERT INTO affiliate_profiles VALUES ('a','me',1,2,5,'s','CODE001'),('b','other',1,3,3,'s','OTHER01');
  CREATE TABLE affiliate_tiers(id);
  CREATE TABLE affiliate_campaigns(is_active,start_date,end_date);
  CREATE TABLE affiliate_clicks(affiliate_id,clicked_at);
@@ -49,7 +49,7 @@ it('attributes events separately, scopes to the signed-in owner and reconciles m
  expect(res.status).toBe(200)
  expect(res.headers.get('Cache-Control')).toContain('no-store')
  const {data}=await res.json() as {data:{stats:unknown;activity:Awaited<ReturnType<typeof partnerActivity>>}}
- expect(data.stats).toMatchObject({referralsThisMonth:3, conversionsThisMonth:2, earningsThisMonth:12.34})
+ expect(data.stats).toMatchObject({totalReferrals:4, conversionRate:50, referralsThisMonth:3, conversionsThisMonth:2, earningsThisMonth:12.34})
  expect(data.activity).toHaveLength(14)
  expect(data.activity[0].clicks).toBe(1)
  expect(data.activity.reduce((n,r)=>n+r.clicks,0)).toBe(2)
