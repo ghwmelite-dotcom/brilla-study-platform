@@ -1,4 +1,4 @@
-import {examPath, parentPath, shortUrl, topicFor, topicPath, topics} from './revisionTopics'
+import {examPath, parentPath, shortUrl, topicFor, topicPath, visibleTopics} from './revisionTopics'
 import {guides} from './guides'
 
 export const origin = 'https://brillaprep.org'
@@ -15,6 +15,8 @@ export const examLinks = [
 export const followUps: Record<string, [string, string, string]> = {
   'bece-mathematics': ['A bag costs GH₵60 after a 25% discount. What was its original price?', 'GH₵80. The sale price represents 75% of the original. Divide 60 by 0.75. Check by subtracting a quarter of 80 from 80.', 'Identify the starting amount before multiplying by a percentage.'],
   'bece-english-language': ['“Yaw packed his boots because it had rained all night.” What caused Yaw to pack the boots?', 'The overnight rain. Here “because” introduces a cause. In the first sentence “so” introduces a purpose.', 'Underline the words in the passage that support your answer.'],
+  'bece-computing': ['Cells D2 to D6 contain the daily counts 4, 7, 5, 9 and 6. How could you display the highest count in D7?', 'Enter =MAX(D2:D6) in D7. The largest value is 9. It is in D5, the fourth cell of the range. MAX returns the value, while D5 is its address.', 'Read the column and row first. Check which cells the formula includes.'],
+  'bece-social-studies': ['The map key uses a triangle for a school and a circle for a clinic. A circle lies directly below a triangle on a north-up map. Where is the clinic relative to the school?', 'South of the school. Use the key to locate the clinic, then start at the school and follow the direction towards the circle. Down the page is south on this map.', 'Use the key to identify landmarks and the north arrow to work out directions.'],
   'bece-integrated-science': ['Two identical wet towels hang indoors. One is folded and the other is spread out. Which dries first under the same conditions?', 'The spread towel. Its larger exposed surface lets more water molecules escape into the air each second.', 'Change one condition at a time when comparing evaporation rates.'],
   'wassce-mathematics': ['Solve x² + x − 12 = 0.', 'The factors are (x + 4)(x − 3). The roots are −4 and 3. Substituting −4 gives 16 − 4 − 12 = 0.', 'The middle coefficient is the sum of the two numbers in the brackets. Check the signs before writing the roots.'],
   'wassce-english-language': ['Choose the verb in “The list of candidates (is / are) ready.”', 'Use “is”. The subject is “list”. Remove “of candidates” temporarily to hear the agreement.', 'Find the head of the subject before choosing the verb.'],
@@ -24,6 +26,14 @@ export const followUps: Record<string, [string, string, string]> = {
   'wassce-chemistry': ['Balance Al + O₂ → Al₂O₃.', '4Al + 3O₂ → 2Al₂O₃. Six oxygen atoms on each side require three oxygen molecules and two units of aluminium oxide. Now count the four aluminium atoms.', 'Change coefficients only. A different subscript would change the substance.'],
   'wassce-agricultural-science': ['If fixed costs are GH₵250 and there are no other costs, what is the net profit?', 'GH₵350. Subtract the fixed costs from the gross margin of GH₵600.', 'Separate variable costs from fixed costs before calculating the margin.'],
 }
+
+export const changesOfState = {
+  heading: 'Changes of state in everyday life',
+  question: 'Water droplets appear outside a sealed cold bottle. Where did the droplets come from?',
+  answer: 'The water comes from the surrounding air. Air beside the bottle cools to its dew point, and water vapour condenses on the surface. The droplets can form even when the bottle is sealed.',
+  exercise: 'What change of state makes a wet shirt dry in the breeze?',
+  solution: 'Evaporation. Liquid water leaves the fabric as water vapour. Condensation reverses this change, turning water vapour into liquid droplets.',
+} as const
 
 export const plantRiddles = [
   ['I am a plant tissue. My mature conducting cells are dead. I move water from roots towards leaves. What am I?', 'Xylem. Its hollow conducting elements form a pathway for water and dissolved minerals. The clue about dead conducting cells rules out phloem sieve tubes.'],
@@ -77,9 +87,11 @@ export function searchPages(includeAgriculture:boolean):SearchPage[]{
   const revision=visibleGuides(includeAgriculture).map(g=>({
     path:g.path,title:(g.title==='WASSCE Mathematics'?'WASSCE Core Maths':g.title)+' Practice Questions & Answers | Brilla Prep',
     heading:(g.title==='WASSCE Mathematics'?'WASSCE Core Maths':g.title)+' practice questions and answers',
-    description:'Practise '+g.title+' with two worked examples. '+followUps[g.slug][2]
+    description:g.slug==='bece-integrated-science'
+      ? 'Practise BECE Integrated Science with worked questions about evaporation, condensation and drying. Compare changes of state and try five free questions.'
+      : 'Practise '+g.title+' with two worked examples. '+followUps[g.slug][2]
   }))
-  const lessons=topics.map(t=>({
+  const lessons=visibleTopics(includeAgriculture).map(t=>({
     path:topicPath(t), title:t.title+' | Brilla Prep', heading:t.heading, description:t.description,
   }))
   return [...base,...revision,...lessons]

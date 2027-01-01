@@ -9,9 +9,9 @@ import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {ScienceFollowUps} from '../src/growth/ScienceFollowUps'
 import {TopicArticle} from '../src/growth/TopicArticle'
-import {topicFor,topicPath,topics} from '../shared/revisionTopics'
+import {topicFor,topicPath,visibleTopics} from '../shared/revisionTopics'
 import type {Plugin} from 'vite'
-import {examLinks,followUps,origin,searchPages,plantRiddles,speedRound,studyPlans,structured,visibleGuides,type SearchPage} from '../shared/searchPages'
+import {changesOfState,examLinks,followUps,origin,searchPages,plantRiddles,speedRound,studyPlans,structured,visibleGuides,type SearchPage} from '../shared/searchPages'
 
 const esc=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const link=(path:string,name:string)=>'<a href="'+esc(path)+'">'+esc(name)+'</a>'
@@ -30,7 +30,14 @@ function content(page:SearchPage,agriculture:boolean){
  if(guide){
   const [question,answer,tip]=followUps[guide.slug]
   body='<h2>'+esc(guide.question)+'</h2><p>'+esc(guide.answer)+' '+esc(guide.reason)+'</p><p>'+esc(tip)+'</p>'+
-    '<h2>'+esc(question)+'</h2><p>'+esc(answer)+'</p>'+practice(guide.exam,guide.subject,true)+related(guide.exam)
+    '<h2>'+esc(question)+'</h2><p>'+esc(answer)+'</p>'
+  if(guide.slug==='bece-integrated-science'){
+    const c=changesOfState
+    body+='<section id="changes-of-state"><h2>'+esc(c.heading)+'</h2><h3>'+esc(c.question)+'</h3>'+
+      '<details><summary>Explain the droplets</summary><p>'+esc(c.answer)+'</p></details><h3>'+esc(c.exercise)+'</h3>'+
+      '<details><summary>Check the change of state</summary><p>'+esc(c.solution)+'</p></details></section>'
+  }
+  body+=practice(guide.exam,guide.subject,true)+related(guide.exam)
  }else if(page.path==='/telegram/'){
   body+='<h2>Try a question in chat</h2><p>'+link('https://t.me/BrillaPrepCommunityBot','Open Brilla Prep on Telegram')+
     ' and tap Start. Send /quiz, choose A, B or C and check the explanation.</p><p>Send /study to open Study Minute or '+link('/study-minute','practise on the web')+'.</p>'
@@ -57,7 +64,7 @@ function content(page:SearchPage,agriculture:boolean){
   }
   body+='<p>The window start may differ from your first paper. Check individual paper dates with your school.</p>'
  }
- const lessons=topics.filter(t=>guide?t.guide===guide.slug:
+ const lessons=visibleTopics(agriculture).filter(t=>guide?t.guide===guide.slug:
    page.path==='/nsmq'?t.exam==='NSMQ':t.exam!=='NSMQ'&&(page.path==='/exam-timetable'||page.path==='/'+t.exam.toLowerCase()+'-2027'))
  if(lessons.length)body+='<nav><h2>Worked examples and practice</h2>'+lessons.map(t=>link(topicPath(t),t.name)).join(' | ')+'</nav>'
  return '<main id="main-content" class="search-copy">'+link('/','Brilla Prep')+'<h1>'+esc(page.heading)+'</h1>'+body+nav+'</main>'

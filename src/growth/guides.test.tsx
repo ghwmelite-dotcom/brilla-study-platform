@@ -15,7 +15,8 @@ vi.mock('./Visit',()=>({track:vi.fn()}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?:boolean}).IS_REACT_ACT_ENVIRONMENT=true;
 
 it('connects unique guides to five graded questions with explanations',()=>{
- expect(new Set(guides.map(g=>g.path)).size).toBe(10);
+ expect(new Set(guides.map(g=>g.path)).size).toBe(12);
+ expect(guides.map(g=>g.slug)).toEqual(expect.arrayContaining(['bece-computing','bece-social-studies']));
  for(const g of guides){
    expect(g.reason.length).toBeGreaterThan(20);
    const items=sample(g.exam,g.subject,5);
