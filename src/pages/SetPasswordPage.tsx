@@ -189,12 +189,17 @@ export function SetPasswordPage() {
             </div>
           )}
           <button
-            onClick={() => navigate('/', { state: { openLogin: true } })}
+            onClick={() => isEmailVerification ? navigate('/?login=true', { replace: true }) : navigate('/', { state: { openLogin: true } })}
             className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-lg font-medium hover:bg-primary-dark transition-colors"
           >
             {isEmailVerification ? 'Continue to BrillaPrep' : 'Go to Login'}
             <ArrowRight className="w-4 h-4" />
           </button>
+          {isEmailVerification && (
+            <a href="/affiliate" className="mt-3 flex min-h-12 items-center justify-center gap-2 font-semibold text-emerald-800 underline">
+              Open Partner Hub <ArrowRight size={16} aria-hidden="true" />
+            </a>
+          )}
         </div>
       </div>
     );

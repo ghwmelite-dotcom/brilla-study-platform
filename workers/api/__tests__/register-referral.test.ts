@@ -115,6 +115,17 @@ const INVITE_ENV = { JWT_SECRET, REGISTRATION_MODE: 'invite' };
 const OPEN_ENV = { JWT_SECRET };
 
 describe('/auth/register — referral code gate (Task 5)', () => {
+  it('creates one learner, partner entry and referral profile in the same batch for an official invitation', async () => {
+    const { db, batchCalls } = makeDb();
+    const res = await worker.fetch(registerRequest({ ...VALID_BODY, partnerEntry: 'official' }), { ...OPEN_ENV, DB: db });
+    expect(res.status).toBe(200);
+    const batch = batchCalls.find(rows => rows.some(row => row.sql.includes('INSERT INTO users')))!;
+    const id = batch.find(row => row.sql.includes('INSERT INTO users'))!.args[0];
+    expect(batch.find(row => row.sql.includes('INSERT INTO partner_entries'))?.args).toEqual([id, 'official']);
+    expect(batch.find(row => row.sql.includes('INSERT INTO affiliate_profiles'))?.args[1]).toBe(id);
+    expect(batch.every(row => !row.sql.includes('partner_pilots'))).toBe(true);
+  });
+
   it('(a) invite mode + student without a code is approved and receives a share code', async () => {
     const { db, batchCalls } = makeDb();
     const res = await worker.fetch(registerRequest(VALID_BODY), { ...INVITE_ENV, DB: db });

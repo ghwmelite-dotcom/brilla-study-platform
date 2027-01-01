@@ -1,4 +1,5 @@
 // API Client for Brilla Study Platform
+import { partnerLogin } from '../growth/partnerNavigation';
 
 import type { GradingResult, LabEventInput, LabMode } from '../../shared/lab-grading';
 
@@ -23,7 +24,7 @@ function handleUnauthorized(authorization: string) {
   localStorage.removeItem('brilla-auth');
   const path = window.location.pathname;
   if (path !== '/login' && path !== '/register' && !path.startsWith('/oauth')) {
-    window.location.href = '/login';
+    window.location.href = path.replace(/\/$/, '') === '/affiliate' ? partnerLogin(window.location.search) : '/login';
   }
 }
 

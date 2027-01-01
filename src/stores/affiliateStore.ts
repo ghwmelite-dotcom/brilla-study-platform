@@ -88,7 +88,7 @@ export const useAffiliateStore = create<AffiliateState>()(
           if (data.success) {
             set({ profile: data.data, isAffiliate: true, isLoading: false });
           } else {
-            set({ isAffiliate: false, isLoading: false });
+            set({ isAffiliate: false, isLoading: false, error: response.status === 404 ? null : 'Could not load your Partner Hub profile.' });
           }
         } catch {
           set({ error: 'Failed to fetch profile', isLoading: false, isAffiliate: false });

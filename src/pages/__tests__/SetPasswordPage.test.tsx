@@ -90,5 +90,6 @@ describe('SetPasswordPage email verification reward', () => {
     expect(mocks.verifyEmail).toHaveBeenCalledWith('verify-token', 'turnstile-token');
     expect(container.textContent).toContain('Email Verified!');
     expect(container.textContent).toContain('+100 XP earned');
+    expect(container.querySelector('a[href="/affiliate"]')?.textContent).toContain('Open Partner Hub');
   });
 });

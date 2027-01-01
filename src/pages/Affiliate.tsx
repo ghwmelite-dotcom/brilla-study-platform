@@ -176,6 +176,15 @@ function Account() {
 
   // If not an affiliate, show join page
   if(!profileReady&&!isAffiliate)return <p role="status" className="p-6">Loading Partner Hub…</p>;
+  if (!isAffiliate && profileError) {
+    return <div role="alert" className="p-6">
+      <p>{profileError}</p>
+      <button type="button" className="min-h-12 font-semibold underline" onClick={() => {
+        ready(false)
+        void fetchProfile().finally(() => ready(true))
+      }}>Retry Partner Hub</button>
+    </div>
+  }
   if (!isAffiliate) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-primary-50 to-white py-12 px-4">
@@ -257,7 +266,7 @@ function Account() {
             </div>
           )}
 
-          {profileError&&<p role="alert" className="p-4 text-red-800">{profileError} <button className="underline" onClick={()=>void fetchProfile()}>Retry</button></p>}
+
           {/* CTA */}
           <div className="text-center">
             <button

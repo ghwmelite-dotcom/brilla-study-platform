@@ -1,3 +1,4 @@
+import { partnerLogin } from '@/growth/partnerNavigation';
 import { useState, useEffect, useId, useLayoutEffect, useRef } from 'react';
 import {
   X,
@@ -729,7 +730,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                   <span className="mt-2 block text-sm text-neutral-700">{option==='official'?'Have an invitation? Use the email we contacted. You can also apply after verification. Offers require approval.':'Start with your own referral link and QR poster. Earn on eligible first payments, never clicks or free sign-ups.'}</span>
                 </button>)}
               <p className="text-sm text-neutral-700">Both paths include free practice access and a private Partner Hub.</p>
-              <a href="/?login=true&affiliate=true" className="block py-3 text-center text-emerald-800 underline">Already registered? Sign in to Partner Hub</a>
+              <a href={partnerLogin(window.location.search)} className="block py-3 text-center text-emerald-800 underline">Already registered? Sign in to Partner Hub</a>
             </div>
           ) : mode === 'register' && registrationStep === 'schoolLevel' && selectedRole === 'student' ? (
             // School Level Selection for Students
@@ -1367,7 +1368,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                       Already have an account?{' '}
                       <button
                         type="button"
-                        onClick={() => path ? window.location.assign('/?login=true&affiliate=true') : handleModeSwitch('login')}
+                        onClick={() => path ? window.location.assign(partnerLogin(path === 'official' ? '?tab=campaigns' : window.location.search)) : handleModeSwitch('login')}
                         className="text-primary font-medium hover:underline"
                       >
                         Sign In

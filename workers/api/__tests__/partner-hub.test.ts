@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect,it } from 'vitest'
 import { sign } from 'hono/jwt'
 import hub from '../partner-hub'
+import { subscriptionsApp } from '../subscriptions'
 import {registrationSearch} from '../../../src/growth/registrationIntent'
 
 function fixture(){
@@ -11,8 +12,8 @@ function fixture(){
  INSERT INTO users(id,role,email,email_verified) VALUES ('admin','admin','admin@example.org',1),('me','student','me@example.org',1),('them','teacher','t@example.org',1),('new','student','new@example.org',0);
  CREATE TABLE affiliate_profiles(id TEXT,user_id TEXT,is_active INTEGER);
  INSERT INTO affiliate_profiles SELECT id,id,1 FROM users;
- CREATE TABLE subscription_tiers(id TEXT,is_active INTEGER,ai_grading_quota INTEGER);
- INSERT INTO subscription_tiers VALUES ('tier_student_monthly',1,50);`)
+ CREATE TABLE subscription_tiers(id TEXT,is_active INTEGER,ai_grading_quota INTEGER,features TEXT);
+ INSERT INTO subscription_tiers VALUES ('tier_student_monthly',1,50,'{}');`)
  db.exec(readFileSync('database/migrations/656_partner_hub.sql','utf8'))
  const prepare=(sql:string,args:string[]=[])=>({
   bind:(...a:string[]):unknown=>prepare(sql,a),
@@ -28,7 +29,14 @@ function fixture(){
    expect(res.status,JSON.stringify(result)).toBe(status)
    return result.data
  }
- return {db,call}
+ async function premium(){
+   const token=await sign({userId:'me',role:'student'},env.JWT_SECRET)
+   const res=await subscriptionsApp.request('/features',{headers:{Authorization:'Bearer '+token}},env)
+   expect(res.status).toBe(200)
+   const body=await res.json() as {data:{isPremium:boolean}}
+   return body.data.isPremium
+ }
+ return {db,call,premium}
 }
 const offer={action:'offer',email:'Me@example.org',creator:'Demo',channel:'Science videos',fee:200,days:2}
 const future=new Date(Date.now()+16*86400000).toISOString().slice(0,10)
@@ -38,7 +46,7 @@ it('preserves the partner route and learner referral separately',()=>{
  expect(registrationSearch('?affiliate=admin')).toBe('/?register=true')
 })
 it('limits offers to admins and verified owners, requires two signatures and grants premium once',async()=>{
- const {db,call}=fixture()
+ const {db,call,premium}=fixture()
  await call('me','admin',offer,403)
  await call('admin','admin',offer)
  await call('admin','admin',offer,400)
@@ -48,7 +56,9 @@ it('limits offers to admins and verified owners, requires two signatures and gra
  await call('new','me',{id,action:'claim'},403)
  await call('me','me',{id,action:'start'},400)
  await call('me','me',{id,action:'claim'})
+ expect(await premium()).toBe(false)
  await call('me','me',{id,action:'start'})
+ expect(await premium()).toBe(true)
  await call('me','me',{id,action:'start'},400)
  expect(db.prepare("SELECT ai_grading_credits AS credits,subscription_tier_id AS tier FROM users WHERE id='me'").get()).toMatchObject({credits:56,tier:'tier_student_monthly'})
  const row=db.prepare('SELECT trial_start,trial_end FROM partner_pilots').get()!
@@ -66,6 +76,8 @@ it('limits offers to admins and verified owners, requires two signatures and gra
  expect((await call('me','me')).pilots[0]).toMatchObject({state:'accepted',terms:expect.stringContaining('GH₵200')})
  await call('admin','admin',{id,action:'close',state:'accepted'})
  expect((await call('me','me')).pilots[0].state).toBe('closed')
+ db.exec("UPDATE users SET subscription_expires_at='2000-01-01' WHERE id='me'")
+ expect(await premium()).toBe(false)
  db.close()
 })
 it('protects an existing subscription and an application cannot issue its own terms',async()=>{

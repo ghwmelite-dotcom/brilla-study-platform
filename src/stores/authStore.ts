@@ -1,3 +1,4 @@
+import { partnerDestination } from '../growth/partnerNavigation';
 import {visitReceipt} from '../../shared/partnerVideo'
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -887,8 +888,13 @@ export const useAuthStore = create<AuthState>()(
           if (response.success && response.data) {
             // Store state in sessionStorage for verification on callback
             sessionStorage.setItem('oauth_state', response.data.state);
-            if(new URLSearchParams(window.location.search).has('affiliate')) sessionStorage.setItem('partner-oauth-state', response.data.state);
-            else sessionStorage.removeItem('partner-oauth-state');
+            if (new URLSearchParams(window.location.search).has('affiliate')) {
+              sessionStorage.setItem('partner-oauth-state', response.data.state);
+              sessionStorage.setItem('partner-oauth-section', partnerDestination(window.location.search).split('?')[1] || '');
+            } else {
+              sessionStorage.removeItem('partner-oauth-state');
+              sessionStorage.removeItem('partner-oauth-section');
+            }
             // Redirect to Google
             window.location.href = response.data.authUrl;
           } else {

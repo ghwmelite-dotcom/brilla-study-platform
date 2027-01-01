@@ -55,12 +55,12 @@ export default function PartnerPreview() {
         <div>
           <div className="bp-kicker">INTERACTIVE PREVIEW / SAMPLE DATA</div>
           <h1>Partner dashboard</h1>
-          <p>Explore a sample 14-day pilot. No sign-up or real payments.</p>
+          <p>Explore 14 days of sample results. Your agreement sets your posting schedule.</p>
           <a className="bp-link" href="/register?affiliate=true">Join as a partner or affiliate <ArrowUpRight size={17} /></a><br />
-          <a className="bp-link" href="/affiliate">Open my affiliate dashboard <ArrowUpRight size={17} /></a>
+          <a className="bp-link" href="/affiliate">Open my Partner Hub <ArrowUpRight size={17} /></a>
         </div>
         <a className="bp-outline" href="#pilot">
-          How the pilot works <ChevronRight size={17} />
+          Example partnership <ChevronRight size={17} />
         </a>
       </div>
       <div className="bp-grid">
@@ -164,8 +164,8 @@ export default function PartnerPreview() {
               ))}
           </section>
           <section className="bp-sheet" id="pilot">
-            <h2>How the pilot works</h2>
-            <p className="bp-note">Proposed commission-only pilot · No upfront fee or guaranteed income</p>
+            <h2>Example partnership</h2>
+            <p className="bp-note">Illustrative campaign · Your agreed terms may differ. Earnings are not guaranteed.</p>
             {pilot.map((t, i) => (
               <p className="bp-step" key={t}>
                 <b>{i + 1}</b>
@@ -242,7 +242,7 @@ export default function PartnerPreview() {
           <section className="bp-sheet">
             <h2>Mobile Money</h2>
             <p className="bp-note">
-              The proposed withdrawal minimum is GH₵100 in available earnings. Smaller balances carry
+              The withdrawal minimum is GH₵100 in available earnings. Smaller balances carry
               forward. {manualPayoutEstimate}
             </p>
             <p className="bp-sample">
