@@ -1,3 +1,4 @@
+import {notifyReadyEdition,deliverVideoMail} from './partner-videos'
 import partnerHub from './partner-hub';
 import { decidePayout, retryPayoutAlerts } from './manual-payouts';
 import { houseId as canonicalHouse } from '../../shared/house';
@@ -1547,7 +1548,7 @@ publicApp.post('/auth/register', async (c) => {
     // turn a successfully committed student account into a reported failure.
     if (referralAffiliate) {
       try {
-        await attributeReferral(c.env.DB, referralAffiliate, id, referralAffiliate.referral_code);
+        await attributeReferral(c.env.DB, referralAffiliate, id, referralAffiliate.referral_code, body.videoVisit);
         if (initialStatus === 'approved') {
           await awardReferralSignupPoints(c.env.DB, referralAffiliate.user_id, id);
         }
@@ -13665,6 +13666,13 @@ export default {
     // Fail closed: only the original two schedules can run mutating jobs.
     if (event.cron !== '0 */6 * * *' && event.cron !== '0 6 * * 1') {
       if (event.cron !== '*/5 * * * *' || env.ENVIRONMENT !== 'production') return;
+      const scheduled=new Date(event.scheduledTime)
+      if(scheduled.getUTCDay()===1&&scheduled.getUTCHours()>=6){
+        ctx.waitUntil(notifyReadyEdition(env.DB,event.scheduledTime)
+          .then(()=>env.RESEND_API_KEY ? deliverVideoMail(env.DB,event.scheduledTime,(email,title,html,key)=>
+            sendEmail(env.RESEND_API_KEY!,env.FROM_EMAIL||'noreply@brillaprep.org',email,title,html,key)) : undefined)
+          .catch(()=>console.error('Monday partner alerts deferred')))
+      }
       if (env.STUDIO_TELEGRAM_HANDLE) ctx.waitUntil(retryPayoutAlerts(env)
         .catch(() => console.error('Withdrawal alert retry deferred')));
       if (!env.PAYMENT_WATCH || !env.RESEND_API_KEY || env.NOTIFICATION_EMAILS !== 'brillaprepgh@gmail.com') {

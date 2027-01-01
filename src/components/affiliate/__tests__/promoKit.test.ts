@@ -27,7 +27,7 @@ describe('Video Studio promotions', () => {
     const paid = partnerPromo(films[2], {referralCode:'OTHER999',referralLink:'https://www.brillaprep.org/ref/OTHER999'},true)!
     expect(paid.caption).toContain('Paid partnership')
     expect(paid.caption).not.toContain(profile.referralCode)
-    expect(paid.link).toBe('https://brillaprep.org/ref/OTHER999')
+    expect(paid.link).toBe('https://brillaprep.org/ref/OTHER999?v=turn')
   })
   it.each(['https://brillaprep.org/ref/SOMEONE','https://example.org/ref/DEMO29',profile.referralLink+'?next=x'])('rejects an incorrect link %s', referralLink=>{
     expect(partnerPromo(films[0], {...profile, referralLink},false)).toBeNull()

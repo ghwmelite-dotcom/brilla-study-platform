@@ -671,7 +671,7 @@ oauthApp.post('/google/callback', async (c) => {
 
     if (referralAffiliate) {
       try {
-        await attributeReferral(c.env.DB, referralAffiliate, userId, referralAffiliate.referral_code);
+        await attributeReferral(c.env.DB, referralAffiliate, userId, referralAffiliate.referral_code, registrationData?.videoVisit);
         if (status === 'approved') {
           await awardReferralSignupPoints(c.env.DB, referralAffiliate.user_id, userId);
         }

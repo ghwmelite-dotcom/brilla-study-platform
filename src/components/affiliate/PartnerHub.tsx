@@ -4,6 +4,7 @@ import { api } from '@/lib/api'
 import type { AffiliateProfile, AffiliateDashboard } from '@/types'
 import { PartnerStudio } from './PartnerStudio'
 import './partnerHub.css'
+import {VideoInsights} from './VideoInsights'
 import { PromoLibrary } from './PromoLibrary'
 
 type Pilot={
@@ -99,7 +100,7 @@ function Campaign({p,send,data}:{p:Pilot;send:Command;data:Report}){
 
 export function PartnerHub({profile}:{profile:AffiliateProfile}){
  const {data,error,busy,refresh,send}=useHub<Report>('/partner-hub/me')
- const [section,choose]=useState('Overview')
+ const [section,choose]=useState(()=>new URLSearchParams(window.location.search).get('studio')==='weekly'?'Marketing studio':'Overview')
  const [copied,copy]=useState(false)
  const live=data?.pilots.find(p=>p.state!=='closed')
  const [copyError,setError]=useState(false)
@@ -129,6 +130,7 @@ export function PartnerHub({profile}:{profile:AffiliateProfile}){
     {data.pilots.filter(p=>p.state==='closed').map(p=><details key={p.id}><summary>Past campaign • {p.channel}</summary><Campaign data={data} p={p} send={send}/></details>)}
    </>}
    {section==='Marketing studio'&&data?.verified&&<>
+    <VideoInsights/>
     <PromoLibrary profile={profile} paid={live?.state==='accepted'}/>
     <details className="bpExtras"><summary>Make a poster or a silent 10-second clip</summary><PartnerStudio profile={profile} paid={live?.state==='accepted'}/></details>
    </>}
@@ -156,7 +158,7 @@ export function PartnerDesk(){
   <p>14-day learner evaluation • 14-day campaign • one post and one reminder • standard tier commission. Share the registration link privately after issue.</p>
   <button>Issue private offer</button></form>
  }
- return <section className="ph phDesk"><details><summary>Partner applications and offers {data?'('+data.filter(p=>p.state!=='closed').length+' open)':''}</summary>
+ return <section className="ph phDesk"><VideoInsights admin/><details><summary>Partner applications and offers {data?'('+data.filter(p=>p.state!=='closed').length+' open)':''}</summary>
  {refresh}{error}
  <fieldset disabled={busy}><details><summary>Invite a creator</summary>{offer()}</details>
  <p>Invitation link • <a href="/register?affiliate=official">https://brillaprep.org/register?affiliate=official</a></p>

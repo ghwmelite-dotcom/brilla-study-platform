@@ -164,6 +164,8 @@ if(live){
  const invite=await handle('/ref/test01/?next=ignored','GET',origin)
  assert.equal(invite.status,302)
  assert.equal(invite.headers.get('Location'),'https://brilla-api.ghwmelite.workers.dev/api/affiliates/ref/TEST01')
+ assert.equal((await handle('/ref/test01?v=bece-2027-01-04&next=ignore','GET',origin)).headers.get('Location'),'https://brilla-api.ghwmelite.workers.dev/api/affiliates/ref/TEST01?v=bece-2027-01-04')
+ assert.equal((await handle('/ref/test01?v=unknown','GET',origin)).headers.get('Location'),invite.headers.get('Location'))
  assert.equal((await handle('/ref/test01','POST')).status,204)
  assert.equal((await handle('/ref/bad')).status,204)
  const measurement=await handle('/google-measure','GET',origin)

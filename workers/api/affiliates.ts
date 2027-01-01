@@ -1,3 +1,4 @@
+import {claimVideoVisit,recordVideoVisit} from './partner-videos'
 import { partnerActivity } from './partner-activity';
 import { Hono } from 'hono';
 import { requireAuth } from './auth-middleware';
@@ -74,6 +75,7 @@ export async function attributeReferral(
   affiliate: { id: string; user_id: string },
   newUserId: string,
   code: string,
+  videoVisit?:unknown,
 ): Promise<string> {
   const referralId = crypto.randomUUID();
   await db.batch([
@@ -93,6 +95,7 @@ export async function attributeReferral(
       UPDATE users SET affiliate_xp = affiliate_xp + 50 WHERE id = ?
     `).bind(affiliate.user_id),
   ]);
+  await claimVideoVisit(db,affiliate.id,referralId,videoVisit);
   return referralId;
 }
 
@@ -961,13 +964,14 @@ affiliatesApp.get('/ref/:code', async (c) => {
     // Get affiliate by code
     const affiliate = await c.env.DB.prepare(`
       SELECT id FROM affiliate_profiles WHERE referral_code = ? AND is_active = 1
-    `).bind(code.toUpperCase()).first();
+    `).bind(code.toUpperCase()).first<{id:string}>();
 
     if (!affiliate) {
       // Redirect to homepage anyway
       return c.redirect(c.env.APP_URL);
     }
 
+    const visit=c.req.method==='GET' ? await recordVideoVisit(c.env.DB,affiliate.id,c.req.query('v')) : null;
     // SECURITY: Check for duplicate clicks from same IP in last hour
     const ipHash = await hashIP(ip);
     const recentClick = await c.env.DB.prepare(`
@@ -1001,7 +1005,7 @@ affiliatesApp.get('/ref/:code', async (c) => {
     }
 
     // Redirect to register page with referral code
-    return c.redirect(`${c.env.APP_URL}/register?ref=${code}`);
+    return c.redirect(`${c.env.APP_URL}/register?ref=${code}`+(visit?'&visit='+visit:''));
   } catch (error) {
     console.error('Track referral click error:', error);
     return c.redirect(c.env.APP_URL);

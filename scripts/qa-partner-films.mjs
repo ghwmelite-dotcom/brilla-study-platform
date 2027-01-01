@@ -29,6 +29,7 @@ for(const width of [1280,390,320]){
      if(r.method()==='OPTIONS')return r.respond({status:204,headers});
      const auth=u.pathname==='/api/auth/me'&&r.headers().authorization==='Bearer fake-student';
      const mock={
+     '/api/partner-hub/videos':r.method()==='POST'?JSON.parse(r.postData()):{enabled:true,emailEligible:true,emailEnabled:false,rows:[{video:'bece-2026-12-28',visits:30,signups:12,paid:5},{video:'practice',visits:14,signups:3,paid:1}],untagged:4},
      '/api/exam-calendar':{schedules:[{exam:'bece',confirmed:true,start:'2027-05-05',end:'2027-05-12',source:'https://waecgh.org/',papers:[]}],subjects:[]},
      '/api/affiliates/profile':{id:'aff',userId:'student',referralCode:'QUIZDEMO',referralLink:'https://brillaprep.org/ref/QUIZDEMO',tier:{title:'Scout',commissionRate:0.2},stats:{successfulConversions:1,effectiveReferrals:1},nextTier:{title:'Explorer',minReferrals:5}},
      '/api/partner-hub/me':{verified:true,preference:'official',pilots:[{id:'one',state:width===390?'accepted':'offered',creator:'Demo Academy',channel:'Demo channel',fee_ghs:200,pay_days:2,claimed:0}],activity:[]},
@@ -59,6 +60,18 @@ for(const width of [1280,390,320]){
  try{
  await page.goto(origin+'/affiliate',{waitUntil:'domcontentloaded'})
  await choose('Marketing studio')
+ await page.waitForSelector('.bpAlerts button')
+ assert.match(await page.$eval('.bpResults summary',e=>e.innerText), /6 paid signups/)
+ await page.click('.bpResults summary')
+ await page.click('.bpAlerts button[aria-label="Monday email"]')
+ await page.waitForSelector('.bpAlerts button[aria-label="Monday email"][aria-pressed=true]')
+ const control='.bpAlerts button[aria-label="Monday video alerts"]'
+ await page.click(control)
+ await page.waitForSelector(control+'[aria-pressed=false]')
+ assert.equal(await page.$eval('.bpResults',e=>e.scrollWidth<=e.clientWidth+1), true)
+ await page.$eval('.bpResults',e=>e.scrollIntoView())
+ await page.screenshot({path:'dist/insights-'+width+'.png'})
+ await page.click('.bpResults summary')
  await page.waitForSelector('.bpFilms')
  if (!weekly)await choose('Year-round')
  if(width===390)assert.equal(await page.$eval('.bpShelf [aria-pressed=true]',e=>e.innerText),'Year-round')
@@ -88,6 +101,8 @@ for(const width of [1280,390,320]){
    if(!i)await page.screenshot({path:'dist/'+(weekly?'week-':'film-')+width+'.png'})
    if(width===390){assert.ok(stats.name.includes('standard'));continue}
    assert.ok(stats.name.includes('QUIZDEMO'))
+   const key = weekly ? ['bece','wassce','nsmq','tour','season'][i]+'-'+stats.name.slice(7,17):['practice','soil','turn','bond'][i]
+   assert.ok(stats.caption.includes('https://brillaprep.org/ref/QUIZDEMO?v='+key+'.') || stats.caption.includes('https://brillaprep.org/ref/QUIZDEMO?v='+key+' '))
    if(width===1280){
      const path=resolve('dist',weekly?'weekly-review':'studio-review')
      const fs=await import('node:fs')
