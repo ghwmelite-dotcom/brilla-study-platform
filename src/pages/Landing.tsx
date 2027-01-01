@@ -726,15 +726,15 @@ const PREVIEW_MODES: PreviewMode[] = ['chat', 'whiteboard', 'voice', 'focus'];
 export function LandingPage({ onLabIntent }: { onLabIntent?: (slug?: DemoSlug) => void } = {}) {
   const mousePosition = useMouseParallax(0.02);
   const scrollState = useScrollState();
-  // Keep the quiz shortcut, answer buttons and feedback clear of fixed prompts.
-  const [quizVisible, setQuizVisible] = useState(false);
+  // Keep both interactive previews clear of the install and free trial prompts.
+  const [previewVisible, setPreviewVisible] = useState(false);
   useEffect(() => {
-    const quiz = document.getElementById('telegram');
-    if (!quiz || !('IntersectionObserver' in window)) return;
-    const observer = new IntersectionObserver(([entry]) => setQuizVisible(entry.isIntersecting), {
+    const previews = document.getElementById('practice-previews');
+    if (!previews || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(([entry]) => setPreviewVisible(entry.isIntersecting), {
       rootMargin: '0px 0px 360px 0px',
     });
-    observer.observe(quiz);
+    observer.observe(previews);
     return () => observer.disconnect();
   }, []);
   const heroRef = useInView(0.1);
@@ -1131,8 +1131,10 @@ export function LandingPage({ onLabIntent }: { onLabIntent?: (slug?: DemoSlug) =
         </div>
       </section>
 
-      <TelegramPractice />
-      <LabShowcase onContinue={openExperiment} />
+      <div id="practice-previews">
+        <TelegramPractice />
+        <LabShowcase onContinue={openExperiment} />
+      </div>
 
       {/* Stats Section */}
       <section
@@ -4200,7 +4202,7 @@ export function LandingPage({ onLabIntent }: { onLabIntent?: (slug?: DemoSlug) =
         </div>
       </footer>
 
-      <div hidden={quizVisible}>
+      <div hidden={previewVisible}>
         <PWAInstallBanner />
         <FloatingCTA onOpenAuth={handleOpenAuth} isVisible={scrollState.showFloatingCTA} />
       </div>
