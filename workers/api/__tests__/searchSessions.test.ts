@@ -5,8 +5,8 @@ import {captureSearch,linkRegistration,searchReport} from '../searchSessions'
 import {searchSource,validLanding} from '../../../shared/searchSession'
 
 it('allows public landing IDs only and isolates paid and campaign clicks',()=>{
- for(const p of ['/','/nsmq','/revision/videos/','/revision/nsmq-chemistry/chemical-bonding-in-water/','/revision/videos/wassce-physics-heat/'])expect(validLanding(p)).toBe(true)
- for(const p of ['/register','/oauth/callback','/auth','/q/code','/payment/callback','/revision/../','/?email=x','/admin'])expect(validLanding(p)).toBe(false)
+ for(const p of ['/','/science-practicals/biology/','/science-practicals/chemistry/','/science-practicals/physics/','/nsmq','/about','/schools','/contact','/editorial-standards','/study-planner','/telegram/','/revision/videos/','/revision/nsmq-chemistry/chemical-bonding-in-water/','/revision/videos/wassce-physics-heat/'])expect(validLanding(p)).toBe(true)
+ for(const p of ['/register','/science-practicals/student-id/','/virtual-lab/food-tests','/contact?name=private','/telegram/private/','/schools/id','/oauth/callback','/auth','/q/code','/payment/callback','/revision/../','/?email=x','/admin'])expect(validLanding(p)).toBe(false)
  const source=(s:string)=>searchSource(new URLSearchParams(s),'https://www.google.com.gh/')
  expect(source('')).toBe('organic')
  expect(source('utm_source=google')).toBe('campaign')

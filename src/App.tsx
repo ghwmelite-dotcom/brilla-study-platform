@@ -241,13 +241,21 @@ function ProfilePage() {
 
 // Home route - shows landing for guests, home for authenticated users
 function HomeRoute() {
+  // Capture entry before Visit records this page and before the lazy landing chunk arrives.
+  const [firstVisit] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return !location.hash && !localStorage.getItem('brilla:first-touch:v1') &&
+        !['login','register','studyMonths','practical','ref','code','reference'].some(key => params.has(key));
+    } catch { return false; }
+  });
   const [labIntent, setLabIntent] = useState<DemoSlug>();
   const [practical] = useState(() => new URLSearchParams(window.location.search).get('practical'));
   const [term] = useState(() => Number(new URLSearchParams(window.location.search).get('studyMonths')));
   const { isAuthenticated, user } = useAuthStore();
 
   if (!isAuthenticated) {
-    return <LazyPage><LandingPage onLabIntent={setLabIntent} /></LazyPage>;
+    return <LazyPage><LandingPage firstVisit={firstVisit} onLabIntent={setLabIntent} /></LazyPage>;
   }
 
   if (labIntent && user?.role === 'student') {
