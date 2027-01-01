@@ -1,3 +1,4 @@
+import {trustPages} from './trustPages'
 import {build} from 'esbuild'
 import {baseline,displayDate} from '../shared/calendar'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
@@ -14,7 +15,7 @@ import {examLinks,followUps,origin,searchPages,speedRound,studyPlans,structured,
 const esc=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const link=(path:string,name:string)=>'<a href="'+esc(path)+'">'+esc(name)+'</a>'
 const practice=(exam:string,subject:string,quick=false)=>link('/readiness?exam='+exam+'&subject='+encodeURIComponent(subject)+(quick?'&quick=1':''),quick?'Try five free questions':'Try 10 free '+subject+' questions')
-const publicNav=[...examLinks,[library,'Video lessons'],['/study-minute','Study Minute'],['/telegram/','Telegram practice'],['/pricing','Pricing'],['/tutors','Find a tutor']]
+const publicNav=[...examLinks,['/about','About Brilla Prep'],['/schools','Schools'],['/study-planner','Plan my week'],[library,'Video lessons'],['/study-minute','Study Minute'],['/telegram/','Telegram practice'],['/pricing','Pricing'],['/tutors','Find a tutor']]
 const nav='<nav aria-label="Study resources">'+publicNav.map(([path,label])=>link(path,label)).join(' · ')+'</nav>'
 
 function content(page:SearchPage,agriculture:boolean){
@@ -67,7 +68,8 @@ function render(index:string,page:SearchPage,agriculture:boolean,production:bool
  // Standalone video lessons need no application code or network request to reveal a solution.
  const shell=page.markup?index.replace(/<script\b[^>]*\bsrc="[^"]+"[^>]*><\/script>/g,'').replace(/<link\b[^>]*rel="modulepreload"[^>]*>/g,''):index
  const withMetrics=page.markup?shell.replace('</body>','<script defer src="/lesson-visit.js"></script></body>'):shell
- const html=withMetrics.replace(/<title>.*?<\/title>/,()=>'<title>'+esc(page.title)+'</title>'+extra+style)
+ const styled=page.markup?.includes('class="bpInfo"')?withMetrics.replace('</head>','<link rel="stylesheet" href="/study-resources.css"></head>').replace('</body>',(page.path==='/study-planner'?'<script defer src="/study-week.js"></script>':'')+'</body>'):withMetrics
+ const html=styled.replace(/<title>.*?<\/title>/,()=>'<title>'+esc(page.title)+'</title>'+extra+style)
   .replace(/(<meta (?:name|property)="(?:(?:og|twitter):)?(description|url|title)" content=")[^"]*/g,(_,prefix,key)=>prefix+esc(key==='url'?canonical:key==='title'?page.title:page.description))
   .replace('content="noindex,follow"',production?'content="index,follow,max-image-preview:large"':'content="noindex,follow"')
   .replace(slot,()=>'<div id="root">'+content(page,agriculture)+'</div>')
@@ -95,7 +97,7 @@ export function revisionPages():Plugin{
   await build({entryPoints:['src/growth/lessonVisit.ts'],bundle:true,minify:true,outfile:join(out,'lesson-visit.js'),
    define:{'import.meta.env.VITE_API_URL':JSON.stringify(api)}})
   const release=await studioPages()
-  const pages=[...searchPages(agriculture),...release.pages]
+  const pages=[...searchPages(agriculture),...trustPages(),...release.pages]
   write('revision-release.json',JSON.stringify({version:release.version,pages:release.pages.length}))
   for(const page of pages){
     const filename=page.path.slice(1)+(page.path.endsWith('/')?'index.html':'.html')

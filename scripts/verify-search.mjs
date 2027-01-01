@@ -11,7 +11,8 @@ const paths = urls.map(url => new URL(url).pathname)
 const release = JSON.parse(read('revision-release.json'))
 assert.match(release.version, /^[a-f0-9]{64}$/)
 assert.equal(release.pages, paths.filter(path=>path.startsWith('/revision/videos/')).length)
-const expected = ['/revision/videos/', '/', '/readiness', '/exam-timetable', '/bece-2027', '/wassce-2027', '/nsmq', '/pricing', '/tutors', '/study-minute']
+const resources=['/about','/schools','/contact','/editorial-standards','/study-planner']
+const expected = [...resources,'/revision/videos/', '/', '/readiness', '/exam-timetable', '/bece-2027', '/wassce-2027', '/nsmq', '/pricing', '/tutors', '/study-minute']
 assert.equal(new Set(paths).size, urls.length, 'Duplicate sitemap entry')
 for (const path of expected) assert(paths.includes(path), 'Missing ' + path)
 assert(paths.includes('/telegram/'))
@@ -69,6 +70,11 @@ for (const url of urls) {
       assert(doc.querySelector('article a[href^="https://www.youtube.com/"]'), path)
       assert(doc.querySelector('main a[href^="/readiness?"]'), path)
     }
+  } else if(resources.includes(path)){
+    one('.bpInfo article')
+    one('link[href="/study-resources.css"]')
+    assert(!doc.querySelector('script[type=module][src]'))
+    if(path==='/study-planner')one('script[src="/study-week.js"]')
   } else assert(doc.querySelector('script[type=module][src]'), path)
   if(path==='/'){
     const graph=JSON.parse(one('#brilla-schema').textContent)['@graph']

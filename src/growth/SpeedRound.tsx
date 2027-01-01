@@ -29,6 +29,7 @@ export default function SpeedRound(){
       <TopicLinks exam="NSMQ"/>
       <p>These are original Brilla Prep exercises for independent NSMQ training.</p>
       <nav className="flex flex-wrap gap-5 font-semibold text-emerald-800 underline">
+        <a href="/schools">Coach a team</a><a href="/study-planner">Plan my week</a>
         <Link to="/bece-2027">BECE revision</Link><Link to="/wassce-2027">WASSCE revision</Link>
       </nav>
     </article>
