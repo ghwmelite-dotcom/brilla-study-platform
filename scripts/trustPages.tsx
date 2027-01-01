@@ -45,6 +45,10 @@ const pages:readonly (readonly [string,string,string,string,React.ReactNode])[]=
      <p id="planNote" role="status"></p>
      <button className="build" id="createWeek">Build my week</button>
     </form>
+    <div id="accountCoach" className="coachBox">
+     <strong>Sync across devices</strong><p id="syncText" role="status">Checking for a student account…</p>
+     <div id="syncActions"></div>
+    </div>
     <p id="local"></p>
     <button type="button" id="forget">Clear this device’s plan</button>
    </aside>
@@ -60,6 +64,7 @@ const pages:readonly (readonly [string,string,string,string,React.ReactNode])[]=
     <div id="sessions"></div>
     <p role="status" id="update"></p>
     <div className="planEnd"><button type="button" id="nextDay">Next day</button><button type="button" id="newWeek">Plan next week</button></div>
+    <details className="coachBox" id="grades"><summary>Subject grade estimates</summary><div id="gradeList"></div></details>
     <details className="coachBox" id="forecast"><summary>Readiness &amp; achievements</summary><div id="evidence"></div>
      <a href="/my-plan">Open my account study plan</a></details>
     <details className="coachBox"><summary>Study reminders &amp; Telegram</summary>
@@ -70,7 +75,7 @@ const pages:readonly (readonly [string,string,string,string,React.ReactNode])[]=
      <button type="button" id="telegram">Share this day on Telegram</button>
     </details>
     <details className="coachBox"><summary>Parent view</summary>
-     <p>This device’s weekly summary stays here. Linked parents can also view authorised account progress in their own dashboard.</p>
+     <p>Linked parents with active access can see account session totals and practice estimates. They cannot open the saved planner or its individual answers here.</p>
      <div id="family"></div>
      <a href="/parent">Open parent dashboard</a>
     </details>

@@ -123,3 +123,7 @@ body:has(.bpInfo){background:#f5f8f6;margin:0}
 #planner .evidenceRow{border-top:1px solid var(--line);padding-top:12px}
 #checkQuiz{padding:8px 0}
 @media print{#planner .coachBox,#coachNote{display:none}}
+#accountCoach{margin-top:16px;padding:16px;background:var(--paper);border-radius:16px;border:1px solid var(--line)}
+#accountCoach #syncActions{display:grid;gap:8px}
+#accountCoach a{min-height:48px;display:inline-flex;align-items:center}
+#gradeList strong{display:block;border-top:1px solid var(--line);padding-top:14px}
