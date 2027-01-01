@@ -1096,7 +1096,10 @@ export function LandingPage({ onLabIntent, firstVisit=false }: { onLabIntent?: (
             <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
           </div>
 
-          <h1 className="mx-auto mb-5 max-w-4xl font-display text-4xl font-bold leading-tight text-white md:text-6xl">BECE, WASSCE and NSMQ practice for Ghana</h1>
+          <h1 className="mx-auto mb-5 max-w-4xl text-balance font-display text-4xl font-bold leading-tight text-white md:text-6xl">
+            <span className="text-[#ff8984]">BECE</span>, <span className="text-[#ffda68]">WASSCE</span> and{' '}
+            <span className="text-[#65e8b0]">NSMQ</span> practice for Ghana
+          </h1>
           <p className="mx-auto mb-6 max-w-xl text-lg text-white">Try five free questions with Brilla Prep. See your score, worked answers and what to revise first. No sign-up needed.</p>
           <QuickStart campaign />
           <div className="mt-3 flex flex-wrap justify-center gap-x-6">
