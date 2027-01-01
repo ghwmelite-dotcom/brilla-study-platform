@@ -22,7 +22,7 @@ const live = process.env.VITE_DEPLOYMENT_TARGET === 'production' &&
   (!process.env.CF_PAGES_BRANCH || process.env.CF_PAGES_BRANCH === 'main')
 const links = new Map()
 const topicPages = paths.filter(path => !path.startsWith('/revision/videos/') && /^\/revision\/[^/]+\/[^/]+\/$/.test(path))
-assert(topicPages.length >= 13, 'Missing topic lessons')
+assert(topicPages.length >= 21, 'Missing topic lessons')
 const filmed = topicPages.filter(p => read(p.slice(1)+'index.html').includes('https://www.youtube.com/shorts/'))
 assert(filmed.length >= 4, 'Missing original video lessons')
 const titles = new Set()
@@ -86,7 +86,14 @@ for (const url of urls) {
     assert(doc.title.startsWith('Brilla Prep | '))
   }
   assert(JSON.parse(one('#brilla-schema').textContent)['@graph'].some(item => item['@type'] === 'WebPage' && item.url === url))
-  if (path === '/nsmq') assert.equal(doc.querySelectorAll('#science-riddles details').length, 2)
+  if (path === '/nsmq') {
+    assert.equal(doc.querySelectorAll('#science-riddles details').length, 2)
+    for (const id of ['waves','ions']) {
+      const section = one('#science-follow-ups #' + id)
+      assert.equal(section.querySelectorAll('details').length, 2)
+      assert(section.querySelector('details p')?.textContent.trim())
+    }
+  }
   if (topicPages.includes(path)) {
     if (filmed.includes(path)) assert.match(one('article a[href^="https://www.youtube.com/shorts/"]').href, /\/shorts\/[\w-]{11}$/)
     assert(one('article a[href^="/readiness?"]').href.includes('subject='))

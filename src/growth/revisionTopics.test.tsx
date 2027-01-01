@@ -36,6 +36,26 @@ describe('Topic lessons', () => {
       expect(topics.map(topicPath)).toContain(lesson.reading[1])
     }
   })
+  it('checks the second written batch against independently solved answers', () => {
+    const expected = {
+      probability: ["3/10","4/25","4/15"],
+      isotopes: ["True","18","6p 6n and 6p 7n"],
+      agreement: ["are","is","are"],
+      sequences: ["39","5","3"],
+      adverbs: ["softly","politely","fast"],
+      concord: ["was","have collected","has"],
+      circuits: ["Both go out","It goes out","A only"],
+      transpiration: ["The vapour gradient becomes smaller","Cohesion between water molecules","Water loss decreases"],
+    }
+    for (const [id, answers] of Object.entries(expected)) {
+      const topic = topics.find(t => t.id === id)!
+      const lesson = lessons[topic.id]
+      expect(topic.video).toBeNull()
+      expect(lesson.checks.map(c => c.options[c.correct])).toEqual(answers)
+      expect(lesson.board).toHaveLength(4)
+      expect(pageFor(lesson.reading[1], searchPages(false))).toBeDefined()
+    }
+  })
   for (const topic of topics) {
     it('offers a complete offline lesson for ' + topic.name, () => {
       const doc = new DOMParser().parseFromString(renderToStaticMarkup(<TopicArticle topic={topic}/>), 'text/html')
