@@ -170,7 +170,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
   if (!currentExperiment || !currentSession) {
     return (
       <div className={cn(
-        "fixed inset-0 z-50 flex items-center justify-center transition-colors duration-300",
+        "fixed inset-0 z-[70] flex items-center justify-center transition-colors duration-300",
         isDark
           ? "bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900"
           : "bg-gradient-to-br from-slate-100 via-white to-slate-100"
@@ -241,7 +241,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
   if (showResults && results) {
     return (
       <div className={cn(
-        "fixed inset-0 z-50 overflow-y-auto transition-colors duration-300",
+        "fixed inset-0 z-[70] overflow-y-auto transition-colors duration-300",
         isDark
           ? "bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900"
           : "bg-gradient-to-br from-slate-100 via-white to-slate-100"
@@ -416,7 +416,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
   if (submitPending && !results) {
     return (
       <div className={cn(
-        "fixed inset-0 z-50 flex items-center justify-center p-4 transition-colors duration-300",
+        "fixed inset-0 z-[70] flex items-center justify-center p-4 transition-colors duration-300",
         isDark
           ? "bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900"
           : "bg-gradient-to-br from-slate-100 via-white to-slate-100"
@@ -447,7 +447,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
   if (practiceComplete) {
     return (
       <div className={cn(
-        "fixed inset-0 z-50 flex items-center justify-center p-4 transition-colors duration-300",
+        "fixed inset-0 z-[70] flex items-center justify-center p-4 transition-colors duration-300",
         isDark
           ? "bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900"
           : "bg-gradient-to-br from-slate-100 via-white to-slate-100"
@@ -479,7 +479,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
       // Scroll-when-needed: identical to overflow-hidden when content fits the
       // viewport, but short screens can scroll to reach the step controls
       // instead of them being clipped off-screen.
-      "fixed inset-0 z-50 flex flex-col overflow-y-auto overflow-x-hidden transition-colors duration-300",
+      "fixed inset-0 z-[70] flex flex-col overflow-y-auto overflow-x-hidden transition-colors duration-300",
       isDark
         ? "bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900"
         : "bg-gradient-to-br from-slate-100 via-white to-slate-100"
@@ -498,14 +498,15 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
 
       {/* Top Bar */}
       <div className={cn(
-        "relative z-10 flex items-center justify-between px-4 py-3 backdrop-blur-xl border-b shrink-0",
+        "relative z-10 flex flex-col gap-2 px-3 py-2 lg:flex-row lg:items-center lg:justify-between lg:px-4 lg:py-3 backdrop-blur-xl border-b shrink-0",
         isDark ? "bg-black/20 border-white/10" : "bg-white/70 border-slate-200 shadow-sm"
       )}>
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 items-center gap-2 lg:gap-4">
           <button
+            aria-label="Exit lab"
             onClick={() => setShowExitConfirm(true)}
             className={cn(
-              "flex items-center gap-2 px-3 py-2 rounded-lg transition-colors",
+              "flex min-h-11 shrink-0 items-center gap-2 px-3 py-2 rounded-lg transition-colors",
               isDark
                 ? "text-white/70 hover:text-white hover:bg-white/10"
                 : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
@@ -515,11 +516,11 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
             <span className="hidden sm:inline">Exit</span>
           </button>
           <div className={cn("hidden sm:block h-6 w-px", isDark ? "bg-white/20" : "bg-slate-300")} />
-          <div>
+          <div className="min-w-0">
             <h2 className={cn("font-semibold line-clamp-1", isDark ? "text-white" : "text-slate-900")}>
               {currentExperiment.name}
             </h2>
-            <div className="flex items-center gap-2 text-sm">
+            <div className="flex flex-wrap items-center gap-1 text-xs md:gap-2 md:text-sm">
               <span className={cn(
                 'px-2 py-0.5 rounded-full text-xs font-medium',
                 mode === 'guided'
@@ -529,26 +530,27 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
                 {mode === 'guided' ? 'Guided' : 'Sandbox'}
               </span>
               {isPractice && (
-                <Badge variant="secondary" size="sm">Practice mode — ungraded</Badge>
+                <Badge variant="secondary" size="sm">Ungraded</Badge>
               )}
               <span className={isDark ? "text-white/50" : "text-slate-500"}>Step {currentStepIndex + 1} of {totalSteps}</span>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-1 lg:shrink-0 lg:gap-2">
           {/* Timer */}
           <div className={cn(
-            "flex items-center gap-2 px-3 py-2 rounded-xl border",
+            "flex items-center gap-1 px-1 py-1 text-sm rounded-xl border sm:px-3 sm:gap-2",
             isDark ? "bg-white/5 border-white/10" : "bg-white border-slate-200 shadow-sm"
           )}>
-            <Clock className={cn("w-4 h-4", isDark ? "text-white/50" : "text-slate-400")} />
+            <Clock className={cn("hidden sm:block w-4 h-4", isDark ? "text-white/50" : "text-slate-400")} />
             <span className={cn("font-mono", isDark ? "text-white" : "text-slate-900")}>{formatTime(timeSpent)}</span>
             <button
               className={cn(
                 "p-1 rounded transition-colors",
                 isDark ? "hover:bg-white/10" : "hover:bg-slate-100"
               )}
+              aria-label={isTimerRunning ? "Pause timer" : "Resume timer"}
               onClick={isTimerRunning ? pauseTimer : resumeTimer}
             >
               {isTimerRunning ? (
@@ -589,6 +591,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
 
           {/* Fullscreen */}
           <button
+            aria-label={isFullscreen ? "Exit full screen" : "Full screen"}
             onClick={toggleFullscreen}
             className={cn(
               "p-2 rounded-lg transition-colors",
@@ -606,7 +609,7 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
             onClick={isPhET ? handleFinishPractice : isPractice ? () => setShowExitConfirm(true) : () => setShowSubmitConfirm(true)}
             disabled={!isPractice && completedSteps < totalSteps}
             className={cn(
-              'flex items-center gap-2 px-4 py-2 rounded-xl font-medium transition-all',
+              'flex min-h-11 items-center gap-2 px-2 py-2 text-sm sm:px-4 rounded-xl font-medium transition-all',
               isPractice || completedSteps >= totalSteps
                 ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white hover:from-purple-700 hover:to-indigo-700'
                 : isDark
@@ -614,8 +617,8 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
                   : 'bg-slate-100 text-slate-400 cursor-not-allowed'
             )}
           >
-            <Send className="w-4 h-4" />
-            <span className="hidden sm:inline">{finishLabel}</span>
+            <Send className="hidden h-4 w-4 sm:block" />
+            <span>{finishLabel}</span>
           </button>
         </div>
       </div>
