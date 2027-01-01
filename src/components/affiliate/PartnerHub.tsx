@@ -4,6 +4,7 @@ import { api } from '@/lib/api'
 import type { AffiliateProfile, AffiliateDashboard } from '@/types'
 import { PartnerStudio } from './PartnerStudio'
 import './partnerHub.css'
+import { PromoLibrary } from './PromoLibrary'
 
 type Pilot={
  id:string; state:'applied'|'offered'|'signed'|'accepted'|'closed'; creator:string;channel:string;
@@ -127,7 +128,10 @@ export function PartnerHub({profile}:{profile:AffiliateProfile}){
     </form>}
     {data.pilots.filter(p=>p.state==='closed').map(p=><details key={p.id}><summary>Past campaign • {p.channel}</summary><Campaign data={data} p={p} send={send}/></details>)}
    </>}
-   {section==='Marketing studio'&&data?.verified&&<PartnerStudio profile={profile} paid={live?.state==='accepted'}/>}
+   {section==='Marketing studio'&&data?.verified&&<>
+    <PromoLibrary profile={profile} paid={live?.state==='accepted'}/>
+    <details className="bpExtras"><summary>Make a poster or a silent 10-second clip</summary><PartnerStudio profile={profile} paid={live?.state==='accepted'}/></details>
+   </>}
    {section==='Support'&&<div><h3>Partner support</h3><p>For invitations, account verification or payout questions, contact Brilla Prep. Share only your referral code. Never send passwords, PINs or learner details.</p><a className="phLink" href="mailto:brillaprepgh@gmail.com?subject=Partner%20Hub">Email Brilla Prep <ArrowUpRight size={17}/></a></div>}
   </fieldset>
  </section>
