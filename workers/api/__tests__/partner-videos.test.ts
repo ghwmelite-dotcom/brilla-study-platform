@@ -128,16 +128,18 @@ it('requires separate Monday consent, retries with the same key and rechecks sup
 it('defers the whole edition until all five audio files are present and runs once',async()=>{
  const {db,DB}=setup()
  let calls=0,offline=true
- const head=async(url:RequestInfo|URL)=>{
+ const audio=async(url:RequestInfo|URL,options?:RequestInit)=>{
    calls++
-   const type=offline&&String(url).endsWith('tour.m4a')?'text/html':'audio/mp4'
-   return new Response(null,{headers:{'content-type':type,'content-length':'290000'}})
+   expect(options?.method).toBe('GET')
+   const file=String(url).split('/').pop()
+   const body=offline&&file==='tour.m4a'?new Uint8Array():new Uint8Array(readFileSync('public/partner-films/weekly/'+file))
+   return new Response(body,{headers:{'content-type':'audio/mp4'}})
  }
- await expect(notifyReadyEdition(DB,monday,head)).rejects.toThrow('unavailable')
+ await expect(notifyReadyEdition(DB,monday,audio)).rejects.toThrow('unavailable')
  expect(db.prepare('SELECT * FROM notifications').all()).toEqual([])
  offline=false
- await notifyReadyEdition(DB,monday+300000,head)
- await notifyReadyEdition(DB,monday+600000,head)
+ await notifyReadyEdition(DB,monday+300000,audio)
+ await notifyReadyEdition(DB,monday+600000,audio)
  expect(calls).toBe(10)
  expect(db.prepare('SELECT user_id FROM notifications').all()).toEqual([{user_id:'me'}])
  db.close()

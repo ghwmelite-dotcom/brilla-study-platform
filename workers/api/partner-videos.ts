@@ -66,9 +66,11 @@ export async function notifyReadyEdition(db:D1Database,time:number,request:typeo
   if(await db.prepare('SELECT 1 FROM partner_video_editions WHERE edition=?').bind(edition).first())return
   const ready=await Promise.all(['bece','wassce','nsmq','tour','season'].map(async name=>{
     const response=await request('https://brillaprep.org/partner-films/weekly/'+name+'.m4a',
-      {method:'HEAD',redirect:'error',signal:AbortSignal.timeout(8000)})
-    return response.ok && response.headers.get('Content-Type')?.startsWith('audio/') &&
-      Number(response.headers.get('Content-Length'))>0
+      {method:'GET',redirect:'error',signal:AbortSignal.timeout(12000)})
+    // Pages can omit Content-Length, including on healthy HEAD responses.
+    if(!response.ok || !response.headers.get('Content-Type')?.startsWith('audio/'))return false
+    const bytes=await response.arrayBuffer()
+    return bytes.byteLength>1024 && new DataView(bytes).getUint32(4)===0x66747970 // M4A ftyp
   }))
   if(!ready.every(Boolean))throw Error('Weekly audio unavailable')
   await mondayVideos(db,time)
