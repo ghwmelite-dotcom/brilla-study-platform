@@ -114,6 +114,13 @@ for (const url of urls) {
   links.set(path, [...doc.querySelectorAll('main a[href]')].map(a => a.pathname))
   doc.defaultView.close()
 }
+for (const path of topicPages.filter(p=>p.startsWith('/revision/nsmq-'))) {
+  assert([...links].filter(([from,children])=>from!==path && children.includes(path)).length>=2,'Isolated NSMQ lesson '+path)
+}
+for (const exam of ['bece','wassce','nsmq']) {
+  const prefix='/revision/videos/'+exam+'-'
+  if(paths.some(p=>p.startsWith(prefix)))assert(links.get('/schools').some(p=>p.startsWith(prefix)&&paths.includes(p)), 'Missing class video for '+exam)
+}
 const reached = new Set(['/'])
 for (const path of reached) for (const child of links.get(path) || []) reached.add(child)
 for (const path of paths) assert(reached.has(path), 'Unlinked ' + path)
