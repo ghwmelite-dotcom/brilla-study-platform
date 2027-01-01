@@ -1,3 +1,5 @@
+import { Withdrawal } from '@/components/affiliate/Withdrawal';
+import { manualPayoutEstimate } from '@/config/partnerPayout';
 import { PartnerActivity } from '@/components/affiliate/PartnerActivity';
 import { AFFILIATE_CONFIG, commissionRange, formatRefRange } from '@/config/landing';
 import { useState, useEffect } from 'react';
@@ -47,6 +49,8 @@ export default function Affiliate() {
     isAffiliate: enrolled,
     reset,
     fetchProfile,
+    payouts = [],
+    fetchPayouts,
     fetchDashboard,
     fetchReferrals,
     fetchChallenges,
@@ -59,7 +63,7 @@ export default function Affiliate() {
   } = useAffiliateStore();
 
   const isAffiliate = enrolled && isAuthenticated && !!user && profile?.userId === user.id;
-  const [activeTab, setActiveTab] = useState<TabType>('overview');
+  const [activeTab, setActiveTab] = useState<TabType>(new URLSearchParams(window.location.search).get('tab')==='earnings'?'earnings':'overview');
   const [copied, setCopied] = useState(false);
   const [leaderboardType, setLeaderboardType] = useState<'individual' | 'school'>('individual');
   const [isJoining, setIsJoining] = useState(false);
@@ -83,6 +87,10 @@ export default function Affiliate() {
       fetchChallenges();
     }
   }, [isAffiliate, fetchDashboard, fetchChallenges]);
+
+  useEffect(() => {
+    if (activeTab==='earnings' && isAffiliate) void fetchPayouts?.();
+  }, [activeTab,isAffiliate,fetchPayouts]);
 
   useEffect(() => {
     if (activeTab === 'referrals' && isAffiliate) {
@@ -938,12 +946,13 @@ export default function Affiliate() {
                         </button>
                       </div>
 
-                      <button
-                        disabled
-                        className="w-full bg-primary text-white py-3 rounded-xl font-medium hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        Withdrawals on hold
-                      </button>
+                      <Withdrawal key={profile.id + profile.mobileMoneyNumber + profile.mobileMoneyProvider}
+                        available={profile.stats.availableEarnings}
+                        provider={profile.mobileMoneyProvider || ''}
+                        ending={profile.mobileMoneyNumber.slice(-4)}
+                        pending={payouts.some(p => p.status==='pending' || p.status==='processing')}
+                        refresh={async () => { await Promise.all([fetchPayouts(), fetchProfile(), fetchDashboard()]); }}
+                      />
                     </div>
                   ) : (
                     <div className="text-center py-8">
@@ -960,6 +969,18 @@ export default function Affiliate() {
                       </button>
                     </div>
                   )}
+                  <p className="mt-4 text-sm text-neutral-700">{manualPayoutEstimate}</p>
+                  <div className="mt-6 border-t border-neutral-200 pt-4">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-semibold">Payout history</h4>
+                      <button type="button" className="min-h-12 text-primary underline" onClick={()=>void Promise.all([fetchPayouts(),fetchProfile()])}>Refresh</button>
+                    </div>
+                    {payouts.map(p=><div key={p.id} className="py-3 border-b text-sm">
+                      <p>{p.requestedAt} GMT · GH₵{p.amount.toFixed(2)} · {p.status}</p>
+                      <p className="break-all text-neutral-600">{p.id}</p>
+                      {p.failureReason && <p>{p.failureReason}</p>}
+                    </div>)}
+                  </div>
                 </div>
               </div>
             )}
