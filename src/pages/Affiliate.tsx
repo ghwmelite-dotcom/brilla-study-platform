@@ -1,3 +1,4 @@
+import { PartnerHub } from '@/components/affiliate/PartnerHub';
 import { Withdrawal } from '@/components/affiliate/Withdrawal';
 import { manualPayoutEstimate } from '@/config/partnerPayout';
 import { PartnerActivity } from '@/components/affiliate/PartnerActivity';
@@ -8,7 +9,6 @@ import {
   Users,
   DollarSign,
   TrendingUp,
-  Copy,
   Check,
   Trophy,
   Target,
@@ -37,6 +37,24 @@ function normalizeGhanaPhoneNumber(value: string): string {
 }
 
 export default function Affiliate() {
+  const { user, logout } = useAuthStore();
+  const navigate = useNavigate();
+  const home = user?.role==='parent'?'/parent':user?.role==='admin'?'/admin':'/dashboard';
+  return <div className="min-h-screen bg-neutral-50 text-neutral-900">
+    <header className="bg-white border-b border-neutral-200">
+      <div className="max-w-6xl mx-auto px-3 min-h-16 flex items-center justify-between gap-2 flex-wrap">
+        <a href="/" className="font-bold flex items-center gap-2 text-emerald-950"><span aria-hidden="true" className="rounded-full bg-amber-300 w-8 h-8 grid place-items-center">B</span>Brilla Prep</a>
+        <nav aria-label="Account" className="flex gap-3 text-sm">
+          <a className="py-3 font-semibold text-emerald-800" href={home}>Dashboard</a>
+          <button className="py-3" onClick={()=>{logout();navigate('/',{replace:true})}}>Sign out</button>
+        </nav>
+      </div>
+    </header>
+    <main id="main-content" className="max-w-6xl mx-auto px-2 sm:px-3"><Account key={user?.id}/></main>
+  </div>;
+}
+
+function Account() {
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuthStore();
   const {
@@ -56,15 +74,15 @@ export default function Affiliate() {
     fetchChallenges,
     fetchLeaderboard,
     fetchSchoolLeaderboard,
+    error: profileError,
     joinProgram,
     claimChallenge,
-    copyReferralLink,
     updateMobileMoneyDetails,
   } = useAffiliateStore();
 
   const isAffiliate = enrolled && isAuthenticated && !!user && profile?.userId === user.id;
   const [activeTab, setActiveTab] = useState<TabType>(new URLSearchParams(window.location.search).get('tab')==='earnings'?'earnings':'overview');
-  const [copied, setCopied] = useState(false);
+  const [profileReady, ready] = useState(false);
   const [leaderboardType, setLeaderboardType] = useState<'individual' | 'school'>('individual');
   const [isJoining, setIsJoining] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
@@ -76,7 +94,8 @@ export default function Affiliate() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      fetchProfile();
+      ready(false);
+      void Promise.resolve(fetchProfile()).finally(()=>ready(true));
     }
     return () => reset?.();
   }, [isAuthenticated, user?.id, fetchProfile, reset]);
@@ -113,14 +132,6 @@ export default function Affiliate() {
 
     if (success) {
       fetchDashboard();
-    }
-  };
-
-  const handleCopyLink = async () => {
-    const success = await copyReferralLink();
-    if (success) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
     }
   };
 
@@ -164,6 +175,7 @@ export default function Affiliate() {
   };
 
   // If not an affiliate, show join page
+  if(!profileReady&&!isAffiliate)return <p role="status" className="p-6">Loading Partner Hub…</p>;
   if (!isAffiliate) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-primary-50 to-white py-12 px-4">
@@ -174,7 +186,7 @@ export default function Affiliate() {
               <Gift className="w-10 h-10 text-white" />
             </div>
             <h1 className="text-4xl font-bold text-neutral-900 mb-4">
-              Become a Brilla Ambassador
+              Join Brilla Partner Hub
             </h1>
             <p className="text-lg text-neutral-600 max-w-2xl mx-auto">
               Earn {commissionRange} on each new referral’s first qualifying subscription payment. Your current tier sets the rate. After a payment, the updated tier applies to the next referral.
@@ -245,6 +257,7 @@ export default function Affiliate() {
             </div>
           )}
 
+          {profileError&&<p role="alert" className="p-4 text-red-800">{profileError} <button className="underline" onClick={()=>void fetchProfile()}>Retry</button></p>}
           {/* CTA */}
           <div className="text-center">
             <button
@@ -265,7 +278,7 @@ export default function Affiliate() {
               )}
             </button>
             <p className="text-sm text-neutral-500 mt-4">
-              Free to join. Start earning today!
+              Free to join. Your existing account and role stay the same.
             </p>
           </div>
         </div>
@@ -275,7 +288,7 @@ export default function Affiliate() {
 
   // Affiliate Dashboard
   return (
-    <div className="min-h-screen bg-neutral-50 py-6 px-4">
+    <div className="min-h-screen bg-neutral-50 text-neutral-900 py-3 px-1 sm:px-4">
       {/* Affiliate Guide Modal */}
       <AffiliateGuide
         isOpen={showGuide}
@@ -367,38 +380,8 @@ export default function Affiliate() {
       </Modal>
 
       <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
-          <div className="flex items-center gap-4">
-            <div>
-              <h1 className="text-2xl font-bold text-neutral-900">Affiliate Dashboard</h1>
-              <p className="text-neutral-600">Track your referrals and earnings</p>
-            </div>
-            <button
-              onClick={() => setShowGuide(true)}
-              className="flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary rounded-lg hover:bg-primary/20 transition-colors"
-            >
-              <HelpCircle className="w-4 h-4" />
-              <span className="text-sm font-medium">Guide</span>
-            </button>
-          </div>
-
-          {/* Referral Link */}
-          <div className="flex items-center gap-2 bg-white rounded-xl border border-neutral-200 p-2">
-            <div className="px-3 py-2 bg-neutral-50 rounded-lg">
-              <code className="text-sm text-neutral-600">
-                {profile?.referralLink?.replace('https://', '').substring(0, 30)}...
-              </code>
-            </div>
-            <button
-              onClick={handleCopyLink}
-              className="flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors"
-            >
-              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              {copied ? 'Copied!' : 'Copy Link'}
-            </button>
-          </div>
-        </div>
+        {profile && <PartnerHub key={profile.userId} profile={profile}/>}
+        <button onClick={()=>setShowGuide(true)} className="mb-4 flex items-center gap-2 text-emerald-800 min-h-12"><HelpCircle size={18}/>Affiliate guide</button>
 
         {user?.role === 'student' && (
           <ReferralEmailConsentCard surface="affiliate_dashboard" className="mb-8" />
@@ -407,7 +390,7 @@ export default function Affiliate() {
         {/* Tier Progress */}
         {profile && (
           <div className="bg-gradient-to-r from-primary to-accent rounded-2xl p-6 text-white mb-8">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between flex-wrap gap-4">
               <div className="flex items-center gap-4">
                 <div className="text-4xl">{profile.tier.badgeIcon}</div>
                 <div>

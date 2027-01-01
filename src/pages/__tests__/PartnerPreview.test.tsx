@@ -55,7 +55,7 @@ it('lets a prospect inspect the entire example without an account, network reque
     expect(div.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Commission by day');
     expect(div.querySelectorAll('input,form')).toHaveLength(0);
     expect([...div.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
-      '/', '/readiness', '/affiliate', '#pilot', '/pricing',
+      '/', '/readiness', '/register?affiliate=true', '/affiliate', '#pilot', '/pricing',
     ]);
     expect(fetch).not.toHaveBeenCalled();
   } finally {

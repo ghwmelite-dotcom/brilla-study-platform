@@ -270,6 +270,7 @@ export type SchoolLevel = 'jss' | 'shs';
 export type UserRole = 'student' | 'teacher' | 'admin' | 'parent' | 'school_admin';
 
 export interface User {
+  partnerHome?: boolean;
   id: string;
   email: string;
   name: string;

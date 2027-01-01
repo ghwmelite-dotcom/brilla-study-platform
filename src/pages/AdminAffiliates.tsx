@@ -1,3 +1,4 @@
+import { PartnerDesk } from '@/components/affiliate/PartnerHub';
 import { useEffect, useState } from 'react';
 import {
   Users,
@@ -269,6 +270,7 @@ export default function AdminAffiliates() {
         </AdminButton>
       </div>
 
+      <PartnerDesk />
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <AdminCard className="relative overflow-hidden">
