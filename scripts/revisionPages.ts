@@ -108,7 +108,8 @@ export function revisionPages():Plugin{
   const index=readFileSync(join(out,'index.html'),'utf8')
   await build({entryPoints:['src/growth/lessonVisit.ts'],bundle:true,minify:true,outfile:join(out,'lesson-visit.js'),
    define:{'import.meta.env.VITE_API_URL':JSON.stringify(api)}})
-  await build({entryPoints:['src/growth/studyWeek.ts'],bundle:true,minify:true,outfile:join(out,'study-week.js')})
+  await build({entryPoints:['src/growth/studyWeek.ts'],bundle:true,minify:true,outfile:join(out,'study-week.js'),
+   define:{'import.meta.env.VITE_API_URL':JSON.stringify(api)}})
   const release=await studioPages()
   const pages=[...searchPages(agriculture),...trustPages(release.pages.filter(p=>p.path!==library)),...release.pages]
   write('revision-release.json',JSON.stringify({version:release.version,pages:release.pages.length}))

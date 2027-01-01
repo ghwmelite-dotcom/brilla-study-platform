@@ -94,6 +94,7 @@ import { runTelegramRaceAlerts } from './race-alerts';
 import { runWeeklyParentDigests } from './weekly-digests';
 import { prepareAttemptProgress } from './attempt-progress';
 import { getParentGuidance } from './parent-guidance';
+import {readWeek,putWeek,coachReport} from './student-coach';
 import { parseEssaySubmission } from './essay-content';
 import { WASSCE_CATALOGUE } from '../../shared/freemium-policy';
 import {
@@ -1049,6 +1050,37 @@ protectedApp.use('/growth/plan', async (c,next)=>{
   c.header('Cache-Control','private, no-store');
   if(c.get('userRole')!=='student') return c.json({success:false,error:'Students only'},403);
   await next();
+});
+protectedApp.on(['GET','PUT'],'/growth/coach',async c=>{
+  c.header('Cache-Control','private, no-store');
+  if(c.get('userRole')!=='student')return c.json({success:false},403);
+  const account=c.get('userId');
+  if(c.req.method==='GET')return c.json({success:true,account,data:await readWeek(c.env.DB,account)});
+  const parsed=await parseBoundedJsonBody(c,16384);
+  if(!parsed.ok||!parsed.body||typeof parsed.body!=='object')return c.json({success:false},400);
+  const result=await putWeek(c.env.DB,account,parsed.body);
+  return c.json({success:result.status===200,account,data:result.data},result.status);
+});
+protectedApp.get('/growth/coach-report',async c=>{
+  c.header('Cache-Control','private, no-store');
+  const account=c.get('userId');
+  if(c.get('userRole')!=='student')return c.json({success:false},403);
+  return c.json({success:true,data:{account,...await coachReport(c.env.DB,account,waecGradeForPercentage)}});
+});
+protectedApp.get('/parents/students/:studentId/coach-report',async c=>{
+  c.header('Cache-Control','private, no-store');
+  const account=c.get('userId'),student=c.req.param('studentId');
+  if(c.get('userRole')!=='parent')return c.json({success:false},403);
+  const allowed=()=>c.env.DB.prepare(`
+    SELECT l.id FROM parent_student_links l JOIN users u ON u.id=l.student_id
+    WHERE l.parent_id=? AND l.student_id=? AND l.status='active' AND l.student_opted_out=0
+    AND u.role='student' AND u.is_active=1 AND u.status='approved'`).bind(account,student).first();
+  if(!await allowed())return c.json({success:false},403);
+  const data=await coachReport(c.env.DB,student,waecGradeForPercentage);
+  if(!await allowed())return c.json({success:false},403);
+  await c.env.DB.prepare("INSERT INTO parent_activity_log(id,parent_id,student_id,action) VALUES(?,?,?,'view_progress')")
+    .bind(crypto.randomUUID(),account,student).run();
+  return c.json({success:true,data:{account,student,...data}});
 });
 protectedApp.on(['GET', 'PUT'], '/growth/daily-goal', async c => {
   c.header('Cache-Control', 'private, no-store');

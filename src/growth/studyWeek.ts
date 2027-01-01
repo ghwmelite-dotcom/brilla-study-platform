@@ -1,3 +1,5 @@
+import {connectCoach} from './coachSync'
+import {cleanSnapshot,type Snapshot} from '../../shared/studentCoach'
 import {subjectsFor,questions} from '../../shared/readiness'
 import {adapted,calendar,catalogue,diagnostic,streak,type Checks} from './coach'
 import {tracks,daysBetween,lengthOf, planWeek, dateAt, reviewDay,validPlan, type Settings, type Progress} from './weekPlan'
@@ -21,6 +23,7 @@ const today=new Date().toISOString().slice(0,10)
 const dateLabel=(iso:string,format:Intl.DateTimeFormatOptions)=>new Date(iso).toLocaleDateString('en-GB',{...format,timeZone:'UTC'})
 const short=(iso:string)=>dateLabel(iso,{day:'numeric',month:'short'})
 let plan:Settings={exam:'BECE',subjects:['English Language','Mathematics','Computing','Integrated Science','Social Studies'],focus:'',start:today,minutes:30}
+const defaultPlan=plan
 let marks:Record<number,Progress>={}
 let checks:Checks={}
 let stored=false
@@ -40,6 +43,7 @@ try{
  }
 }catch{ /* Private browsing and invalid data leave the planner usable. */ }
 function save(){
+ if(account.save({plan,marks,checks}))return
  try{
   localStorage.setItem(key,JSON.stringify({plan,marks,checks}))
   stored=true
@@ -63,7 +67,8 @@ let extras=selected.filter(s=>!subjectsFor(exam).includes(s))
 const focus=$<HTMLSelectElement>('focusSubject'),minutes=$<HTMLSelectElement>('minutes'),start=$<HTMLInputElement>('start')
 const suggested=$<HTMLSelectElement>('suggested')
 const custom=$<HTMLInputElement>('custom')
-function setup(){
+function setup(useRequest=true){
+ $('tracks').replaceChildren()
  for(const name of tracks){
   const b=button(name,()=>{
    if(exam===name)return
@@ -82,7 +87,7 @@ function setup(){
  sync()
  focus.value=plan.focus
  $('planNote').textContent=''
- if(request&&stored){
+ if(useRequest&&request&&stored){
   const draft=suggestedPlan(request[1],request[2])
   exam=draft.exam;selected=draft.subjects;extras=selected.filter(s=>!subjectsFor(exam).includes(s))
   sync();focus.value=draft.focus;start.value=today;examDate.value=''
@@ -227,6 +232,10 @@ $('telegram').onclick=()=>{
  window.open('https://t.me/share/url?'+query.toString(),'_blank','noopener,noreferrer')
 }
 $('forget').onclick=()=>{
+ if(account.connected()){
+  if(!confirm('Clear the saved week and planner answers on your student account across devices? Account practice history is unchanged.'))return
+  applyWeek(null,false);account.save(null);return
+ }
  if(!confirm('Clear this browser’s study plan, answers and progress?'))return
  try{localStorage.removeItem(key);location.replace(location.pathname)}
  catch{$('local').textContent='Unable to clear browser storage. Check this site’s storage settings.'}
@@ -380,7 +389,7 @@ function build(next:Settings){
  if(next.examDate&&next.examDate<=next.start){$('planNote').textContent='Choose a start date before the exam.';return}
  if(next.subjects.length>2*lengthOf(next)){$('planNote').textContent='Choose up to two subjects per remaining day or start earlier.';return}
  if(!validPlan(next)){$('planNote').textContent='Select one to eight subjects and a valid start date.';return}
- if(JSON.stringify(next)!==JSON.stringify(plan)){
+ if(JSON.stringify(cleanSnapshot({plan:next,marks:{},checks:{}}))!==JSON.stringify(cleanSnapshot({plan,marks:{},checks:{}}))){
   if((Object.keys(marks).length||Object.keys(checks).length)&&!confirm('Replace this week and its saved answers? Print it first if you want a copy.'))return
   marks={};checks={}
   day=0
@@ -419,5 +428,18 @@ function printList(){
 }
 window.addEventListener('beforeprint',printList)
 $('printWeek').onclick=()=>{printList();window.print()}
-setup()
-render()
+function applyWeek(snapshot:Snapshot|null,initial:boolean){
+ plan=snapshot?.plan??(initial&&request?suggestedPlan(request[1],request[2]):defaultPlan)
+ marks=snapshot?.marks||{};checks=snapshot?.checks||{}
+ stored=!!snapshot
+ day=Math.max(0,Math.min(days()-1,daysBetween(plan.start,today)))
+ exam=plan.exam;selected=plan.subjects.slice()
+ extras=selected.filter(s=>!subjectsFor(exam).includes(s))
+ custom.value=''
+ setup(initial);render()
+ $('local').textContent='Your account saves the current week and planner answers. Linked parents see totals and estimates only.'
+}
+const account=connectCoach({apply:applyWeek,guest:stored?cleanSnapshot({plan,marks,checks}):null})
+void account.open().then(()=>{
+ if(!account.connected()){setup();render()}
+})

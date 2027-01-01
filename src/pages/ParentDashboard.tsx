@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import {AccountCoach} from '../growth/CoachReport';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Users,
@@ -475,7 +476,8 @@ export function ParentDashboardPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column - Progress Overview */}
           <div className="lg:col-span-2 space-y-6">
-            {/* Stats Overview */}
+              <AccountCoach account={user.id} student={selectedStudent.studentId}/>
+              {/* Stats Overview */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <Card className="p-4">
                 <div className="flex items-center gap-3">
