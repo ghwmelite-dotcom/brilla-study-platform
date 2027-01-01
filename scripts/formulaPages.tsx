@@ -11,7 +11,7 @@ const bank=(s?:Subject)=>'/formulas/'+(s?s+'/':'')
 const svg={size:19,'aria-hidden':true} as const
 const sheet=(s:Subject)=><a key={s} className="fb-sheet" download href={'/sheets/'+s+'.pdf'}><Download {...svg}/>{subjects[s]} PDF</a>
 function Layout({title,intro,children,hub=false}:{title:string,intro:string,children:React.ReactNode,hub?:boolean}){
- return <main className="fb" id="main-content">
+ return <main id="main-content" className="fb">
   <div className="fb-sky">
    <nav className="fb-inner fb-top" aria-label="Study resources">
     <a className="fb-brand" href="/"><img src="/icons/icon-192x192.png" alt="" width="34" height="34"/>Brilla Prep</a>
