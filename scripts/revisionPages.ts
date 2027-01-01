@@ -89,7 +89,7 @@ function render(index:string,page:SearchPage,agriculture:boolean,production:bool
  // Standalone video lessons need no application code or network request to reveal a solution.
  const shell=page.markup?index.replace(/<script\b[^>]*\bsrc="[^"]+"[^>]*><\/script>/g,'').replace(/<link\b[^>]*rel="modulepreload"[^>]*>/g,''):index
  const withMetrics=page.markup?shell.replace('</body>','<script defer src="/lesson-visit.js"></script></body>'):shell
- const styled=page.markup?.includes('class="bpInfo"')?withMetrics.replace('</head>','<link rel="stylesheet" href="/study-resources.css"></head>').replace('</body>',(page.path==='/study-planner'?'<script defer src="/study-week.js"></script>':'')+'</body>'):withMetrics
+ const styled=page.markup?.includes('class="bpInfo"')?withMetrics.replace('</head>','<link rel="stylesheet" href="/study-resources.css">'+(page.path==='/study-planner'?'<link rel="stylesheet" href="/study-week.css">':'')+'</head>').replace('</body>',(page.path==='/study-planner'?'<script defer src="/study-week.js"></script>':'')+'</body>'):withMetrics
  const html=styled.replace(/<title>.*?<\/title>/,()=>'<title>'+esc(page.title)+'</title>'+extra+style)
   .replace(/(<meta (?:name|property)="(?:(?:og|twitter):)?(description|url|title)" content=")[^"]*/g,(_,prefix,key)=>prefix+esc(key==='url'?canonical:key==='title'?page.title:page.description))
   .replace('content="noindex,follow"',production?'content="index,follow,max-image-preview:large"':'content="noindex,follow"')
@@ -117,6 +117,7 @@ export function revisionPages():Plugin{
   const index=readFileSync(join(out,'index.html'),'utf8')
   await build({entryPoints:['src/growth/lessonVisit.ts'],bundle:true,minify:true,outfile:join(out,'lesson-visit.js'),
    define:{'import.meta.env.VITE_API_URL':JSON.stringify(api)}})
+  await build({entryPoints:['src/growth/studyWeek.ts'],bundle:true,minify:true,outfile:join(out,'study-week.js')})
   const release=await studioPages()
   const pages=[...searchPages(agriculture),...trustPages(release.pages.filter(p=>p.path!==library)),...release.pages]
   write('revision-release.json',JSON.stringify({version:release.version,pages:release.pages.length}))
