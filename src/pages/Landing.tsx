@@ -1146,7 +1146,7 @@ export function LandingPage({ onLabIntent, firstVisit=false }: { onLabIntent?: (
 
       <CoachFeature />
       <div id="practice-previews">
-        <PartnerFeature join={()=>handleOpenAuth('register')}/>
+        <PartnerFeature join={()=>window.location.assign('/register?affiliate=true')}/>
         <TelegramPractice />
         <LabShowcase onContinue={openExperiment} />
         <nav aria-label="Science practical guides" className="flex flex-wrap justify-center gap-4 bg-slate-950 px-4 py-6">

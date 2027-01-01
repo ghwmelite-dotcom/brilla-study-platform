@@ -156,6 +156,7 @@ function ProtectedRoute({
   const { isAuthenticated, user } = useAuthStore();
 
   if (!isAuthenticated) {
+    if (window.location.pathname.replace(/\/$/,'') === '/affiliate') return <Navigate to="/?login=true&affiliate=true" replace />;
     const slug = window.location.pathname.match(/^\/virtual-lab\/([a-z-]+)\/?$/)?.[1];
     return <Navigate to={slug ? '/?login=true&practical='+slug : '/login'} replace />;
   }
@@ -186,7 +187,7 @@ function RegisterPage() {
 
   // Redirect if already authenticated
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={new URLSearchParams(window.location.search).has('affiliate') ? '/affiliate' : '/dashboard'} replace />;
   }
 
   // Redirect to landing page with register modal, preserving the affiliate
@@ -267,6 +268,10 @@ function HomeRoute() {
   }
   if (user?.role === 'student' && Number.isInteger(term) && term >= 1 && term <= 12) {
     return <Navigate replace to={'/pricing?months=' + term} />;
+  }
+
+  if (user?.partnerHome || new URLSearchParams(window.location.search).has('affiliate')) {
+    return <Navigate replace to="/affiliate" />;
   }
 
   // Redirect admins to admin dashboard

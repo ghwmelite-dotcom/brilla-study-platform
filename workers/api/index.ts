@@ -1,3 +1,4 @@
+import partnerHub from './partner-hub';
 import { decidePayout, retryPayoutAlerts } from './manual-payouts';
 import { houseId as canonicalHouse } from '../../shared/house';
 import { miniChat, studentForChat, plan, saveMinute, summary, preferences, minuteReport, reminders } from './minute';
@@ -1425,6 +1426,11 @@ publicApp.post('/auth/register', async (c) => {
     }
     const userRole = (role || 'student') as 'student' | 'teacher' | 'parent';
 
+    const preference = body.partnerEntry;
+    if (preference !== undefined && (userRole !== 'student' || !['independent','official'].includes(preference))) {
+      return c.json({success:false,error:'Invalid partner entry'},400);
+    }
+
     // Students never need an invite. Other self-serve roles retain the legacy
     // invite-mode gate when that environment setting is intentionally enabled.
     const inviteMode = c.env.REGISTRATION_MODE === 'invite';
@@ -1498,6 +1504,9 @@ publicApp.post('/auth/register', async (c) => {
       ),
     ];
 
+    if (preference) {
+      statements.push(c.env.DB.prepare('INSERT INTO partner_entries (user_id,preference) VALUES (?,?)').bind(id,preference));
+    }
     if (ownReferralCode) {
       statements.push(
         c.env.DB.prepare(`
@@ -1746,7 +1755,7 @@ publicApp.post('/auth/login', async (c) => {
 
   try {
     const result = await c.env.DB.prepare(`
-      SELECT * FROM users WHERE email = ?
+      SELECT *, EXISTS(SELECT 1 FROM partner_entries e WHERE e.user_id=users.id) AS partner_home FROM users WHERE email = ?
     `).bind(email).first();
 
     if (!result) {
@@ -1848,6 +1857,7 @@ publicApp.post('/auth/login', async (c) => {
       email: result.email,
       name: result.name,
       role: result.role,
+      partnerHome: result.partner_home===1,
       status: result.status,
       house: result.house,
       yearGroup: result.year_group,
@@ -7314,7 +7324,8 @@ protectedApp.get('/auth/me', userAuth, async (c) => {
              school_name, xp_points, level, streak_days, avatar_url,
              primary_exam_type_id, subscription_tier_id,
              subscription_expires_at, ai_grading_credits, email_verified,
-             is_active, password_hash, created_at, updated_at
+             is_active, password_hash, created_at, updated_at,
+             EXISTS(SELECT 1 FROM partner_entries e WHERE e.user_id=users.id) AS partner_home
       FROM users
       WHERE id = ?
     `).bind(userId).first<Record<string, unknown>>();
@@ -7330,6 +7341,7 @@ protectedApp.get('/auth/me', userAuth, async (c) => {
         email: user.email,
         name: user.name,
         role: c.get('userRole'),
+        partnerHome: user.partner_home===1,
         status: user.status,
         house: user.house,
         yearGroup: user.year_group,
@@ -13562,6 +13574,7 @@ app.route('/api/payments', paymentsApp);
 app.route('/api/subscriptions', subscriptionsApp);
 
 // Mount Affiliates routes (includes public /ref/:code endpoint)
+app.route('/api/partner-hub', partnerHub);
 app.route('/api/affiliates', affiliatesApp);
 
 // Mount Recordings routes (whiteboard recordings)

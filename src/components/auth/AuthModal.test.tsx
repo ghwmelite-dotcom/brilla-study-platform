@@ -39,6 +39,16 @@ it('guides students through free signup and resets dependent choices when backin
   const back = () => click('Previous registration step');
   try {
     await act(async () => root.render(<AuthModal isOpen initialMode="register" onClose={vi.fn()} />));
+    await click('Partner / Affiliate');
+    await click('Official partner');
+    expect(container.textContent).toContain('Partner registration');
+    expect(container.textContent).not.toContain('School Name');
+    expect(container.querySelector('[data-tier]')).toBeNull();
+    await back();
+    await click('Independent affiliate');
+    expect(container.textContent).toContain('Affiliate registration');
+    await back();
+    await back();
     await click('Student');
     expect(container.textContent).toContain('Step 2 of 4');
     await click('Junior High');

@@ -6,6 +6,8 @@ export function studentPlan(search: string) {
 
 export function registrationSearch(search: string) {
   const params = new URLSearchParams({ register: 'true' });
+  const partner = new URLSearchParams(search).get('affiliate');
+  if (partner === 'true' || partner === 'official') params.set('affiliate',partner);
   const ref = new URLSearchParams(search).get('ref');
   if (ref) params.set('ref', ref);
   const plan = studentPlan(search);

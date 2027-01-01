@@ -63,6 +63,8 @@ export function OAuthCallback() {
 
           // Clear stored state once the one-time callback is consumed.
           sessionStorage.removeItem('oauth_state');
+          const partnerLogin = sessionStorage.getItem('partner-oauth-state')===state;
+          sessionStorage.removeItem('partner-oauth-state');
 
           if (result.requiresApproval) {
             setPendingMessage(result.message || 'Your registration is awaiting administrator approval.');
@@ -73,7 +75,7 @@ export function OAuthCallback() {
           setStatus('success');
           if (!result.referralCode) {
             setTimeout(() => {
-              navigate('/dashboard', { replace: true });
+              navigate(partnerLogin?'/affiliate':'/dashboard', { replace: true });
             }, 1500);
           }
         } else {

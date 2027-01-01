@@ -650,7 +650,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                       }
                     >
                       <Gift className="w-5 h-5" />
-                      Earn Rewards
+                      Partner Hub
                     </NavLink>
                   </li>
                   {isTeacherOrAdmin && (

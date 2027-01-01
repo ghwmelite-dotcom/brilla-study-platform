@@ -25,9 +25,9 @@ export function PartnerFeature({join}:{join:()=>void}){
     <p>Students, parents, tutors and creators earn commission only when someone they invite makes their first qualifying subscription payment. Clicks and free sign-ups earn nothing.</p>
     <div className="partnerLinks">
      <Link to="/partners">Preview partner dashboard <ArrowRight size={18} aria-hidden="true"/></Link>
-     <button type="button" onClick={join}>Create an account</button>
+     <button type="button" onClick={join}>Join as a partner or affiliate</button>
     </div>
-    <p className="partnerHelp">Already registered? <Link to="/affiliate">Open affiliate account</Link></p>
+    <p className="partnerHelp">Already registered? <Link to="/affiliate">Open Partner Hub</Link></p>
    </div>
    <div className="partnerCalc" role="group" aria-label="Commission calculator">
     <div className="partnerPrint" aria-hidden="true"/>
