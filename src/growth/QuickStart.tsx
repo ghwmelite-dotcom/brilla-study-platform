@@ -6,13 +6,16 @@ import {publicSubjects as subjectsFor} from './publicSubjects';
 import {useCalendar} from '../calendar/useCalendar';
 import {displayDate,timing} from '../../shared/calendar';
 import {Link} from 'react-router-dom';
-import {SubjectLinks} from './Challenge';
+import { DailyChallenge } from './DailyChallenge';
 import {challenges} from './pilot';
 
-function Campaign({exam,referral}:{exam:string;referral:string|null}){
+type ChallengeToggle = { onChallengeToggle?: (open: boolean) => void };
+
+function Campaign({exam,referral,onChallengeToggle}:{exam:string;referral:string|null} & ChallengeToggle){
  const {today,schedules,status}=useCalendar();
  const s=schedules.find(row=>row.exam===exam.toLowerCase());
- if(!s)return null;
+ const challenge=challenges && <DailyChallenge exam={exam} day={today} referral={referral} onPicking={onChallengeToggle}/>;
+ if(!s)return exam==='NSMQ' && challenge ? <div className="mb-5">{challenge}</div> : null;
  const {label}=timing(s,today);
  const countdown=label.match(/^(\d+) (.+)$/);
  const wassce=s.exam==='wassce';
@@ -35,15 +38,15 @@ function Campaign({exam,referral}:{exam:string;referral:string|null}){
  </p>
  <Link className="inline-block py-3 underline" to={'/'+s.exam+'-2027'+(referral?'?ref='+encodeURIComponent(referral):'')}>
  School exam window from {displayDate(s.start)}{!s.confirmed?' (provisional)':''} · View timetable</Link>
- {challenges&&<SubjectLinks exam={exam} referral={referral}/>}
+ {challenge}
  {status==='offline'&&<p>Live dates unavailable. Check the linked notice.</p>}
  </div>
 }
 
-export function QuickStart({initial='WASSCE',campaign=false}:{initial?:string;campaign?:boolean}){
+export function QuickStart({initial='WASSCE',campaign=false,onChallengeToggle}:{initial?:string;campaign?:boolean} & ChallengeToggle){
  const [exam,set]=useState(initial);
  const ref=new URLSearchParams(location.search).get('ref');
- return <>{campaign&&<Campaign exam={exam} referral={ref}/>}
+ return <>{campaign&&<Campaign exam={exam} referral={ref} onChallengeToggle={onChallengeToggle}/>}
  <form action="/readiness" className="mx-auto grid max-w-3xl items-end gap-3 rounded-2xl bg-white p-4 text-left text-slate-900 sm:grid-cols-[1fr_1.5fr_auto]">
   <input type="hidden" name="quick" value="1"/>
   {ref && <input type="hidden" name="ref" value={ref}/>}
