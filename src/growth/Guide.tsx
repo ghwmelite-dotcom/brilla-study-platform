@@ -1,6 +1,6 @@
 import {TopicLinks} from './TopicLinks'
 import {Link,useParams} from 'react-router-dom';
-import {visibleGuides,followUps} from '../../shared/searchPages';
+import {visibleGuides,followUps,changesOfState} from '../../shared/searchPages';
 import {track} from './Visit';
 
 const guides=visibleGuides(import.meta.env.VITE_P101_GUIDES==='true');
@@ -33,6 +33,13 @@ export default function Guide(){
        <p>{solution}</p>
      </details>
    </section>
+   {g.slug==='bece-integrated-science' && <section id="changes-of-state" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
+     <h2 className="text-xl font-bold">{changesOfState.heading}</h2>
+     <h3 className="mt-4 font-semibold">{changesOfState.question}</h3>
+     <details><summary className="cursor-pointer py-3 font-bold text-emerald-800">Explain the droplets</summary><p>{changesOfState.answer}</p></details>
+     <h3 className="mt-4 border-t border-emerald-200 pt-4 font-semibold">{changesOfState.exercise}</h3>
+     <details><summary className="cursor-pointer py-3 font-bold text-emerald-800">Check the change of state</summary><p>{changesOfState.solution}</p></details>
+   </section>}
    <TopicLinks guide={g.slug} />
    <p>Try five original questions without signing up. Check your score and review the answers. These are independent practice exercises.</p>
    <Link className="inline-block rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white" onClick={()=>void track('guide_start',false,g.subject)} to={'/readiness?'+query}>Try five free questions</Link>

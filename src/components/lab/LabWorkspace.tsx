@@ -1,3 +1,4 @@
+import { PracticalCheck } from './PracticalCheck';
 import { useState, useEffect, useRef } from 'react';
 import {
   ArrowLeft,
@@ -804,9 +805,11 @@ export function LabWorkspace({ onExit }: LabWorkspaceProps) {
               />
             </div>
           )}
+          {!isPhET && <PracticalCheck key={currentSession.id} slug={currentExperiment.slug} measurements={measurements} observations={observations}/>}
           {/* Simulation Canvas */}
           {!native && <div className={cn(
-            "flex-1 m-3 min-h-[250px] overflow-hidden rounded-xl border bg-white",
+            "flex-1 m-3 min-h-[250px] rounded-xl border bg-white",
+            isPhET ? "overflow-hidden" : "practical-canvas",
             isDark ? "border-white/10" : "border-slate-200 shadow-sm"
           )}>
             {currentExperiment.simulationType === 'phet' && currentExperiment.phetSimUrl ? (

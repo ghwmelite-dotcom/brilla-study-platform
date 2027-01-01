@@ -1,3 +1,4 @@
+import { CalculatorDesk } from '@/growth/CalculatorPickup';
 import { useEffect, useState } from 'react';
 import {
   CreditCard,
@@ -143,6 +144,7 @@ export default function AdminSubscriptions() {
         </AdminButton>
       </div>
 
+      <CalculatorDesk />
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <AdminCard className="relative overflow-hidden">

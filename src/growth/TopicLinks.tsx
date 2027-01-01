@@ -1,7 +1,7 @@
-import { referral, topics, topicPath } from '../../shared/revisionTopics'
+import { referral, visibleTopics, topicPath } from '../../shared/revisionTopics'
 
 export function TopicLinks({guide,exam}: {guide?: string, exam?: string}) {
-  const items = topics.filter(t => guide ? t.guide === guide : t.exam === exam)
+  const items = visibleTopics(import.meta.env.VITE_P101_GUIDES === 'true').filter(t => guide ? t.guide === guide : t.exam === exam)
   const track = exam ?? guide?.split('-')[0]?.toUpperCase()
   if (!track) return null
   return <nav aria-label="Topic lessons" className="my-5 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-slate-900">

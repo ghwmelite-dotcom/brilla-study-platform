@@ -8,14 +8,16 @@ import {
   AlertCircle,
   Beaker
 } from 'lucide-react';
-import { cn } from '@/utils';
 import type { SimReportProps } from './types';
 
 type TitrationSimulationProps = SimReportProps;
 
 export function TitrationSimulation({ onMeasurement, onObservation, onAction }: TitrationSimulationProps) {
   // Burette state
-  const [buretteVolume, setBuretteVolume] = useState(50); // ml remaining
+  // A single integer counter keeps the flask and burette in sync, even in Strict Mode.
+  const [drops, setDrops] = useState(0);
+  const naohAdded = drops / 20;
+  const liquidY = 390 - (16 + 0.7 * naohAdded);
   const [initialReading, setInitialReading] = useState(0);
   const [isPouring, setIsPouring] = useState(false);
   const [pourRate, setPourRate] = useState<'slow' | 'fast'>('slow');
@@ -23,11 +25,6 @@ export function TitrationSimulation({ onMeasurement, onObservation, onAction }: 
   // Flask state
   const [flaskHCl, setFlaskHCl] = useState(0); // 0 = empty, 25 = filled
   const [hasIndicator, setHasIndicator] = useState(false);
-  const [naohAdded, setNaohAdded] = useState(0); // ml of NaOH added
-
-  // Color calculation based on pH
-  const [currentColor, setCurrentColor] = useState('transparent');
-
   // Titration values (realistic chemistry)
   const hclConcentration = 0.1; // M
   const naohConcentration = 0.1; // M
@@ -39,50 +36,24 @@ export function TitrationSimulation({ onMeasurement, onObservation, onAction }: 
   const [titreValues, setTitreValues] = useState<number[]>([]);
   const [currentTitration, setCurrentTitration] = useState(1);
 
-  // Calculate solution color based on indicator and pH
+  // Ideal strong acid/base at 25 °C. Methyl orange changes over pH 3.1–4.4.
+  const excess = (hclConcentration * flaskHCl - naohConcentration * naohAdded) / (flaskHCl + naohAdded || 1);
+  const ph = excess === 0 ? 7 : excess > 0 ? -Math.log10(excess) : 14 + Math.log10(-excess);
+  const tint = Math.min(1,Math.max(0,(ph-3.1)/1.3));
+  const currentColor = hasIndicator ? 'hsl('+tint*52+',92%,55%)' : '#b1def3';
+  const canPour = hasIndicator && completedActions.includes('initial_reading') && !completedActions.includes('final_reading') && drops < 1000;
   useEffect(() => {
-    if (!hasIndicator || flaskHCl === 0) {
-      setCurrentColor('transparent');
-      return;
-    }
-
-    // Methyl orange: Red/pink in acid, Yellow in base, Orange at transition
-    const percentNeutralized = naohAdded / equivalencePoint;
-
-    if (percentNeutralized < 0.9) {
-      // Acidic - Pink/Red
-      setCurrentColor('rgb(255, 99, 132)');
-    } else if (percentNeutralized >= 0.9 && percentNeutralized < 1.0) {
-      // Transition zone - Orange
-      const transition = (percentNeutralized - 0.9) / 0.1;
-      const r = Math.round(255 - (transition * 30));
-      const g = Math.round(99 + (transition * 100));
-      const b = Math.round(132 - (transition * 132));
-      setCurrentColor(`rgb(${r}, ${g}, ${b})`);
-    } else if (percentNeutralized >= 1.0 && percentNeutralized < 1.02) {
-      // End point - Yellow/Orange
-      setCurrentColor('rgb(255, 180, 0)');
-    } else {
-      // Excess base - Yellow
-      setCurrentColor('rgb(255, 220, 0)');
-    }
-  }, [hasIndicator, flaskHCl, naohAdded, equivalencePoint]);
-
-  // Pouring animation
-  useEffect(() => {
-    if (!isPouring || buretteVolume <= 0) return;
-
-    const rate = pourRate === 'slow' ? 0.1 : 0.5;
-    const interval = setInterval(() => {
-      setBuretteVolume(prev => {
-        const newVol = Math.max(0, prev - rate);
-        setNaohAdded(prevAdded => prevAdded + rate);
-        return newVol;
-      });
-    }, 100);
-
-    return () => clearInterval(interval);
-  }, [isPouring, pourRate, buretteVolume]);
+    if (!isPouring || !canPour) return;
+    const interval = setInterval(() => setDrops(prev=>Math.min(1000,prev+(pourRate==='slow'?2:10))),100);
+    const stop=()=>setIsPouring(false);
+    window.addEventListener('blur',stop);
+    document.addEventListener('visibilitychange',stop);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('blur',stop);
+      document.removeEventListener('visibilitychange',stop);
+    };
+  }, [isPouring, canPour, pourRate]);
 
   // Helper functions
   const addHClToFlask = () => {
@@ -110,15 +81,15 @@ export function TitrationSimulation({ onMeasurement, onObservation, onAction }: 
   };
 
   const recordInitialReading = () => {
-    setInitialReading(50 - buretteVolume);
+    setInitialReading(naohAdded);
     addCompletedAction('initial_reading');
-    onMeasurement?.(50 - buretteVolume, 'ml', 'Initial burette reading');
+    onMeasurement?.(naohAdded, 'ml', 'Initial burette reading');
     onAction?.('measure', 'app_burette');
     onAction?.('record', 'app_burette');
   };
 
   const recordFinalReading = () => {
-    const finalReading = 50 - buretteVolume;
+    const finalReading = naohAdded;
     const titre = finalReading - initialReading;
     setTitreValues(prev => [...prev, titre]);
     addCompletedAction('final_reading');
@@ -130,18 +101,20 @@ export function TitrationSimulation({ onMeasurement, onObservation, onAction }: 
     onAction?.('record', 'app_burette');
 
     // Check if at endpoint
-    const percentNeutralized = naohAdded / equivalencePoint;
-    if (percentNeutralized >= 0.98 && percentNeutralized <= 1.05) {
-      onObservation?.(`Titration ${currentTitration}: End point reached - color changed from pink to yellow. Titre = ${titre.toFixed(1)} ml`);
+    setIsPouring(false);
+    if (naohAdded >= equivalencePoint-0.05 && naohAdded <= equivalencePoint) {
+      onObservation?.(`Titration ${currentTitration}: End point reached near the indicator change. Titre = ${titre.toFixed(2)} ml`);
       onAction?.('observe', 'app_conical_flask');
+    } else {
+      onObservation?.(`Titration ${currentTitration}: ${naohAdded>equivalencePoint?'Overshot the endpoint':'Stopped before the endpoint'} at ${titre.toFixed(2)} ml`);
     }
   };
 
   const resetForNextTitration = () => {
-    setBuretteVolume(50);
+    setIsPouring(false);
     setFlaskHCl(0);
     setHasIndicator(false);
-    setNaohAdded(0);
+    setDrops(0);
     setInitialReading(0);
     setCurrentTitration(prev => prev + 1);
     setCompletedActions([]);
@@ -156,10 +129,10 @@ export function TitrationSimulation({ onMeasurement, onObservation, onAction }: 
   };
 
   const resetAll = () => {
-    setBuretteVolume(50);
+    setIsPouring(false);
     setFlaskHCl(0);
     setHasIndicator(false);
-    setNaohAdded(0);
+    setDrops(0);
     setInitialReading(0);
     setCompletedActions([]);
     setTitreValues([]);
@@ -190,137 +163,55 @@ export function TitrationSimulation({ onMeasurement, onObservation, onAction }: 
               {titreValues.length} titre{titreValues.length > 1 ? 's' : ''} recorded
             </Badge>
           )}
-          <Button variant="ghost" size="sm" onClick={resetAll}>
+          <Button variant="ghost" size="sm" aria-label="Reset titration" onClick={resetAll}>
             <RotateCcw className="w-4 h-4" />
           </Button>
         </div>
       </div>
 
       {/* Main Simulation Area */}
-      <div className="flex-1 flex items-stretch p-4 gap-4 min-h-0">
-        {/* Left Side - Burette Setup */}
-        <div className="flex-1 flex flex-col items-center justify-center relative">
-          {/* Retort Stand */}
-          <div className="absolute left-1/2 -translate-x-1/2 w-3 h-80 bg-gradient-to-b from-gray-600 to-gray-700 rounded-t"
-               style={{ top: '5%' }} />
-          <div className="absolute left-1/2 -translate-x-1/2 w-32 h-3 bg-gradient-to-b from-gray-500 to-gray-600 rounded"
-               style={{ top: 'calc(5% + 40px)' }} />
-
-          {/* Burette */}
-          <div className="relative ml-8" style={{ marginTop: '60px' }}>
-            {/* Burette body */}
-            <div className="relative w-6 h-48 bg-gradient-to-r from-gray-100 via-white to-gray-100 border-2 border-gray-300 rounded-t-full">
-              {/* Scale markings */}
-              <div className="absolute left-full ml-1 h-full flex flex-col justify-between py-2 text-[8px] text-gray-500">
-                <span>0</span>
-                <span>10</span>
-                <span>20</span>
-                <span>30</span>
-                <span>40</span>
-                <span>50</span>
-              </div>
-
-              {/* NaOH Solution level */}
-              <div
-                className="absolute bottom-0 left-0.5 right-0.5 bg-gradient-to-t from-blue-200 to-blue-100 rounded-b transition-all duration-100"
-                style={{ height: `${(buretteVolume / 50) * 100}%` }}
-              />
-
-              {/* Meniscus */}
-              <div
-                className="absolute left-0.5 right-0.5 h-1 bg-blue-300 rounded-full"
-                style={{ bottom: `${(buretteVolume / 50) * 100}%` }}
-              />
+      <div className="titration-layout flex-1 flex items-stretch p-4 gap-4 min-h-0">
+        <div className="flex-1 min-w-0">
+          <div className="bg-gradient-to-br from-slate-950 to-slate-800 rounded-2xl px-3 pt-3 text-white sticky top-0">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <span className="text-sm text-slate-200">Burette reading</span>
+              <strong className="font-mono text-xl text-teal-200">{naohAdded.toFixed(2)} mL</strong>
             </div>
-
-            {/* Stopcock */}
-            <div className="relative">
-              <div className="w-6 h-3 bg-gradient-to-b from-amber-600 to-amber-700 rounded" />
-              <div
-                className={cn(
-                  "absolute left-1/2 -translate-x-1/2 w-8 h-2 rounded transition-transform",
-                  isPouring ? "rotate-0 bg-green-500" : "rotate-90 bg-amber-600"
-                )}
-                style={{ top: '50%', transform: `translateX(-50%) translateY(-50%) ${isPouring ? 'rotate(0deg)' : 'rotate(90deg)'}` }}
-              />
-            </div>
-
-            {/* Burette tip with drip */}
-            <div className="w-1 h-4 bg-gray-200 mx-auto">
-              {isPouring && (
-                <div className="w-0.5 h-12 bg-gradient-to-b from-blue-300 to-transparent mx-auto animate-pulse" />
-              )}
-            </div>
-          </div>
-
-          {/* Reading Display */}
-          <div className="mt-4 text-center">
-            <p className="text-xs text-neutral-500">Burette Reading</p>
-            <p className="text-2xl font-mono font-bold text-neutral-900">
-              {(50 - buretteVolume).toFixed(1)} <span className="text-sm">ml</span>
-            </p>
+            <svg className="mx-auto w-full max-w-sm" viewBox="0 0 320 416" role="img" aria-label="A graduated burette over a conical flask on a white tile">
+              <defs>
+                <linearGradient id="burette-glass">
+                  <stop stopColor="#c2f1ff" stopOpacity=".4"/><stop offset=".2" stopColor="white" stopOpacity=".72"/>
+                  <stop offset=".42" stopColor="#94cfff" stopOpacity=".08"/><stop offset="1" stopColor="#84b1cc" stopOpacity=".5"/>
+                </linearGradient>
+                <clipPath id="flask-liquid"><path d="M151 303v14l-39 64q-4 8 6 8h84q10 0 6-8l-39-64v-14Z"/></clipPath>
+              </defs>
+              <rect x="36" y="36" width="10" height="358" rx="5" fill="url(#burette-glass)"/>
+              <rect x="14" y="391" width="257" height="12" rx="6" fill="#597182"/>
+              <rect x="28" y="72" width="151" height="8" rx="3" fill="#90a5af"/>
+              <rect x="29" y="62" width="25" height="28" rx="6" fill="#4f6779" stroke="#9abac9"/>
+              <path d="M148 20v210l9 16v21h6v-21l9-16V20Z" fill="url(#burette-glass)" stroke="#c5e7ff" strokeWidth="1.8"/>
+              <path d={`M150 ${22+naohAdded*4}q10 4 20 0V227H150Z`} fill="#68d9ff" opacity=".55"/>
+              <path d={`M150 ${22+naohAdded*4}q10 4 20 0`} stroke="#fff" strokeWidth="1.7" fill="none"/>
+              {Array.from({length:51},(_,i)=><g key={i} transform={'translate(172 '+(24+i*4)+')'}>
+                <path d={'M0 0h'+(i%5===0?14:6)} stroke="#bed6e8"/>
+                {i%5===0 && <text x="18" y="4" fill="#d6e8f6" fontSize="12">{i}</text>}
+              </g>)}
+              <text x="238" y="40" fill="#99f6e4" fontSize="14">NaOH</text>
+              <text x="238" y="58" fill="#bfd6e1" fontSize="12">0.10 M</text>
+              <path d={`M145 ${24+naohAdded*4}l-10 -5v10Z`} fill="#ffc268"/>
+              <rect x="141" y="236" width="38" height="10" rx="4" fill={isPouring?'#5eead4':'#ffc268'} transform={isPouring?'rotate(90 160 241)':undefined}/>
+              {(isPouring||drops>0) && <circle key={isPouring?'stream':drops} className={isPouring?'flow-drop':'single-drop'} cx="160" cy="269" r="3" fill="#8be4ff"/>}
+              <rect x="76" y="389" width="168" height="6" rx="2" fill="white"/>
+              <path d="M148 300v16l-40 65q-5 11 8 11h88q13 0 8-11l-40-65v-16Z" stroke="#d4effd" strokeWidth="2" fill="url(#burette-glass)"/>
+              {flaskHCl>0 && <g clipPath="url(#flask-liquid)">
+                <rect x="100" y={liquidY} width="120" height="75" fill={currentColor} opacity=".92"/>
+                <ellipse cx="160" cy={liquidY} rx="50" ry="4" fill={currentColor} stroke="white" strokeOpacity=".5"/>
+              </g>}
+              <path d="M142 300h36m-52 73 20-34" stroke="white" strokeWidth="3" opacity=".65" strokeLinecap="round"/>
+              <text x="223" y="371" fontSize="13" fill="#d6e8f6">{flaskHCl?'25 mL HCl':'Empty'}</text>
+            </svg>
           </div>
         </div>
-
-        {/* Center - Conical Flask */}
-        <div className="flex-1 flex flex-col items-center justify-end pb-8">
-          {/* White Tile */}
-          <div className="w-32 h-3 bg-gradient-to-b from-white to-gray-100 border border-gray-200 rounded shadow-sm" />
-
-          {/* Conical Flask */}
-          <div className="relative -mt-1">
-            {/* Flask neck */}
-            <div className="w-6 h-6 bg-gradient-to-r from-gray-100 via-white to-gray-100 border-2 border-gray-300 border-b-0 mx-auto rounded-t" />
-
-            {/* Flask body */}
-            <div className="relative w-24 sm:w-28 md:w-32">
-              <svg viewBox="0 0 120 100" className="w-full h-auto">
-                {/* Flask outline */}
-                <path
-                  d="M45 0 L45 20 L10 90 Q10 100 20 100 L100 100 Q110 100 110 90 L75 20 L75 0"
-                  fill="none"
-                  stroke="#d1d5db"
-                  strokeWidth="3"
-                />
-
-                {/* Solution fill */}
-                {flaskHCl > 0 && (
-                  <path
-                    d="M20 95 L100 95 Q105 95 105 90 L78 30 L42 30 L15 90 Q15 95 20 95"
-                    fill={currentColor}
-                    opacity={0.8}
-                  />
-                )}
-
-                {/* Glass highlight */}
-                <path
-                  d="M48 5 L48 22 L18 88"
-                  fill="none"
-                  stroke="white"
-                  strokeWidth="2"
-                  opacity="0.5"
-                />
-              </svg>
-
-              {/* Swirl animation when pouring */}
-              {isPouring && flaskHCl > 0 && (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-8 h-8 border-2 border-white/30 border-t-white/60 rounded-full animate-spin" />
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Flask Info */}
-          <div className="mt-4 text-center">
-            <p className="text-xs text-neutral-500">Conical Flask</p>
-            <div className="flex items-center justify-center gap-2 mt-1">
-              {flaskHCl > 0 && <Badge variant="secondary" size="sm">25ml HCl</Badge>}
-              {hasIndicator && <Badge variant="primary" size="sm">M.O.</Badge>}
-            </div>
-          </div>
-        </div>
-
         {/* Right Side - Controls & Info */}
         <div className="w-56 flex flex-col gap-3 overflow-y-auto">
           {/* Action Buttons */}
@@ -376,6 +267,13 @@ export function TitrationSimulation({ onMeasurement, onObservation, onAction }: 
                 Record Initial Reading
               </Button>
 
+              <div className="bg-slate-900 text-white rounded-xl p-3 text-sm">
+                <p className="font-mono text-lg">{naohAdded.toFixed(2)} mL</p>
+                <p className="font-mono text-teal-200">{flaskHCl ? 'Estimated pH '+ph.toFixed(2) : 'Flask empty'}</p>
+                {hasIndicator && <p><span className="inline-block w-3 h-3 rounded-full mr-2" style={{background:currentColor}}/>{ph<3.1?'Red · acidic':ph<4.4?'Orange · transition':'Yellow · stop and check'}</p>}
+                <p className="text-xs mt-1">Use single drops near the colour change.</p>
+              </div>
+              <Button size="sm" disabled={!canPour||isPouring} onClick={()=>setDrops(n=>Math.min(1000,n+1))}>Add 0.05 mL drop</Button>
               {/* Pouring Control */}
               <div className="pt-2 border-t">
                 <div className="flex gap-1 mb-2">
@@ -400,12 +298,15 @@ export function TitrationSimulation({ onMeasurement, onObservation, onAction }: 
                   variant={isPouring ? 'primary' : 'outline'}
                   size="sm"
                   className="w-full text-xs"
-                  onMouseDown={() => hasIndicator && setIsPouring(true)}
-                  onMouseUp={() => setIsPouring(false)}
-                  onMouseLeave={() => setIsPouring(false)}
-                  onTouchStart={() => hasIndicator && setIsPouring(true)}
-                  onTouchEnd={() => setIsPouring(false)}
-                  disabled={!hasIndicator || buretteVolume <= 0}
+                  onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);setIsPouring(true);}}
+                  onLostPointerCapture={()=>setIsPouring(false)}
+                  onPointerUp={()=>setIsPouring(false)}
+                  onPointerCancel={()=>setIsPouring(false)}
+                  onKeyDown={e=>{if(e.key===' '||e.key==='Enter')setIsPouring(true);}}
+                  onKeyUp={()=>setIsPouring(false)}
+                  onBlur={()=>setIsPouring(false)}
+                  style={{touchAction:'none',userSelect:'none'}}
+                  disabled={!canPour}
                 >
                   <Droplets className="w-3 h-3 mr-1" />
                   {isPouring ? 'Releasing...' : 'Hold to Pour NaOH'}
@@ -484,8 +385,8 @@ export function TitrationSimulation({ onMeasurement, onObservation, onAction }: 
             </h4>
             <div className="space-y-1.5 text-xs">
               <div className="flex items-center gap-2">
-                <div className="w-4 h-4 rounded-full bg-pink-400 border" />
-                <span className="text-neutral-600">Acidic (Pink/Red)</span>
+                <div className="w-4 h-4 rounded-full bg-red-500 border" />
+                <span className="text-neutral-600">Acidic (Red)</span>
               </div>
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded-full bg-orange-400 border" />
@@ -493,7 +394,7 @@ export function TitrationSimulation({ onMeasurement, onObservation, onAction }: 
               </div>
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded-full bg-yellow-400 border" />
-                <span className="text-neutral-600">Alkaline (Yellow)</span>
+                <span className="text-neutral-600">Above pH 4.4 (Yellow)</span>
               </div>
             </div>
           </div>

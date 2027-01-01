@@ -89,7 +89,8 @@ export function sponsorRoutes(initialize:typeof initializeTransaction){
       const reservation=await db.prepare(quote(family)+`
         INSERT INTO payment_transactions(id,user_id,reference,amount,currency,plan_id,plan_type,billing_cycle,status,metadata)
         SELECT ?,student,reference,pesewas/100.0,'GHS',plan,'student',cycle,'pending',
-          json_object('sponsored',1,'originalAmount',original,'discountPercent',discount)
+          json_object('sponsored',1,'originalAmount',original,'discountPercent',discount,
+            'calculatorPickup',CASE WHEN cycle='yearly' THEN 'Accra' END)
         FROM offer WHERE pesewas=? RETURNING reference`).bind(...keys,crypto.randomUUID(),body.pesewas).first<{reference:string}>();
       if(!reservation)return c.json({success:false,error:unavailable},409);
       const {reference}=reservation;

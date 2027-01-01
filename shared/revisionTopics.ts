@@ -41,6 +41,142 @@ export const videoTopics = [
 export const topics = [
   ...videoTopics,
   {
+    id: 'enzymes', exam: 'NSMQ', subject: 'Biology', label: 'NSMQ Biology',
+    guide: 'nsmq-biology', slug: 'enzyme-denaturation',
+    name: 'Enzyme denaturation', heading: 'Why can heating slow an enzyme even after cooling?',
+    title: 'NSMQ Biology – Enzyme denaturation', description: 'Explain how heat can change an enzyme’s active site. Compare cooling with denaturation and try three NSMQ Biology speed questions.',
+    video: null, seconds: null,
+    prompt: 'Why can an enzyme work more slowly after strong heating even when it returns to its original temperature?',
+  },
+  {
+    id: 'moles', exam: 'WASSCE', subject: 'Chemistry', label: 'WASSCE Chemistry',
+    guide: 'wassce-chemistry', slug: 'mass-and-moles',
+    name: 'Mass and moles', heading: 'How many moles are in 11 g of carbon dioxide?',
+    title: 'WASSCE Chemistry – Mass and moles', description: 'Calculate the molar mass of carbon dioxide and convert between grams and moles. Practise both directions with three WASSCE Chemistry questions.',
+    video: null, seconds: null,
+    prompt: 'How many moles are in 11 g of carbon dioxide? Use relative atomic masses C = 12 and O = 16.',
+  },
+  {
+    id: 'remainders', exam: 'NSMQ', subject: 'Mathematics', label: 'NSMQ Maths',
+    guide: 'nsmq-mathematics', slug: 'remainders',
+    name: 'Remainders', heading: 'How to find the remainder of a sum of squares',
+    title: 'NSMQ Maths – Remainders', description: 'Use nearby multiples to find remainders quickly. Compare two ways to divide a sum of squares by five in this NSMQ Maths speed lesson.',
+    video: null, seconds: null,
+    prompt: 'What is the remainder when (7² + 8²) is divided by 5?',
+  },
+  {
+    id: 'spreadsheets', exam: 'BECE', subject: 'Computing', label: 'BECE Computing',
+    guide: 'bece-computing', slug: 'spreadsheet-formulas',
+    name: 'Spreadsheet formulas', heading: 'How to add and average a range of cells',
+    title: 'BECE Computing – Spreadsheet formulas', description: 'Use SUM and AVERAGE in BECE Computing. Read a spreadsheet range, check a total by hand and find the error when a formula skips cells.',
+    video: null, seconds: null,
+    prompt: 'Cells B2 to B5 hold 8, 10, 7 and 5. Which formula adds all four values in one continuous range?',
+  },
+  {
+    id: 'resistance', exam: 'WASSCE', subject: 'Physics', label: 'WASSCE Physics',
+    guide: 'wassce-physics', slug: 'parallel-resistance',
+    name: 'Parallel resistance', heading: 'How to calculate resistance in parallel',
+    title: 'WASSCE Physics – Parallel resistance', description: 'Calculate the equivalent resistance of two parallel resistors. Check your answer against the smaller resistor and practise WASSCE Physics calculations.',
+    video: null, seconds: null,
+    prompt: 'A 6 Ω resistor and a 3 Ω resistor are connected in parallel. Find the equivalent resistance.',
+  },
+  {
+    id: 'energy', exam: 'NSMQ', subject: 'Physics', label: 'NSMQ Physics',
+    guide: 'nsmq-physics', slug: 'kinetic-energy-in-free-fall',
+    name: 'Kinetic energy in free fall', heading: 'How much kinetic energy does a falling ball gain?',
+    title: 'NSMQ Physics – Kinetic energy in free fall', description: 'Use conservation of energy to calculate the kinetic energy gained in free fall. Check the units and solve three NSMQ Physics speed questions.',
+    video: null, seconds: null,
+    prompt: 'A 2 kg ball falls 5 m from rest. Ignore air resistance and use g = 10 m/s². How much kinetic energy does it gain?',
+  },
+  {
+    id: 'scale', exam: 'BECE', subject: 'Social Studies', label: 'BECE Social Studies',
+    guide: 'bece-social-studies', slug: 'map-scale',
+    name: 'Map scale', heading: 'Convert map measurements to ground distances',
+    title: 'BECE Social Studies – Map scale', description: 'Use a map scale to convert centimetres to kilometres and back. Check the units and practise three BECE Social Studies map questions.',
+    video: null, seconds: null,
+    prompt: 'One centimetre on a map represents 2 kilometres. Two villages are 3.5 cm apart on the map. What is the straight-line distance?',
+  },
+  {
+    id: 'drainage', exam: 'WASSCE', subject: 'Agricultural Science', label: 'WASSCE Agricultural Science',
+    guide: 'wassce-agricultural-science', slug: 'waterlogging-and-drainage',
+    name: 'Waterlogging and drainage', heading: 'Why can crops wilt in waterlogged soil?',
+    title: 'WASSCE Agricultural Science – Waterlogging and drainage', description: 'Connect soil air spaces, root respiration and wilting after rain. Explain drainage and raised beds in three WASSCE Agricultural Science questions.',
+    video: null, seconds: null,
+    prompt: 'A field stays waterlogged after rain. Why can crops wilt even though there is water around their roots?',
+  },
+  {
+    id: 'acids', exam: 'NSMQ', subject: 'Chemistry', label: 'NSMQ Chemistry',
+    guide: 'nsmq-chemistry', slug: 'ph-and-hydrogen-ion-concentration',
+    name: 'pH and hydrogen ions', heading: 'How does pH change the hydrogen ion concentration ratio?',
+    title: 'NSMQ Chemistry – pH and hydrogen ions', description: 'Compare hydrogen ion concentrations in dilute solutions. Calculate a pH ratio in the requested order and try three NSMQ Chemistry questions.',
+    video: null, seconds: null,
+    prompt: 'Two dilute aqueous solutions have pH values of 3 and 5. What is the approximate ratio of the hydrogen ion concentration in the pH 3 solution to that in the pH 5 solution?',
+  },
+  {
+    id: 'probability', exam: 'WASSCE', subject: 'Mathematics', label: 'WASSCE Core Maths',
+    guide: 'wassce-mathematics', slug: 'probability-without-replacement',
+    name: 'Probability without replacement', heading: 'How to calculate probability without replacement',
+    title: 'WASSCE Core Maths – Probability without replacement', description: 'Draw two beads from a bag and see why the second probability changes. Compare draws with and without replacement in three WASSCE Core Maths questions.',
+    video: null, seconds: null,
+    prompt: 'A bag contains three red beads and two blue beads. Two beads are drawn at random, one after the other, without replacement. What is the probability that both are blue?',
+  },
+  {
+    id: 'isotopes', exam: 'NSMQ', subject: 'Chemistry', label: 'NSMQ Chemistry',
+    guide: 'nsmq-chemistry', slug: 'isotopes-and-mass-number',
+    name: 'Isotopes and mass number', heading: 'Can two atoms of one element have different masses?',
+    title: 'NSMQ Chemistry – Isotopes and mass number', description: 'Compare carbon-12 and carbon-14. Distinguish mass number, atomic number and charge before trying three NSMQ Chemistry speed questions.',
+    video: null, seconds: null,
+    prompt: 'True or false? Two neutral atoms of the same element must have the same mass number.',
+  },
+  {
+    id: 'agreement', exam: 'BECE', subject: 'English Language', label: 'BECE English',
+    guide: 'bece-english-language', slug: 'subject-verb-agreement',
+    name: 'Subject–verb agreement', heading: 'Should the verb agree with “basket” or “oranges”?',
+    title: 'BECE English – Subject–verb agreement', description: 'Learn to find the head noun in a BECE English sentence. Choose is or are and practise with three questions that put another noun beside the verb.',
+    video: null, seconds: null,
+    prompt: 'Choose is or are. The basket of oranges ___ on the table.',
+  },
+  {
+    id: 'sequences', exam: 'WASSCE', subject: 'Mathematics', label: 'WASSCE Core Maths',
+    guide: 'wassce-mathematics', slug: 'arithmetic-sequences',
+    name: 'Arithmetic sequences', heading: 'Find the first term of an arithmetic sequence',
+    title: 'WASSCE Core Maths – Arithmetic sequences', description: 'Find the common difference from two non-consecutive terms. Work backwards to the first term and test your method on three WASSCE Core Maths problems.',
+    video: null, seconds: null,
+    prompt: 'The third term of an arithmetic sequence is 11 and the seventh term is 27. Find the first term.',
+  },
+  {
+    id: 'adverbs', exam: 'BECE', subject: 'English Language', label: 'BECE English',
+    guide: 'bece-english-language', slug: 'adverbs-of-manner',
+    name: 'Adverbs of manner', heading: 'Which word tells you how an action happened?',
+    title: 'BECE English – Adverbs of manner', description: 'Identify adverbs of manner in BECE English. Compare how and when in the same sentence, then try three examples with explained answers.',
+    video: null, seconds: null,
+    prompt: 'In the sentence “Akosua carefully folded the cloth”, which word describes how the action was done?',
+  },
+  {
+    id: 'concord', exam: 'WASSCE', subject: 'English Language', label: 'WASSCE English',
+    guide: 'wassce-english-language', slug: 'concord-each-and-every',
+    name: 'Concord with each and every', heading: 'Which verb follows “each of” and “every”?',
+    title: 'WASSCE English – Concord with each and every', description: 'Practise WASSCE English concord with each and every. Compare a singular subject with a plural subject followed by each in three worked questions.',
+    video: null, seconds: null,
+    prompt: 'Choose has or have. Each of the runners ___ collected a number.',
+  },
+  {
+    id: 'circuits', exam: 'BECE', subject: 'Integrated Science', label: 'BECE Integrated Science',
+    guide: 'bece-integrated-science', slug: 'series-and-parallel-circuits',
+    name: 'Series and parallel circuits', heading: 'Why does one bulb stay on in a parallel circuit?',
+    title: 'BECE Integrated Science – Series and parallel circuits', description: 'Follow the paths through two bulbs connected to a cell. Predict what changes when a branch or a shared switch opens in BECE Integrated Science.',
+    video: null, seconds: null,
+    prompt: 'Two bulbs are connected in separate parallel branches across a working cell. If one bulb is removed, does the other stay on?',
+  },
+  {
+    id: 'transpiration', exam: 'WASSCE', subject: 'Biology', label: 'WASSCE Biology',
+    guide: 'wassce-biology', slug: 'transpiration-pull',
+    name: 'Transpiration pull', heading: 'How does water loss pull water up a stem?',
+    title: 'WASSCE Biology – Transpiration pull', description: 'Trace water from the xylem to the air through a leaf. Explain cohesion, tension and the effect of humidity in three WASSCE Biology practice questions.',
+    video: null, seconds: null,
+    prompt: 'A leafy shoot loses water through its stomata. Explain how this helps draw water up the stem.',
+  },
+  {
     id: 'percent', exam: 'BECE', subject: 'Mathematics', label: 'BECE Maths',
     guide: 'bece-mathematics', slug: 'percentage-change',
     name: 'Percentage change', heading: 'How to calculate percentage change',
@@ -119,7 +255,8 @@ export const topicPath = (t: Topic) => '/revision/' + t.guide + '/' + t.slug + '
 export const shortUrl = (t: typeof videoTopics[number]) => 'https://www.youtube.com/shorts/' + t.video
 export const parentPath = (t: Topic) => t.exam === 'NSMQ' ? '/nsmq' : '/revision/' + t.guide + '/'
 export const examPath = (t: Topic) => t.exam === 'NSMQ' ? '/nsmq' : '/' + t.exam.toLowerCase() + '-2027'
-export const topicFor = (path: string) => topics.find(t => topicPath(t) === path)
+export const visibleTopics = (agriculture: boolean) => topics.filter(t => agriculture || t.subject !== 'Agricultural Science')
+export const topicFor = (path: string, agriculture = true) => visibleTopics(agriculture).find(t => topicPath(t) === path)
 
 export function referral(search: string) {
   const ref = new URLSearchParams(search).get('ref')

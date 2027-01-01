@@ -724,7 +724,7 @@ export function OsmosisSimulation({ onMeasurement, onObservation, onAction }: Os
           </>
         ) : (
           /* Plasmolysis View */
-          <div className="flex-1 flex gap-4">
+          <div className="osmosis-layout flex-1 flex gap-4">
             {/* Microscope view */}
             <div className="flex-1 flex flex-col items-center justify-center">
               <div

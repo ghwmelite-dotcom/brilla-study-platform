@@ -110,6 +110,9 @@ export function PlanSelectionStep({
         </div>
       </div>
 
+      {isStudent && <p className="text-sm text-teal-900 bg-teal-50 rounded-xl p-3">
+        After signup, choose 1–12 months in Pricing. One prepaid purchase of 5+ months includes a free calculator for pickup in Accra. A trial alone does not qualify.
+      </p>}
       {/* Billing Toggle */}
       <div className="flex items-center justify-center gap-3">
         <button
