@@ -15,11 +15,33 @@ describe('Topic lessons', () => {
     })
     expect(new Set(topics.map(topicPath)).size).toBe(topics.length)
   })
+  it('preserves the reviewed answers and internal reading links for the first written batch', () => {
+    const answers = {
+      percent: ["20%","25%","92"],
+      indices: ["27","125","4"],
+      squares: ["2,491","399","9,984"],
+      ratio: ["36","GH₵75","35"],
+      roots: ["4 and −3","3 and 4","x² − 3x − 10 = 0"],
+      angles: ["52°","40°","70°"],
+      trig: ["6 m","5 m","2√2 m"],
+      speed: ["5⅓ km/h","40 km/h","9 km/h"],
+      median: ["Mean 4, median 3","5","10"],
+    }
+    for (const [id, key] of Object.entries(answers)) {
+      const topic = topics.find(t => t.id === id)!
+      expect(topic.video).toBeNull()
+      const lesson = lessons[topic.id]
+      expect(lesson.checks.map(c => c.options[c.correct])).toEqual(key)
+      expect(lesson.board).toHaveLength(4)
+      expect(topics.map(topicPath)).toContain(lesson.reading[1])
+    }
+  })
   for (const topic of topics) {
     it('offers a complete offline lesson for ' + topic.name, () => {
       const doc = new DOMParser().parseFromString(renderToStaticMarkup(<TopicArticle topic={topic}/>), 'text/html')
       expect(doc.querySelector('h1')?.textContent).toBe(topic.heading)
-      expect(doc.querySelector('a[target="_blank"]')?.getAttribute('href')).toBe(shortUrl(topic))
+      if (!topic.video) expect(doc.querySelector('a[target="_blank"]')).toBeNull()
+      else expect(doc.querySelector('a[target="_blank"]')?.getAttribute('href')).toBe(shortUrl(topic))
       expect(doc.querySelectorAll('iframe, video, script')).toHaveLength(0)
       const checks = lessons[topic.id].checks
       expect(checks).toHaveLength(3)
@@ -31,7 +53,9 @@ describe('Topic lessons', () => {
         const pages = searchPages(enabled)
         const page = pageFor(topicPath(topic), pages)!
         expect(page.heading).toBe(topic.heading)
-        expect(JSON.stringify(structured(page))).toContain(shortUrl(topic))
+        const schema = JSON.stringify(structured(page))
+        if (topic.video) expect(schema).toContain(shortUrl(topic))
+        else expect(schema).not.toContain('youtube.com/shorts/')
         expect(pageFor(parentPath(topic), pages)).toBeDefined()
       }
     })

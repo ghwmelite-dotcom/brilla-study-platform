@@ -1,5 +1,5 @@
 // Only verified public Shorts belong here. Drafts and scheduled uploads stay in Studio.
-export const topics = [
+export const videoTopics = [
   {
     id: 'sets', exam: 'BECE', subject: 'Mathematics', label: 'BECE Maths',
     guide: 'bece-mathematics', slug: 'sets-and-venn-diagrams',
@@ -38,9 +38,85 @@ export const topics = [
   },
 ] as const
 
+export const topics = [
+  ...videoTopics,
+  {
+    id: 'percent', exam: 'BECE', subject: 'Mathematics', label: 'BECE Maths',
+    guide: 'bece-mathematics', slug: 'percentage-change',
+    name: 'Percentage change', heading: 'How to calculate percentage change',
+    title: 'BECE Maths – Percentage change', description: 'Compare percentage increases and decreases using a school club example. Learn which number to divide by, then check three BECE Maths answers.',
+    video: null, seconds: null,
+    prompt: 'A school club grows from 40 members to 50. What is the percentage increase?',
+  },
+  {
+    id: 'indices', exam: 'WASSCE', subject: 'Mathematics', label: 'WASSCE Core Maths',
+    guide: 'wassce-mathematics', slug: 'fractional-indices',
+    name: 'Fractional indices', heading: 'How to evaluate fractional indices',
+    title: 'WASSCE Core Maths – Fractional indices', description: 'Use the denominator to choose a root and the numerator to find the power. Work through 64 raised to two thirds and practise three WASSCE questions.',
+    video: null, seconds: null,
+    prompt: 'Evaluate 64 raised to the power 2/3 without a calculator.',
+  },
+  {
+    id: 'squares', exam: 'NSMQ', subject: 'Mathematics', label: 'NSMQ Maths',
+    guide: 'nsmq-mathematics', slug: 'difference-of-squares',
+    name: 'Difference of squares', heading: 'Multiply near numbers in a speed race',
+    title: 'NSMQ Maths – Difference of squares', description: 'Calculate 98 × 102 in your head using the difference of two squares. Find the midpoint and practise three NSMQ speed questions with solutions.',
+    video: null, seconds: null,
+    prompt: 'Give yourself ten seconds. What is 98 times 102?',
+  },
+  {
+    id: 'ratio', exam: 'BECE', subject: 'Mathematics', label: 'BECE Maths',
+    guide: 'bece-mathematics', slug: 'sharing-in-a-ratio',
+    name: 'Sharing in a ratio', heading: 'How to share a quantity in a ratio',
+    title: 'BECE Maths – Sharing in a ratio', description: 'Divide exercise books in the ratio 3 to 4. Find one part, calculate each share and check your answer with three BECE ratio questions.',
+    video: null, seconds: null,
+    prompt: 'A class shares 84 exercise books between two teams in the ratio 3 to 4. How many books are in the larger share?',
+  },
+  {
+    id: 'roots', exam: 'WASSCE', subject: 'Mathematics', label: 'WASSCE Core Maths',
+    guide: 'wassce-mathematics', slug: 'quadratic-equations',
+    name: 'Quadratic equations', heading: 'Solve quadratic equations by factorisation',
+    title: 'WASSCE Core Maths – Quadratic equations', description: 'Find the roots of a quadratic equation by matching the sum and product, then check the signs by substitution. Try three WASSCE Core Maths questions.',
+    video: null, seconds: null,
+    prompt: 'Solve x² + 2x − 15 = 0 by factorisation.',
+  },
+  {
+    id: 'angles', exam: 'BECE', subject: 'Mathematics', label: 'BECE Maths',
+    guide: 'bece-mathematics', slug: 'angles-in-triangles',
+    name: 'Angles in triangles', heading: 'Find missing angles in an isosceles triangle',
+    title: 'BECE Maths – Angles in triangles', description: 'Work out both base angles from the angle between equal sides. Use the angle sum of a triangle and practise three BECE Maths questions.',
+    video: null, seconds: null,
+    prompt: 'An isosceles triangle has a 38° angle between its equal sides. Find each base angle.',
+  },
+  {
+    id: 'trig', exam: 'WASSCE', subject: 'Mathematics', label: 'WASSCE Core Maths',
+    guide: 'wassce-mathematics', slug: 'right-triangle-trigonometry',
+    name: 'Right triangle trigonometry', heading: 'Use sine to find a ladder’s vertical reach',
+    title: 'WASSCE Core Maths – Right triangle trigonometry', description: 'Choose between sine and cosine in WASSCE trigonometry. Find a ladder’s height above the ground and practise with three right triangle problems.',
+    video: null, seconds: null,
+    prompt: 'A 10 m ladder makes a 60° angle with level ground. How high up a vertical wall does it reach?',
+  },
+  {
+    id: 'speed', exam: 'NSMQ', subject: 'Physics', label: 'NSMQ Physics',
+    guide: 'nsmq-physics', slug: 'average-speed',
+    name: 'Average speed', heading: 'Average speed over equal distances',
+    title: 'NSMQ Physics – Average speed', description: 'Calculate average speed when a cyclist travels at two different speeds. Compare journey times and solve three NSMQ Physics questions.',
+    video: null, seconds: null,
+    prompt: 'A cyclist covers the first 3 km at 12 km/h and the next 3 km at 6 km/h. Find the average speed for the whole trip.',
+  },
+  {
+    id: 'median', exam: 'BECE', subject: 'Mathematics', label: 'BECE Maths',
+    guide: 'bece-mathematics', slug: 'mean-and-median',
+    name: 'Mean and median', heading: 'How one large value changes the mean',
+    title: 'BECE Maths – Mean and median', description: 'Compare mean and median using a class reading record. See why one unusual value can change the mean and learn what to do with two middle values.',
+    video: null, seconds: null,
+    prompt: 'Five pupils read 2, 3, 3, 4 and 18 books. Which is higher, the mean or the median?',
+  },
+] as const
+
 export type Topic = typeof topics[number]
 export const topicPath = (t: Topic) => '/revision/' + t.guide + '/' + t.slug + '/'
-export const shortUrl = (t: Topic) => 'https://www.youtube.com/shorts/' + t.video
+export const shortUrl = (t: typeof videoTopics[number]) => 'https://www.youtube.com/shorts/' + t.video
 export const parentPath = (t: Topic) => t.exam === 'NSMQ' ? '/nsmq' : '/revision/' + t.guide + '/'
 export const examPath = (t: Topic) => t.exam === 'NSMQ' ? '/nsmq' : '/' + t.exam.toLowerCase() + '-2027'
 export const topicFor = (path: string) => topics.find(t => topicPath(t) === path)

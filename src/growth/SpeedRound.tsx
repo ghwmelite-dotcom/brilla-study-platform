@@ -1,6 +1,6 @@
 import {TopicLinks} from './TopicLinks'
 import {Link} from 'react-router-dom'
-import {speedRound} from '../../shared/searchPages'
+import {speedRound,plantRiddles} from '../../shared/searchPages'
 
 export default function SpeedRound(){
   const ref=new URLSearchParams(location.search).get('ref')
@@ -26,6 +26,15 @@ export default function SpeedRound(){
           <Link className="mt-3 inline-block rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white" to={'/readiness?'+params}>Try 10 free {subject} questions</Link>
         </section>
       })}
+      <section id="science-riddles" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
+        <h2 className="text-2xl font-bold">Science riddles on plant transport</h2>
+        <p className="mt-2">Bonus round · Name each tissue and explain which clue gave it away.</p>
+        {plantRiddles.map(([question,answer],i)=><div key={question} className="mt-5 border-t border-emerald-200 pt-4">
+          <h3 className="font-bold text-emerald-800">Riddle {i+1}</h3>
+          <p className="mt-2">{question}</p>
+          <details><summary className="cursor-pointer py-3 font-bold text-emerald-800">Reveal answer {i+1}</summary><p>{answer}</p></details>
+        </div>)}
+      </section>
       <TopicLinks exam="NSMQ"/>
       <p>These are original Brilla Prep exercises for independent NSMQ training.</p>
       <nav className="flex flex-wrap gap-5 font-semibold text-emerald-800 underline">

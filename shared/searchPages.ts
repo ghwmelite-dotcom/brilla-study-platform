@@ -25,6 +25,11 @@ export const followUps: Record<string, [string, string, string]> = {
   'wassce-agricultural-science': ['If fixed costs are GH₵250 and there are no other costs, what is the net profit?', 'GH₵350. Subtract the fixed costs from the gross margin of GH₵600.', 'Separate variable costs from fixed costs before calculating the margin.'],
 }
 
+export const plantRiddles = [
+  ['I am a plant tissue. My mature conducting cells are dead. I move water from roots towards leaves. What am I?', 'Xylem. Its hollow conducting elements form a pathway for water and dissolved minerals. The clue about dead conducting cells rules out phloem sieve tubes.'],
+  ['I have living sieve tubes and companion cells. I distribute sugars. What am I?', 'Phloem. Sugars move from a source such as a leaf to a sink such as a growing fruit.'],
+] as const
+
 export const speedRound = [
   ['Mathematics', 'Two consecutive odd numbers add up to 56. Find the larger number.', '29. Their average is 28. The two odd numbers lie one unit on either side of it.'],
   ['Physics', 'A wave has frequency 50 Hz and wavelength 4 m. What is its speed?', '200 m/s. Each second, 50 wavelengths pass a point. Multiply 50 by 4 metres.'],
@@ -63,7 +68,7 @@ export function searchPages(includeAgriculture:boolean):SearchPage[]{
     ['/bece-2027','BECE 2027 Ghana | Exam Dates & Practice Questions','Prepare for the BECE in Ghana. Check the exam window, work through Maths, English and Integrated Science examples and try a free quiz.', 'BECE 2027 preparation'],
     ['/wassce-2027','WASSCE 2027 Ghana | Exam Dates & Revision Guides','Plan WASSCE revision in Ghana. Check the latest exam window, practise Core Maths, English and science subjects and review worked solutions.', 'WASSCE 2027 preparation'],
     ['/exam-timetable','BECE & WASSCE 2027 Timetable for Ghana','Check the BECE and WASSCE school exam windows, see which dates are provisional and follow the linked notices for updates on individual papers.', 'Ghana exam timetable'],
-    ['/nsmq','NSMQ Practice Questions & Answers in Ghana','Train for the National Science and Maths Quiz with four speed round questions. Check the reasoning for Maths, Physics, Chemistry and Biology.', 'NSMQ speed round'],
+    ['/nsmq','NSMQ Practice Questions & Answers in Ghana','Try four National Science and Maths Quiz speed questions and two biology riddles on plant transport. Reveal each answer and check your reasoning.', 'NSMQ speed round'],
     ['/study-minute','Study Minute | Daily Revision Question','Try a short revision question on Brilla Prep. Test yourself before revealing the answer and build a daily study habit.', 'Study Minute'],
     ['/telegram/','BECE & WASSCE Revision on Telegram','Practise a free daily BECE or WASSCE question in Telegram, check the working and review the answer in Brilla Prep’s Study Minute.', 'Practise with Brilla Prep on Telegram'],
     ['/pricing','Pricing and Student Plans in Ghana','Compare free practice with paid Brilla Prep study plans. Review current prices and features before choosing a subscription.', 'Brilla Prep pricing'],
@@ -111,7 +116,7 @@ export function structured(page:SearchPage){
     graph.push({'@type':'LearningResource','@id':origin+page.path+'#lesson',name:page.heading,
       url,description:page.description,teaches:topic.name,inLanguage:'en-GH',isAccessibleForFree:true,
       learningResourceType:'Worked example',isPartOf:{'@id':home+'#site'},author:{'@id':home+'#org',name:'Brilla Prep','@type':'Organization'},
-      subjectOf:{'@type':'CreativeWork',url:shortUrl(topic),name:topic.prompt}})
+      ...(topic.video ? {subjectOf:{'@type':'CreativeWork',url:shortUrl(topic),name:topic.prompt}} : {})})
   }else if(page.path.startsWith('/revision/')){
     const exam=page.path.startsWith('/revision/bece-')?'BECE':'WASSCE'
     crumbs.push([exam+' 2027',origin+'/'+exam.toLowerCase()+'-2027'])

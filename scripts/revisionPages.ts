@@ -10,7 +10,7 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import {TopicArticle} from '../src/growth/TopicArticle'
 import {topicFor,topicPath,topics} from '../shared/revisionTopics'
 import type {Plugin} from 'vite'
-import {examLinks,followUps,origin,searchPages,speedRound,studyPlans,structured,visibleGuides,type SearchPage} from '../shared/searchPages'
+import {examLinks,followUps,origin,searchPages,plantRiddles,speedRound,studyPlans,structured,visibleGuides,type SearchPage} from '../shared/searchPages'
 
 const esc=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const link=(path:string,name:string)=>'<a href="'+esc(path)+'">'+esc(name)+'</a>'
@@ -35,7 +35,9 @@ function content(page:SearchPage,agriculture:boolean){
     ' and tap Start. Send /quiz, choose A, B or C and check the explanation.</p><p>Send /study to open Study Minute or '+link('/study-minute','practise on the web')+'.</p>'
  }else if(page.path==='/nsmq'){
   body='<p>National Science and Maths Quiz practice for Ghana. Give yourself 10 seconds per question. Score one point for each correct answer, then check the reasoning.</p>'+
-   speedRound.map(([subject,q,a])=>'<h2>'+subject+'</h2><p>'+esc(q)+'</p><details><summary>Show answer and reasoning</summary><p>'+esc(a)+'</p></details>'+practice('NSMQ',subject)).join('')
+   speedRound.map(([subject,q,a])=>'<h2>'+subject+'</h2><p>'+esc(q)+'</p><details><summary>Show answer and reasoning</summary><p>'+esc(a)+'</p></details>'+practice('NSMQ',subject)).join('')+
+   '<section id="science-riddles"><h2>Science riddles on plant transport</h2><p>Bonus round · Name each tissue and explain which clue gave it away.</p>'+
+   plantRiddles.map(([q,a],i)=>'<h3>Riddle '+(i+1)+'</h3><p>'+esc(q)+'</p><details><summary>Reveal answer '+(i+1)+'</summary><p>'+esc(a)+'</p></details>').join('')+'</section>'
  }else if(page.path==='/'||page.path==='/readiness'){
   if(page.path==='/')body='<p>'+esc(brandSummary)+'</p><p>'+link(library,'Browse video lessons and worked answers')+' or '+link('/readiness','try 10 free questions')+'.</p>'
   body+='<h2>Choose your exam</h2><ul>'+['BECE','WASSCE','NSMQ'].map(exam=>'<li>'+link('/readiness?exam='+exam,exam+' readiness check')+'</li>').join('')+'</ul>'
@@ -55,7 +57,7 @@ function content(page:SearchPage,agriculture:boolean){
  }
  const lessons=topics.filter(t=>guide?t.guide===guide.slug:
    page.path==='/nsmq'?t.exam==='NSMQ':t.exam!=='NSMQ'&&(page.path==='/exam-timetable'||page.path==='/'+t.exam.toLowerCase()+'-2027'))
- if(lessons.length)body+='<nav><h2>Revise with a video</h2>'+lessons.map(t=>link(topicPath(t),t.name)).join(' | ')+'</nav>'
+ if(lessons.length)body+='<nav><h2>Worked examples and practice</h2>'+lessons.map(t=>link(topicPath(t),t.name)).join(' | ')+'</nav>'
  return '<main id="main-content" class="search-copy">'+link('/','Brilla Prep')+'<h1>'+esc(page.heading)+'</h1>'+body+nav+'</main>'
 }
 

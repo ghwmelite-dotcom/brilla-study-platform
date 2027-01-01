@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto'
 import * as React from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {topics, topicPath} from '../shared/revisionTopics'
+import {videoTopics as topics, topicPath} from '../shared/revisionTopics'
 import type {SearchPage} from '../shared/searchPages'
 
 const feedURL='https://brillaprep-video-studio.ghwmelite.workers.dev/api/revision-feed'

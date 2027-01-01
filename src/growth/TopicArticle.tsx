@@ -3,6 +3,12 @@ import { examPath, parentPath, practicePath, referral, shortUrl, type Topic } fr
 import { lessons, type Check } from './topicLessons'
 
 function Board({ id }: { id: Topic['id'] }) {
+  const board = lessons[id].board
+  if (board) return <div className="space-y-2 text-lg font-semibold tabular-nums">
+    <p className="mb-4 text-base text-emerald-200">{board[0]}</p>
+    <p>{board[1]}</p><p>{board[2]}</p>
+    <p className="border-t border-emerald-600 pt-3 text-xl text-amber-300">{board[3]}</p>
+  </div>
   if (id === 'comparison') return <div className="space-y-5 leading-relaxed">
     <p><strong className="block text-sm text-amber-300">Simile</strong>The soldier fought <b className="text-amber-300">like</b> a lion.</p>
     <p className="border-t border-emerald-700 pt-4"><strong className="block text-sm text-amber-300">Metaphor</strong>The soldier <b className="text-amber-300">was</b> a lion in battle.</p>
@@ -82,13 +88,13 @@ export function TopicArticle({ topic, search = '', interactive = false, onPracti
       </header>
       <div className="mx-auto max-w-2xl text-base leading-relaxed sm:text-lg">
         <section className="my-7 rounded-2xl border border-emerald-200 bg-white p-5 sm:p-7">
-          <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-emerald-800">From our YouTube Short</h2>
+          <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-emerald-800">{topic.video ? 'From our YouTube Short' : 'Worked example'}</h2>
           <p className="mb-4 text-xl font-bold">{topic.prompt}</p>
-          <a className="inline-flex min-h-12 items-center gap-3 rounded-xl bg-amber-300 px-4 py-3 text-base font-bold text-emerald-950 hover:bg-amber-200"
+          {topic.video && <a className="inline-flex min-h-12 items-center gap-3 rounded-xl bg-amber-300 px-4 py-3 text-base font-bold text-emerald-950 hover:bg-amber-200"
             href={shortUrl(topic)} target="_blank" rel="noopener noreferrer" aria-label={'Watch ' + topic.name + ' on YouTube, ' + topic.seconds + ' seconds, opens in a new tab'}>
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M4 2v14l12-7z"/></svg>
             Watch on YouTube · {topic.seconds}s
-          </a>
+          </a>}
         </section>
         <h2 className="text-2xl font-bold">{lesson.method}</h2>
         <ol className="my-5 space-y-5">{lesson.steps.map(([title, copy], i) =>
@@ -108,7 +114,7 @@ export function TopicArticle({ topic, search = '', interactive = false, onPracti
           <a href={practicePath(topic, search)} onClick={onPractice} className="mt-4 inline-block rounded-xl bg-emerald-800 px-5 py-3 font-bold text-white hover:bg-emerald-900">Try {topic.exam === 'NSMQ' ? '10' : '5'} free questions</a>
           {topic.exam !== 'NSMQ' && <a href="/telegram/" className="mt-2 block py-3 font-bold text-sky-900 underline">Try the daily quiz on Telegram</a>}
         </div>
-        <p className="mt-6 text-sm text-slate-700">Further reading (PDF) <a className="font-semibold text-emerald-800 underline" href={lesson.reading[1]}>{lesson.reading[0]}</a></p>
+        <p className="mt-6 text-sm text-slate-700">{topic.video ? 'Further reading (PDF)' : 'Next lesson'} <a className="font-semibold text-emerald-800 underline" href={lesson.reading[1]}>{lesson.reading[0]}</a></p>
       </div>
     </article>
   </main>
