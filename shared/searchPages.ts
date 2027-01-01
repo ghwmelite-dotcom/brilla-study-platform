@@ -1,3 +1,5 @@
+import {practicalPages} from './practicals'
+import {planAnswers} from './studentTerms'
 import {examPath, parentPath, shortUrl, topicFor, topicPath, visibleTopics} from './revisionTopics'
 import {guides} from './guides'
 
@@ -81,7 +83,7 @@ export function searchPages(includeAgriculture:boolean):SearchPage[]{
     ['/nsmq','NSMQ Practice Questions & Answers in Ghana','Try four NSMQ speed questions, work through waves and ions, and solve two plant transport riddles. Reveal answers and practise for the National Science and Maths Quiz.', 'NSMQ speed round'],
     ['/study-minute','Study Minute | Daily Revision Question','Try a short revision question on Brilla Prep. Test yourself before revealing the answer and build a daily study habit.', 'Study Minute'],
     ['/telegram/','BECE & WASSCE Revision on Telegram','Practise a free daily BECE or WASSCE question in Telegram, check the working and review the answer in Brilla Prep’s Study Minute.', 'Practise with Brilla Prep on Telegram'],
-    ['/pricing','Pricing and Student Plans in Ghana','Compare free practice with paid Brilla Prep study plans. Review current prices and features before choosing a subscription.', 'Brilla Prep pricing'],
+    ['/pricing','Pricing and Student Plans in Ghana','Choose 1–12 months of Brilla Prep student access. Compare prices in Ghana cedis and get a free scientific calculator with 5+ months for pickup in Accra.', 'Brilla Prep pricing'],
     ['/tutors','Find a Tutor in Ghana','Search the Brilla Prep tutor directory by subject and find help with your revision in Ghana.', 'Find a tutor in Ghana'],
   ].map(([path,title,description,heading])=>({path,title:path==='/'?title:title+' | Brilla Prep',description,heading}))
   const revision=visibleGuides(includeAgriculture).map(g=>({
@@ -94,7 +96,7 @@ export function searchPages(includeAgriculture:boolean):SearchPage[]{
   const lessons=visibleTopics(includeAgriculture).map(t=>({
     path:topicPath(t), title:t.title+' | Brilla Prep', heading:t.heading, description:t.description,
   }))
-  return [...base,...revision,...lessons]
+  return [...base,...revision,...lessons,...practicalPages]
 }
 
 export function pageFor(pathname:string,pages:SearchPage[]){
@@ -109,8 +111,17 @@ export function structured(page:SearchPage){
   const crumbs=[['Brilla Prep',home]]
   const topic=topicFor(page.path)
   const url=origin+page.path
-  const entity=page.lessons?url+'#lessons':topic||page.videoLinks?.length?url+'#lesson':undefined
-  if(page.lessons){
+  const practical=practicalPages.find(p=>p.path===page.path)
+  const entity=practical?url+'#lesson':page.lessons?url+'#lessons':topic||page.videoLinks?.length?url+'#lesson':undefined
+  if(page.path==='/pricing'){
+    graph.push({'@type':'FAQPage','@id':url+'#questions',isPartOf:{'@id':url+'#page'},
+      mainEntity:planAnswers.map(([name,text])=>({'@type':'Question',name,acceptedAnswer:{'@type':'Answer',text}}))})
+  }
+  if(practical){
+    graph.push({'@type':'LearningResource','@id':entity,url,name:page.heading,description:page.description,
+      inLanguage:'en-GH',isAccessibleForFree:true,teaches:practical.skills,learningResourceType:'Worked examples',
+      author:{'@id':home+'#org','@type':'EducationalOrganization',name:brand.name,url:home}})
+  }else if(page.lessons){
     graph.push({'@type':'ItemList','@id':entity,name:page.heading,numberOfItems:page.lessons.length,
       itemListElement:page.lessons.map((item,i)=>({'@type':'ListItem',position:i+1,name:item.name,url:origin+item.path}))})
   }else if(page.videoLinks){

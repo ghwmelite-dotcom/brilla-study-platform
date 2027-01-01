@@ -1,3 +1,6 @@
+import {practicalPages} from '../shared/practicals'
+import {PracticalGuide} from '../src/growth/PracticalGuide'
+import {planAnswers} from '../shared/studentTerms'
 import {trustPages} from './trustPages'
 import {build} from 'esbuild'
 import {baseline,displayDate} from '../shared/calendar'
@@ -21,6 +24,7 @@ const nav='<nav aria-label="Study resources">'+publicNav.map(([path,label])=>lin
 
 function content(page:SearchPage,agriculture:boolean){
  if(page.markup)return page.markup
+ if(practicalPages.some(p=>p.path===page.path))return renderToStaticMarkup(createElement(PracticalGuide,{path:page.path}))
  const topic=topicFor(page.path)
  if(topic)return renderToStaticMarkup(createElement(TopicArticle,{topic}))
  const guides=visibleGuides(agriculture)
@@ -63,6 +67,11 @@ function content(page:SearchPage,agriculture:boolean){
    }
   }
   body+='<p>The window start may differ from your first paper. Check individual paper dates with your school.</p>'
+ }
+ if(page.path==='/'||page.path==='/pricing'){
+   body+='<h2>Virtual Lab practicals</h2><nav>'+practicalPages.map(p=>link(p.path,p.heading)).join(' · ')+'</nav>'
+   if(page.path==='/')body+='<h2>'+link('/pricing','Student plans and calculator offer')+'</h2><p>'+esc(planAnswers[1][1])+'</p>'
+   else body+=planAnswers.map(([q,a])=>'<h2>'+esc(q)+'</h2><p>'+esc(a)+'</p>').join('')
  }
  const lessons=visibleTopics(agriculture).filter(t=>guide?t.guide===guide.slug:
    page.path==='/nsmq'?t.exam==='NSMQ':t.exam!=='NSMQ'&&(page.path==='/exam-timetable'||page.path==='/'+t.exam.toLowerCase()+'-2027'))

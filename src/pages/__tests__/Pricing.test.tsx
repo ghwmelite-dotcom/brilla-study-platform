@@ -43,6 +43,7 @@ vi.mock('@/stores/subscriptionStore', () => ({
         description: 'Full access for students - monthly billing',
         userType: 'student',
         priceMonthly: 50,
+        flexibleMonths: true,
         priceYearly: null,
         features: ['unlimited_questions'],
         aiGradingQuota: 50,
@@ -157,6 +158,25 @@ describe('Pricing', () => {
     expect(container.textContent).toContain('/year');
     expect(container.textContent).toContain('50');
     expect(container.textContent).toContain('/month');
+  });
+
+  it('quotes the exact prepaid term, awards at five, and offers the cheaper annual option', async () => {
+    const box=container.querySelector('#study-term')!;
+    const click=async(selector:string)=>act(async()=>box.querySelector<HTMLButtonElement>(selector)!.click());
+    await click('[aria-label="One less month"]');
+    expect(box.textContent).toContain('No gift at 4 months');
+    await click('[aria-label="One more month"]');
+    expect(box.textContent).toContain('One free calculator included');
+    expect(box.textContent).toContain('GH₵250');
+    expect(mocks.initializePayment).not.toHaveBeenCalled();
+    await click('.term-go');
+    expect(mocks.initializePayment).toHaveBeenCalledWith('tier_student_monthly','prepaid',5,25000);
+    await click('[aria-label="9 months"]');
+    await click('[aria-label="One more month"]');
+    expect(box.textContent).toContain('Save GH₵20 with 12 months');
+    await click('[aria-label="12 months"]');
+    await click('.term-go');
+    expect(mocks.initializePayment).toHaveBeenLastCalledWith('tier_student_yearly','yearly',undefined,48000);
   });
 
   it('checks out the yearly product using its own yearly billing cycle', async () => {

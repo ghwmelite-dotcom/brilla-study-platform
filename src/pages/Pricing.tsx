@@ -1,3 +1,6 @@
+import { StudyTerm } from '@/growth/StudyTerm';
+import { CalculatorPickup } from '@/growth/CalculatorPickup';
+import { monthlyId, annualId, planAnswers, studentRates, isFlexibleTerm } from '../../shared/studentTerms';
 import { commissionRange } from '@/config/landing';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -68,7 +71,7 @@ export default function Pricing() {
     }
   };
 
-  const handleSelectPlan = async (plan: SubscriptionPlan) => {
+  const handleSelectPlan = async (plan: SubscriptionPlan, months?: number, total?: number) => {
     if (!isAuthenticated) {
       navigate('/register?plan=' + plan.id);
       return;
@@ -78,7 +81,10 @@ export default function Pricing() {
     setSelectedPlan(plan.id);
     setIsProcessing(true);
 
-    const result = await initializePayment(plan.id, billingCycle);
+    const result = months && total
+      ? await initializePayment(plan.id, isFlexibleTerm(months) ? 'prepaid' : billingCycle,
+          isFlexibleTerm(months) ? months : undefined, Math.round(total * 100))
+      : await initializePayment(plan.id, billingCycle);
 
     if (result?.authorizationUrl) {
       // Redirect to Paystack checkout
@@ -100,6 +106,10 @@ export default function Pricing() {
     plan => getPlanBillingCycle(plan) === 'monthly' && getPlanPrice(plan) != null,
   )?.priceMonthly ?? null;
 
+  const monthly = filteredPlans.find(p=>p.id===monthlyId);
+  const annual = filteredPlans.find(p=>p.id===annualId);
+  const start = Number(new URLSearchParams(location.search).get('months'));
+  const offerReady = Boolean(monthly?.flexibleMonths && monthly.priceMonthly && annual?.priceYearly);
   const hasTrialAvailable = isAuthenticated && !trialStatus && subscriptionStatus?.status === 'free';
   const isOnTrial = isAuthenticated && subscriptionStatus?.status === 'trial';
   const isSubscribed = isAuthenticated && subscriptionStatus?.status === 'active';
@@ -162,6 +172,23 @@ export default function Pricing() {
 
         {error && <p role="alert" className="mb-6 text-center text-red-700">{error}</p>}
         {location.hash==='#sponsor-options' && import.meta.env.VITE_SPONSOR_CHECKOUT_ENABLED==='true' && userRole==='student' && !isSubscribed && <p id="sponsor-options" className="mb-4 text-center">Choose “Ask a parent to pay” under a paid plan to create a private, one-time link. Share only with your sponsor.</p>}
+        {userRole==='student' && <>
+          {isAuthenticated && <CalculatorPickup key={user?.id}/>}
+          {canSelect && <StudyTerm start={start>=1 && start<=12 && Number.isInteger(start)?start:5}
+            signedIn={isAuthenticated} busy={isProcessing} ready={!isAuthenticated || offerReady}
+            rates={{monthly:monthly?.priceMonthly || studentRates.monthly,annual:annual?.priceYearly || studentRates.annual}}
+            onSelect={(months,total)=>{
+              if(!isAuthenticated){navigate('/?login=true&studyMonths='+months);return;}
+              const plan=months===12?annual:monthly;
+              if(plan && offerReady) void handleSelectPlan(plan,months,total);
+            }}/>}
+          <div className="max-w-3xl mx-auto mb-8 text-slate-800">
+            <nav className="flex flex-wrap justify-center gap-3 my-4" aria-label="Science practical guides">
+              {['Biology','Chemistry','Physics'].map(s=><a key={s} className="underline text-teal-800" href={'/science-practicals/'+s.toLowerCase()+'/'}>{s} practicals</a>)}
+            </nav>
+            {planAnswers.map(([q,a])=><details className="border-b py-3" key={q}><summary className="font-bold cursor-pointer">{q}</summary><p className="mt-2">{a}</p></details>)}
+          </div>
+        </>}
         {/* Pricing Cards */}
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-5xl mx-auto">
           {/* Free Tier */}
@@ -280,6 +307,7 @@ export default function Pricing() {
                     )}
                   </ul>
 
+                  {plan.id===annualId && offerReady && <p className="text-sm font-semibold text-teal-800 mb-3">Includes one calculator for pickup in Accra</p>}
                   {currentPlanId === plan.id && (
                     <p className="flex items-center justify-center gap-2 rounded-xl bg-primary-50 py-3 font-medium text-primary">
                       <Check aria-hidden="true" className="w-4 h-4" />

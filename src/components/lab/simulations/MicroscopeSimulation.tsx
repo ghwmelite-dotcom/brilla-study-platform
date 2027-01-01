@@ -53,7 +53,8 @@ const specimens = [
 type ObjectivePower = 4 | 10 | 40;
 
 export function MicroscopeSimulation({ onMeasurement, onObservation, onAction }: MicroscopeSimulationProps) {
-  const [currentSpecimen] = useState(specimens[Math.floor(Math.random() * specimens.length)]);
+  const [currentSpecimen, chooseSpecimen] = useState(specimens[0]);
+  const drag = useRef<{x:number;y:number;slide:typeof slidePosition} | null>(null);
   const [objectivePower, setObjectivePower] = useState<ObjectivePower>(4);
   const [eyepiecePower] = useState(10);
   const [focusLevel, setFocusLevel] = useState(50); // 0-100
@@ -72,11 +73,11 @@ export function MicroscopeSimulation({ onMeasurement, onObservation, onAction }:
 
   // Calculate image clarity based on focus
   useEffect(() => {
-    const combinedFocus = (coarseFocus + fineFocus) / 2;
+    const combinedFocus = coarseFocus + (fineFocus - 50) / 5;
     // Focus is optimal around 50 for each power level
-    const optimalFocus = 50;
+    const optimalFocus = objectivePower === 4 ? 50 : objectivePower === 10 ? 52 : 55;
     const focusError = Math.abs(combinedFocus - optimalFocus);
-    const clarity = Math.max(0, 100 - focusError * 2);
+    const clarity = Math.max(0, 100 - focusError * (objectivePower === 40 ? 8 : 3));
     setFocusLevel(clarity);
   }, [coarseFocus, fineFocus, objectivePower]);
 
@@ -272,11 +273,35 @@ export function MicroscopeSimulation({ onMeasurement, onObservation, onAction }:
       <div className="flex-1 flex p-4 gap-4 min-h-0">
         {/* Left - Microscope View */}
         <div className="flex-1 flex flex-col">
+          <label className="text-sm text-slate-200 mb-4">Prepared slide
+            <select className="block mt-2 rounded-lg w-full p-3 bg-slate-800 text-white" value={currentSpecimen.id}
+              onChange={e=>{
+                const next=specimens.find(item=>item.id===e.target.value);
+                if(!next)return;
+                chooseSpecimen(next);
+                setHasSlide(true);
+                setObjectivePower(4);
+                setSlidePosition({x:50,y:50});
+                onObservation?.('Changed slide to '+next.name);
+              }}>{specimens.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
+          </label>
           {/* Eyepiece View */}
           <div className="flex-1 flex items-center justify-center">
             <div
               ref={viewRef}
-              className="relative w-64 h-64 lg:w-80 lg:h-80 rounded-full overflow-hidden border-8 border-slate-700 shadow-2xl"
+              onPointerDown={e=>{
+                if(!hasSlide || !isLightOn)return;
+                drag.current={x:e.clientX,y:e.clientY,slide:slidePosition};
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={e=>{
+                const from=drag.current;
+                if(!from||!e.currentTarget.hasPointerCapture(e.pointerId))return;
+                const clamp=(n:number)=>Math.max(0,Math.min(100,n));
+                setSlidePosition({x:clamp(from.slide.x+(e.clientX-from.x)*2),y:clamp(from.slide.y+(e.clientY-from.y)*2)});
+              }}
+              onLostPointerCapture={()=>{drag.current=null;}}
+              className="relative cursor-grab active:cursor-grabbing touch-none select-none w-full max-w-80 aspect-square rounded-full overflow-hidden border-8 border-slate-700 shadow-2xl"
               style={{
                 background: isLightOn && hasSlide
                   ? `radial-gradient(circle, rgba(255,255,255,${lightIntensity / 100}) 0%, rgba(200,200,200,${lightIntensity / 100}) 100%)`
@@ -334,6 +359,7 @@ export function MicroscopeSimulation({ onMeasurement, onObservation, onAction }:
             </div>
           </div>
 
+          <p className="mt-4 text-center text-sm text-teal-200">Drag the image to centre a feature. Use fine focus at high power.</p>
           {/* Focus Quality Indicator */}
           <div className="mt-4 flex items-center justify-center gap-4">
             <div className="flex items-center gap-2">
@@ -437,7 +463,7 @@ export function MicroscopeSimulation({ onMeasurement, onObservation, onAction }:
                   type="range"
                   min="0"
                   max="100"
-                  value={coarseFocus}
+                  aria-label="Coarse focus" value={coarseFocus}
                   onChange={(e) => setCoarseFocus(Number(e.target.value))}
                   className="w-full h-2 bg-slate-600 rounded-lg appearance-none cursor-pointer"
                   disabled={!hasSlide || !isLightOn}
@@ -452,7 +478,7 @@ export function MicroscopeSimulation({ onMeasurement, onObservation, onAction }:
                   type="range"
                   min="0"
                   max="100"
-                  value={fineFocus}
+                  aria-label="Fine focus" value={fineFocus}
                   onChange={(e) => setFineFocus(Number(e.target.value))}
                   className="w-full h-2 bg-slate-600 rounded-lg appearance-none cursor-pointer"
                   disabled={!hasSlide || !isLightOn}
@@ -526,7 +552,7 @@ export function MicroscopeSimulation({ onMeasurement, onObservation, onAction }:
                 type="range"
                 min="20"
                 max="100"
-                value={lightIntensity}
+                aria-label="Light intensity" value={lightIntensity}
                 onChange={(e) => setLightIntensity(Number(e.target.value))}
                 className="w-full h-2 bg-slate-600 rounded-lg appearance-none cursor-pointer"
               />

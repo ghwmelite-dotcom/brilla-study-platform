@@ -1,3 +1,4 @@
+import { StudyTerm } from '@/growth/StudyTerm';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { challenges } from '../growth/pilot';
@@ -738,6 +739,7 @@ export function LandingPage({ onLabIntent }: { onLabIntent?: (slug?: DemoSlug) =
     return () => observer.disconnect();
   }, []);
   const heroRef = useInView(0.1);
+  const offerRef = useInView(0.08);
   const statsRef = useInView(0.3);
   const modesRef = useInView(0.2);
   const featuresRef = useInView(0.2);
@@ -1134,6 +1136,10 @@ export function LandingPage({ onLabIntent }: { onLabIntent?: (slug?: DemoSlug) =
       <div id="practice-previews">
         <TelegramPractice />
         <LabShowcase onContinue={openExperiment} />
+        <nav aria-label="Science practical guides" className="flex flex-wrap justify-center gap-4 bg-slate-950 px-4 py-6">
+          {['Biology','Chemistry','Physics'].map(subject=><Link key={subject} className="text-teal-200 underline underline-offset-4" to={'/science-practicals/'+subject.toLowerCase()+'/'}>{subject} practicals</Link>)}
+        </nav>
+        <div ref={offerRef.ref} className="bg-slate-950 px-3 py-3" data-offer-visible={offerRef.inView}><StudyTerm /></div>
       </div>
 
       {/* Stats Section */}
@@ -3705,7 +3711,7 @@ export function LandingPage({ onLabIntent }: { onLabIntent?: (slug?: DemoSlug) =
                 <Crown className="w-6 h-6 sm:w-7 sm:h-7 text-secondary" />
               </div>
               <h3 className="text-xl sm:text-2xl font-bold text-white mb-1 sm:mb-2">Student</h3>
-              <p className="text-white/50 text-sm sm:text-base mb-4 sm:mb-6">Full access for students</p>
+              <Link to="/pricing?months=5" className="block text-teal-200 text-sm underline mb-4">Choose 1–12 months · Free calculator at 5+</Link>
               <div className="flex items-baseline mb-1 sm:mb-2">
                 <span className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white">{PRICING_CONFIG.plans.student.monthlyPrice}</span>
                 <span className="text-lg sm:text-xl text-white/50 ml-2">{PRICING_CONFIG.currency}/mo</span>

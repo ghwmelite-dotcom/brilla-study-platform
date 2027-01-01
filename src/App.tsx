@@ -1,3 +1,5 @@
+import { practicalPages, practicals } from '../shared/practicals';
+import { PracticalGuide } from './growth/PracticalGuide';
 import { houseLabel } from '../shared/house';
 import { SearchHead } from './growth/SearchHead';
 import { Visit } from './growth/Visit';
@@ -154,7 +156,8 @@ function ProtectedRoute({
   const { isAuthenticated, user } = useAuthStore();
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    const slug = window.location.pathname.match(/^\/virtual-lab\/([a-z-]+)\/?$/)?.[1];
+    return <Navigate to={slug ? '/?login=true&practical='+slug : '/login'} replace />;
   }
   if (allowedRoles && (!user || !allowedRoles.includes(user.role))) return <Navigate to="/dashboard" replace />;
 
@@ -239,6 +242,8 @@ function ProfilePage() {
 // Home route - shows landing for guests, home for authenticated users
 function HomeRoute() {
   const [labIntent, setLabIntent] = useState<DemoSlug>();
+  const [practical] = useState(() => new URLSearchParams(window.location.search).get('practical'));
+  const [term] = useState(() => Number(new URLSearchParams(window.location.search).get('studyMonths')));
   const { isAuthenticated, user } = useAuthStore();
 
   if (!isAuthenticated) {
@@ -247,6 +252,13 @@ function HomeRoute() {
 
   if (labIntent && user?.role === 'student') {
     return <Navigate replace to={`/virtual-lab/${labIntent}`} />;
+  }
+
+  if (user?.role === 'student' && practical && practicals.some(s=>s.examples.some(e=>e[0]===practical))) {
+    return <Navigate replace to={'/virtual-lab/'+practical} />;
+  }
+  if (user?.role === 'student' && Number.isInteger(term) && term >= 1 && term <= 12) {
+    return <Navigate replace to={'/pricing?months=' + term} />;
   }
 
   // Redirect admins to admin dashboard
@@ -316,6 +328,7 @@ function App() {
         {/* Auth routes (no layout) */}
         <Route path="/study-minute" element={<LazyPage><StudyMinute/></LazyPage>} />
         <Route path="/telegram/" element={<LazyPage><TelegramPage/></LazyPage>} />
+        {practicalPages.map(p=><Route key={p.path} path={p.path} element={<PracticalGuide path={p.path}/>}/>)}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/revision/:guide/:topic" element={<LazyPage><TopicPage /></LazyPage>} />
         <Route path="/revision/:slug" element={<LazyPage><Guide /></LazyPage>} />

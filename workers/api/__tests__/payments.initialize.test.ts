@@ -121,3 +121,11 @@ describe('POST /payments/initialize', () => {
     expect(failure?.params[0]).toBe(JSON.stringify({ status: 'initialization_reference_mismatch' }));
   });
 });
+
+it.each([0,1,4.5,'5',null,12,13,5])('refuses invalid or misquoted terms %j before reserving', async months=>{
+  const { db,queries }=createMockDb();
+  const response=await paymentsApp.request('/initialize',{method:'POST',headers:{Authorization:await authorization()},
+    body:JSON.stringify({planId:'tier_student_monthly',billingCycle:'prepaid',months,quotedPesewas:1})},{DB:db,JWT_SECRET});
+  expect(response.status).toBe(months===5?409:400);
+  expect(queries.some(q=>q.sql.includes('INSERT INTO payment_transactions'))).toBe(false);
+});

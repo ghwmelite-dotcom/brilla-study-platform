@@ -16,6 +16,8 @@ const expected = [...resources,'/revision/videos/', '/', '/readiness', '/exam-ti
 assert.equal(new Set(paths).size, urls.length, 'Duplicate sitemap entry')
 for (const path of expected) assert(paths.includes(path), 'Missing ' + path)
 assert(paths.includes('/telegram/'))
+for (const subject of ['physics','biology','chemistry']) assert(paths.includes('/science-practicals/'+subject+'/'))
+assert(!paths.some(p=>p.startsWith('/virtual-lab')))
 assert(paths.filter(p => p.startsWith('/revision/')).length >= 9)
 assert(read('robots.txt').includes('Sitemap: ' + origin + '/sitemap.xml'))
 const live = process.env.VITE_DEPLOYMENT_TARGET === 'production' &&
@@ -54,6 +56,16 @@ for (const url of urls) {
   descriptions.add(description)
   assert(one('#root main h1').textContent.trim(), path)
   if(path==='/' || path.startsWith('/revision/videos/')) one('main a[href="/telegram/"]')
+  if(path.startsWith('/science-practicals/')){
+    const lesson=JSON.parse(one('#brilla-schema').textContent)['@graph'].find(n=>n['@type']==='LearningResource')
+    assert.equal(lesson.url,url)
+    assert.equal(doc.querySelectorAll('main details p').length,lesson.teaches.length)
+    assert.equal(doc.querySelectorAll('main a[href^="/virtual-lab/"]').length,lesson.teaches.length)
+  }
+  if(path==='/pricing'){
+    const faq=JSON.parse(one('#brilla-schema').textContent)['@graph'].find(n=>n['@type']==='FAQPage')
+    for(const question of faq.mainEntity)assert(doc.querySelector('main').textContent.includes(question.acceptedAnswer.text))
+  }
   if(path==='/telegram/') one('main a[href="https://t.me/BrillaPrepCommunityBot"]')
   if(path.startsWith('/revision/videos/')) {
     assert(!doc.querySelector('script[type=module][src]'), path)
