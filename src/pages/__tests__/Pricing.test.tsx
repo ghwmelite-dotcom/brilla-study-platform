@@ -9,6 +9,7 @@ import Pricing from '../Pricing';
 
 const mocks = vi.hoisted(() => ({
   authenticated: true,
+  checkoutReady: true,
   subscription: { status: 'free', currentPlan: { id: 'tier_free' } },
   fetchPlans: vi.fn(async () => undefined),
   fetchStatus: vi.fn(async () => undefined),
@@ -43,6 +44,7 @@ vi.mock('@/stores/subscriptionStore', () => ({
         description: 'Full access for students - monthly billing',
         userType: 'student',
         priceMonthly: 50,
+        flexibleMonths: mocks.checkoutReady,
         priceYearly: null,
         features: ['unlimited_questions'],
         aiGradingQuota: 50,
@@ -81,11 +83,20 @@ describe('Pricing', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     mocks.authenticated = true;
+    mocks.checkoutReady = true;
     mocks.subscription = { status: 'free', currentPlan: { id: 'tier_free' } };
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
     await renderPricing();
+  });
+
+  it('disables new and existing student checkout buttons if payment configuration is missing', async () => {
+    mocks.checkoutReady = false;
+    await renderPricing();
+    const buttons = Array.from(container.querySelectorAll('button')).filter(b => /checkout unavailable/i.test(b.textContent ?? ''));
+    expect(buttons).toHaveLength(3);
+    for (const button of buttons) expect(button.disabled).toBe(true);
   });
 
   afterEach(async () => {
@@ -157,6 +168,25 @@ describe('Pricing', () => {
     expect(container.textContent).toContain('/year');
     expect(container.textContent).toContain('50');
     expect(container.textContent).toContain('/month');
+  });
+
+  it('quotes the exact prepaid term, awards at five, and offers the cheaper annual option', async () => {
+    const box=container.querySelector('#study-term')!;
+    const click=async(selector:string)=>act(async()=>box.querySelector<HTMLButtonElement>(selector)!.click());
+    await click('[aria-label="One less month"]');
+    expect(box.textContent).toContain('No gift at 4 months');
+    await click('[aria-label="One more month"]');
+    expect(box.textContent).toContain('One free calculator included');
+    expect(box.textContent).toContain('GH₵250');
+    expect(mocks.initializePayment).not.toHaveBeenCalled();
+    await click('.term-go');
+    expect(mocks.initializePayment).toHaveBeenCalledWith('tier_student_monthly','prepaid',5,25000);
+    await click('[aria-label="9 months"]');
+    await click('[aria-label="One more month"]');
+    expect(box.textContent).toContain('Save GH₵20 with 12 months');
+    await click('[aria-label="12 months"]');
+    await click('.term-go');
+    expect(mocks.initializePayment).toHaveBeenLastCalledWith('tier_student_yearly','yearly',undefined,48000);
   });
 
   it('checks out the yearly product using its own yearly billing cycle', async () => {

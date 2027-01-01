@@ -1,3 +1,4 @@
+import { CalculatorPickup } from '@/growth/CalculatorPickup';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle, XCircle, Loader2, ArrowRight, Home } from 'lucide-react';
@@ -34,7 +35,7 @@ export default function PaymentCallback() {
 
         if (result.success) {
           setStatus('success');
-          setPlanName(result.planId || 'Premium');
+          setPlanName(result.months ? result.months + (result.months === 1 ? ' month' : ' months') : result.planId || 'Premium');
           setExpiresAt(result.expiresAt || '');
         } else if (result.status === 'refunded') {
           setStatus('refunded');
@@ -107,6 +108,7 @@ export default function PaymentCallback() {
             </div>
 
             <div className="space-y-3">
+              <CalculatorPickup />
               <button
                 onClick={() => navigate('/dashboard')}
                 className="w-full py-3 px-4 bg-primary text-white rounded-xl font-medium hover:bg-primary-dark transition-colors flex items-center justify-center gap-2"

@@ -12,6 +12,7 @@ import type {
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
 interface SubscriptionPlanApiResponse {
+  flexibleMonths?: boolean;
   id: string;
   name: string;
   description?: string;
@@ -33,6 +34,7 @@ export function normalizeSubscriptionPlan(plan: SubscriptionPlanApiResponse): Su
 
   return {
     id: plan.id,
+    ...(typeof plan.flexibleMonths === 'boolean' ? { flexibleMonths: plan.flexibleMonths } : {}),
     name: plan.name,
     description: plan.description,
     userType: plan.userType ?? (plan.id.includes('teacher') ? 'teacher' : 'student'),
@@ -60,9 +62,9 @@ interface SubscriptionState {
   startTrial: () => Promise<boolean>;
   completeTrialTask: (taskId: string) => Promise<boolean>;
   claimBonusWeek: () => Promise<boolean>;
-  initializePayment: (planId: string, billingCycle: 'monthly' | 'yearly') => Promise<PaymentInitResponse | null>;
+  initializePayment: (planId: string, billingCycle: 'monthly' | 'yearly' | 'prepaid', months?: number, quotedPesewas?: number) => Promise<PaymentInitResponse | null>;
   verifyPayment: (reference: string) => Promise<{
-    success: boolean; planId?: string; expiresAt?: string; status?: 'failed' | 'pending' | 'refunded';
+    success: boolean; months?: number; planId?: string; expiresAt?: string; status?: 'failed' | 'pending' | 'refunded';
   }>;
   fetchPaymentHistory: () => Promise<void>;
   getFeatureAccess: () => Promise<{
@@ -255,7 +257,7 @@ export const useSubscriptionStore = create<SubscriptionState>()(
         }
       },
 
-      initializePayment: async (planId: string, billingCycle: 'monthly' | 'yearly') => {
+      initializePayment: async (planId: string, billingCycle: 'monthly' | 'yearly' | 'prepaid', months?: number, quotedPesewas?: number) => {
         set({ isLoading: true, error: null });
         try {
           const token = localStorage.getItem('brilla_token');
@@ -270,7 +272,7 @@ export const useSubscriptionStore = create<SubscriptionState>()(
               'Authorization': `Bearer ${token}`,
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ planId, billingCycle }),
+            body: JSON.stringify({ planId, billingCycle, months, quotedPesewas }),
           });
           const data = await response.json();
 
@@ -312,6 +314,7 @@ export const useSubscriptionStore = create<SubscriptionState>()(
             await get().fetchStatus();
             return {
               success: true,
+              months: data.data.months,
               planId: data.data.planId,
               expiresAt: data.data.expiresAt,
             };

@@ -1,0 +1,22 @@
+.practical-canvas{container:apparatus / inline-size;overflow:auto;flex-shrink:0;flex-basis:auto}
+.practical-canvas>div{height:auto;min-height:100%}
+.practical-canvas>div>div:first-child{flex-wrap:wrap;gap:8px}
+.practical-canvas>div>div:first-child>div{flex-wrap:wrap}
+.practical-canvas>div>.flex-1{min-height:auto;overflow:visible}
+@container apparatus (max-width:720px){
+ .practical-canvas>div>.flex-1.flex,.practical-canvas .osmosis-layout{flex-direction:column}
+ .practical-canvas>div>.flex-1.flex>div{width:100%;flex:auto;min-width:0;max-width:100%;overflow:visible}
+ .practical-canvas>div>.flex-1.flex>div>div.flex.justify-between{flex-wrap:wrap;gap:6px}
+ .practical-canvas .grid-cols-6{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .practical-canvas .flex.justify-around{flex-wrap:wrap}
+ .practical-canvas button{min-height:42px;white-space:normal}
+ .practical-canvas input[type=range]{min-height:30px}
+ .practical-canvas .osmosis-layout>div{width:100%}
+}
+
+.single-drop{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ .flow-drop{animation:titration-fall .34s ease-in infinite}
+ .single-drop{animation:titration-fall .36s ease-in}
+ @keyframes titration-fall{from{opacity:1;transform:translateY(0)}90%{opacity:1}to{transform:translateY(86px);opacity:0}}
+}

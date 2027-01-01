@@ -1,3 +1,4 @@
+import { StudyTerm, CalculatorWelcome } from '@/growth/StudyTerm';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { challenges } from '../growth/pilot';
@@ -234,6 +235,7 @@ function usePWAInstall() {
       setIsInstallable(false);
     }
 
+    setIsInstallable(false);
     setDeferredPrompt(null);
     return outcome === 'accepted';
   }, [deferredPrompt]);
@@ -342,11 +344,13 @@ function StatItem({ stat, index, inView }: { stat: typeof stats[0]; index: numbe
 interface LandingHeaderProps {
   onOpenAuth: (mode: 'login' | 'register') => void;
   isScrolled: boolean;
+  isMobileMenuOpen: boolean;
+  setIsMobileMenuOpen: (open:boolean) => void;
+  installState: ReturnType<typeof usePWAInstall>;
 }
 
-function LandingHeader({ onOpenAuth, isScrolled }: LandingHeaderProps) {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const { isInstallable, install } = usePWAInstall();
+function LandingHeader({ onOpenAuth, isScrolled, isMobileMenuOpen, setIsMobileMenuOpen, installState }: LandingHeaderProps) {
+  const { isInstallable, install } = installState;
 
   return (
     <header
@@ -485,17 +489,13 @@ function FloatingCTA({ onOpenAuth, isVisible }: FloatingCTAProps) {
 }
 
 // PWA Install Banner
-function PWAInstallBanner() {
-  const { isInstallable, isInstalled, install } = usePWAInstall();
-  const [isDismissed, setIsDismissed] = useState(false);
-
-  if (!isInstallable || isDismissed || isInstalled) return null;
+function PWAInstallBanner({install, dismiss}: {install:()=>Promise<boolean>;dismiss:()=>void}) {
 
   return (
     <div className="fixed bottom-6 left-6 right-6 md:left-auto md:right-6 md:w-96 z-50 animate-slide-up">
       <div className="relative bg-gradient-to-r from-slate-900 to-slate-800 rounded-2xl p-5 shadow-2xl border border-white/10">
         <button
-          onClick={() => setIsDismissed(true)}
+          onClick={dismiss}
           className="absolute top-3 right-3 p-1 text-white/50 hover:text-white transition-colors"
           aria-label="Dismiss install prompt"
         >
@@ -724,7 +724,10 @@ const audienceTabs = [
 type PreviewMode = 'chat' | 'whiteboard' | 'voice' | 'focus';
 const PREVIEW_MODES: PreviewMode[] = ['chat', 'whiteboard', 'voice', 'focus'];
 
-export function LandingPage({ onLabIntent }: { onLabIntent?: (slug?: DemoSlug) => void } = {}) {
+export function LandingPage({ onLabIntent, firstVisit=false }: { onLabIntent?: (slug?: DemoSlug) => void; firstVisit?:boolean } = {}) {
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [installDismissed, setInstallDismissed] = useState(false);
+  const installState = usePWAInstall();
   const mousePosition = useMouseParallax(0.02);
   const scrollState = useScrollState();
   // Keep both interactive previews clear of the install and free trial prompts.
@@ -733,12 +736,13 @@ export function LandingPage({ onLabIntent }: { onLabIntent?: (slug?: DemoSlug) =
     const previews = document.getElementById('practice-previews');
     if (!previews || !('IntersectionObserver' in window)) return;
     const observer = new IntersectionObserver(([entry]) => setPreviewVisible(entry.isIntersecting), {
-      rootMargin: '0px 0px 360px 0px',
+      rootMargin: firstVisit ? '0px 0px -1px 0px' : '0px 0px 360px 0px',
     });
     observer.observe(previews);
     return () => observer.disconnect();
-  }, []);
+  }, [firstVisit]);
   const heroRef = useInView(0.1);
+  const offerRef = useInView(0.08);
   const statsRef = useInView(0.3);
   const modesRef = useInView(0.2);
   const featuresRef = useInView(0.2);
@@ -758,6 +762,11 @@ export function LandingPage({ onLabIntent }: { onLabIntent?: (slug?: DemoSlug) =
 
   // Auth modal state
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const promptsBlocked = showAuthModal || isMobileMenuOpen || previewVisible;
+  const [skipWelcome, setSkipWelcome] = useState(false);
+  useEffect(() => {
+    if (showAuthModal || isMobileMenuOpen || offerRef.inView) setSkipWelcome(true);
+  }, [showAuthModal, isMobileMenuOpen, offerRef.inView]);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
 
   // AI Classroom preview mode toggle with auto-cycle
@@ -981,7 +990,8 @@ export function LandingPage({ onLabIntent }: { onLabIntent?: (slug?: DemoSlug) =
       `}</style>
 
       {/* Header */}
-      <LandingHeader onOpenAuth={handleOpenAuth} isScrolled={scrollState.isHeaderScrolled} />
+      <LandingHeader onOpenAuth={handleOpenAuth} isScrolled={scrollState.isHeaderScrolled}
+        isMobileMenuOpen={isMobileMenuOpen} setIsMobileMenuOpen={setIsMobileMenuOpen} installState={installState} />
 
       {/* Auth Modal */}
       <AuthModal
@@ -1136,6 +1146,10 @@ export function LandingPage({ onLabIntent }: { onLabIntent?: (slug?: DemoSlug) =
       <div id="practice-previews">
         <TelegramPractice />
         <LabShowcase onContinue={openExperiment} />
+        <nav aria-label="Science practical guides" className="flex flex-wrap justify-center gap-4 bg-slate-950 px-4 py-6">
+          {['Biology','Chemistry','Physics'].map(subject=><Link key={subject} className="text-teal-200 underline underline-offset-4" to={'/science-practicals/'+subject.toLowerCase()+'/'}>{subject} practicals</Link>)}
+        </nav>
+        <div ref={offerRef.ref} className="bg-slate-950 px-3 py-3" data-offer-visible={offerRef.inView}><StudyTerm /></div>
       </div>
 
       {/* Stats Section */}
@@ -3707,7 +3721,7 @@ export function LandingPage({ onLabIntent }: { onLabIntent?: (slug?: DemoSlug) =
                 <Crown className="w-6 h-6 sm:w-7 sm:h-7 text-secondary" />
               </div>
               <h3 className="text-xl sm:text-2xl font-bold text-white mb-1 sm:mb-2">Student</h3>
-              <p className="text-white/50 text-sm sm:text-base mb-4 sm:mb-6">Full access for students</p>
+              <Link to="/pricing?months=5" className="block text-teal-200 text-sm underline mb-4">Choose 1–12 months · Free calculator at 5+</Link>
               <div className="flex items-baseline mb-1 sm:mb-2">
                 <span className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white">{PRICING_CONFIG.plans.student.monthlyPrice}</span>
                 <span className="text-lg sm:text-xl text-white/50 ml-2">{PRICING_CONFIG.currency}/mo</span>
@@ -4205,10 +4219,11 @@ export function LandingPage({ onLabIntent }: { onLabIntent?: (slug?: DemoSlug) =
         </div>
       </footer>
 
-      <div hidden={previewVisible}>
-        <PWAInstallBanner />
-        <FloatingCTA onOpenAuth={handleOpenAuth} isVisible={scrollState.showFloatingCTA} />
-      </div>
+      {/* Reserve a single prompt slot. Dismissing an offer must not reveal another one. */}
+      {firstVisit ? (!skipWelcome && <CalculatorWelcome blocked={promptsBlocked} />) :
+        !promptsBlocked && !installDismissed && (installState.isInstallable && !installState.isInstalled
+          ? <PWAInstallBanner install={installState.install} dismiss={()=>setInstallDismissed(true)} />
+          : <FloatingCTA onOpenAuth={handleOpenAuth} isVisible={scrollState.showFloatingCTA} />)}
     </div>
   );
 }

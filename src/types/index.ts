@@ -1910,6 +1910,7 @@ export * from './counselorReports';
 // =============================================
 
 export interface SubscriptionPlan {
+  flexibleMonths?: boolean;
   id: string;
   name: string;
   description?: string;

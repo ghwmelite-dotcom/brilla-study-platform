@@ -1,3 +1,5 @@
+import { studentCheckoutReady } from './student-checkout';
+import { monthlyId } from '../../shared/studentTerms';
 import { Hono } from 'hono';
 import { verify } from 'hono/jwt';
 import { requireAuth } from './auth-middleware';
@@ -8,8 +10,11 @@ import { getDemoDataFlags } from './demoUtils';
 
 // Types for Cloudflare bindings
 interface Env {
+  ENVIRONMENT?: string;
   DB: D1Database;
   JWT_SECRET: string;
+  PAYSTACK_SECRET_KEY?: string;
+  PAYSTACK_WEBHOOK_SECRET?: string;
 }
 
 // Context variables set by requireAuth
@@ -99,6 +104,7 @@ subscriptionsApp.get('/plans', async (c) => {
         ...plan,
         features: JSON.parse((plan.features as string) || '[]'),
         userType: plan.user_type,
+        ...(plan.id === monthlyId ? { flexibleMonths: studentCheckoutReady(c.env) } : {}),
       }))
       .filter((plan: Record<string, unknown>) => {
         // Admins see every tier (user management can assign any tier)
@@ -114,6 +120,32 @@ subscriptionsApp.get('/plans', async (c) => {
     console.error('Fetch plans error:', error);
     return c.json({ success: false, error: 'Failed to fetch plans' }, 500);
   }
+});
+
+// Each paid transaction is its own collection ticket. No tickets for legacy,
+ // pending, failed or refunded purchases. The random transaction UUID is private.
+const giftWhere = `status='success' AND settlement_applied_at IS NOT NULL
+  AND plan_type='student' AND json_extract(CASE WHEN json_valid(metadata) THEN metadata ELSE '{}' END,
+  '$.calculatorPickup')='Accra'`;
+subscriptionsApp.get('/calculators', async c => {
+  const { results } = await c.env.DB.prepare(`
+    SELECT id, settlement_applied_at AS paidAt, json_extract(metadata,'$.collectedAt') AS collectedAt
+    FROM payment_transactions WHERE user_id=? AND ${giftWhere} ORDER BY settlement_applied_at DESC
+  `).bind(c.get('userId')).all();
+  c.header('Cache-Control','private, no-store');
+  return c.json({success:true, data:results});
+});
+
+subscriptionsApp.post('/calculators/collect', async c => {
+  if (c.get('userRole') !== 'admin') return c.json({success:false},403);
+  const {id} = await c.req.json();
+  if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/i.test(id)) return c.json({success:false},400);
+  const result = await c.env.DB.prepare(`
+    UPDATE payment_transactions SET metadata=json_set(metadata,
+      '$.collectedAt',datetime('now'),'$.collectedBy',?)
+    WHERE id=? AND ${giftWhere} AND json_extract(metadata,'$.collectedAt') IS NULL
+  `).bind(c.get('userId'),id).run();
+  return result.meta.changes === 1 ? c.json({success:true}) : c.json({success:false},409);
 });
 
 // Get current subscription status

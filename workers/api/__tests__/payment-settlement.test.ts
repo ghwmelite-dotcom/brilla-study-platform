@@ -1,3 +1,4 @@
+import {subscriptionsApp} from '../subscriptions';
 import {readFileSync} from 'node:fs';
 import {sponsorRoutes} from '../sponsors';
 import worker from '../index';
@@ -705,4 +706,50 @@ describe('subscription payment settlement', () => {
   });
 
 
+});
+
+describe('student prepayment and pickup',()=>{
+  it.each(Array.from({length:12},(_,i)=>i+1))('settles %i months once and issues only qualifying tickets', async months=>{
+    const {sqlite,db}=growthFixture();
+    sqlite.exec(`UPDATE subscription_tiers SET price_monthly=50 WHERE id='tier_student_monthly';
+      INSERT INTO subscription_tiers(id,ai_grading_quota,price_yearly,price_monthly) VALUES('tier_student_yearly',-1,480,NULL);
+      INSERT INTO users(id,role) VALUES('staff','admin');`);
+    const env={DB:db,JWT_SECRET:'local-only',PAYSTACK_SECRET_KEY:'sk_test_mock',PAYSTACK_WEBHOOK_SECRET:'sk_test_mock',APP_URL:'https://example.org'};
+    const headers=async(userId:string)=>({Authorization:'Bearer '+await sign({userId},env.JWT_SECRET,'HS256')});
+    const annual=months===12;
+    const quotedPesewas=annual?48000:5000*months;
+    vi.stubGlobal('fetch', vi.fn(async (_,options)=>{
+      const {reference,amount}=JSON.parse(options.body);
+      expect(amount).toBe(quotedPesewas);
+      return Response.json({status:true,data:{reference,authorization_url:'https://checkout.paystack.com/mock',access_code:'mock'}});
+    }));
+    const start=await paymentsApp.request('/initialize',{method:'POST',headers:await headers('learner'),
+      body:JSON.stringify({planId:annual?'tier_student_yearly':'tier_student_monthly',quotedPesewas,
+        billingCycle:annual?'yearly':months===1?'monthly':'prepaid',months:annual||months===1?undefined:months})},env);
+    expect(start.status).toBe(200);
+    const {data:{reference}}=await start.json() as {data:{reference:string}};
+    const tickets=async(user='learner')=>(await (await subscriptionsApp.request('/calculators',{headers:await headers(user)},env)).json() as {data:{id:string}[]}).data;
+    expect(await tickets()).toEqual([]);
+    const verify=()=>settleVerifiedSubscriptionPayment(db,{...verifiedSuccess,reference,amount:quotedPesewas},'webhook');
+    const now=new Date();
+    expect((await verify()).outcome).toBe('applied');
+    await verify();
+    const student=sqlite.prepare("SELECT * FROM users WHERE id='learner'").get() as {subscription_expires_at:string,ai_grading_credits:number};
+    const end=new Date(student.subscription_expires_at);
+    expect((end.getUTCFullYear()-now.getUTCFullYear())*12+end.getUTCMonth()-now.getUTCMonth()).toBe(months);
+    expect(student.ai_grading_credits).toBe(annual?-1:months*10);
+    const gifts=await tickets();
+    expect(gifts).toHaveLength(months>=5?1:0);
+    expect(await tickets('user_1')).toEqual([]);
+    if(gifts.length){
+      const collect=async(user:string)=>subscriptionsApp.request('/calculators/collect',{method:'POST',headers:await headers(user),body:JSON.stringify({id:gifts[0].id})},env);
+      expect((await collect('learner')).status).toBe(403);
+      if(months===6){
+        sqlite.prepare("UPDATE payment_transactions SET status='refunded' WHERE reference=?").run(reference);
+        expect(await tickets()).toEqual([]);
+      }else expect((await collect('staff')).status).toBe(200);
+      expect((await collect('staff')).status).toBe(409);
+    }
+    sqlite.close();
+  });
 });

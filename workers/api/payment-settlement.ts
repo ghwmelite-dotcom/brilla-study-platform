@@ -1,3 +1,4 @@
+import { isFlexibleTerm, monthlyId } from '../../shared/studentTerms';
 const PAYSTACK_API = 'https://api.paystack.co';
 const DEFAULT_RECONCILIATION_LIMIT = 25;
 
@@ -149,11 +150,11 @@ function paymentContext(row: PaymentSettlementRow): SettledPaymentContext {
   };
 }
 
-function calculateExpiry(billingCycle: 'monthly' | 'yearly'): string {
+function calculateExpiry(months: number): string {
   const expiry = new Date();
   // Clamp to the last day of the target month (including leap days).
   const day = expiry.getUTCDate();
-  expiry.setUTCMonth(expiry.getUTCMonth() + (billingCycle === 'yearly' ? 12 : 1), 1);
+  expiry.setUTCMonth(expiry.getUTCMonth() + months, 1);
   const end = new Date(expiry);
   end.setUTCMonth(end.getUTCMonth() + 1, 0);
   expiry.setUTCDate(Math.min(day, end.getUTCDate()));
@@ -265,7 +266,19 @@ export async function settleVerifiedSubscriptionPayment(
     return { outcome: schoolResult.outcome, context, planId: row.plan_id, expiresAt: schoolResult.seatExpiresAt };
   }
 
-  const expiresAt = calculateExpiry(row.billing_cycle);
+  // Trust only our checkout reservation, never values echoed by the provider.
+  let months = row.billing_cycle === 'yearly' ? 12 : 1;
+  let credits = row.ai_grading_quota;
+  if (row.plan_id === monthlyId && row.billing_cycle === 'monthly' && row.user_type === 'student') {
+    let term: unknown;
+    try { term = JSON.parse(row.metadata || '{}')?.prepaidMonths; } catch { /* legacy transaction */ }
+    if (term !== undefined) {
+      if (!isFlexibleTerm(term)) throw new Error('Invalid stored subscription duration');
+      months = term;
+      if (credits > 0) credits *= term;
+    }
+  }
+  const expiresAt = calculateExpiry(months);
   const guard = `
     EXISTS (
       SELECT 1 FROM payment_transactions guard_tx
@@ -289,8 +302,8 @@ export async function settleVerifiedSubscriptionPayment(
     `).bind(
       row.plan_id,
       expiresAt,
-      row.ai_grading_quota,
-      row.ai_grading_quota,
+      credits,
+      credits,
       row.user_id,
       row.reference,
     ),
@@ -313,7 +326,7 @@ export async function settleVerifiedSubscriptionPayment(
         AND settlement_applied_at IS NULL
         AND status NOT IN ('success', 'refunded')
         AND NOT (${historicalExpirySql})
-    `).bind(serializeProviderSummary(providerTransaction), source, expiresAt, row.ai_grading_quota, row.reference),
+    `).bind(serializeProviderSummary(providerTransaction), source, expiresAt, credits, row.reference),
   ];
 
   if (source === 'webhook') {

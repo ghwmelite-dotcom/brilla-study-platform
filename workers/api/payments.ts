@@ -1,3 +1,5 @@
+import { studentCheckoutReady } from './student-checkout';
+import { annualId, giftMinimum, isFlexibleTerm, monthlyId } from '../../shared/studentTerms';
 import { sponsorRoutes } from './sponsors';
 import { Hono } from 'hono';
 import { requireAuth } from './auth-middleware';
@@ -23,6 +25,7 @@ import {
 
 // Types for Cloudflare bindings
 interface Env {
+  ENVIRONMENT?: string;
   DB: D1Database;
   JWT_SECRET: string;
   PAYSTACK_SECRET_KEY: string;
@@ -252,7 +255,13 @@ paymentsApp.get('/plans', async (c) => {
 paymentsApp.post('/initialize', requireAuth, async (c) => {
   try {
     const userId = c.get('userId') as string;
-    const { planId, billingCycle } = await c.req.json();
+    const { planId, billingCycle: requestedCycle, months, quotedPesewas } = await c.req.json();
+    // Older Workers reject 'prepaid' instead of silently selling one month.
+    const prepaid = requestedCycle === 'prepaid';
+    if (prepaid ? planId !== monthlyId || !isFlexibleTerm(months) : months !== undefined) {
+      return c.json({ success: false, error: 'Invalid prepaid student term' }, 400);
+    }
+    const billingCycle = prepaid ? 'monthly' : requestedCycle;
 
     if (typeof planId !== 'string' || !planId || !['monthly', 'yearly'].includes(billingCycle)) {
       return c.json({ success: false, error: 'Plan ID and billing cycle required' }, 400);
@@ -277,18 +286,27 @@ paymentsApp.post('/initialize', requireAuth, async (c) => {
       return c.json({ success: false, error: 'Plan not found' }, 404);
     }
 
-    // Calculate amount based on billing cycle
+    if (prepaid && user.role !== 'student') return c.json({ success: false, error: 'Student plan required' }, 403);
+    const duration = prepaid ? months : billingCycle === 'yearly' ? 12 : 1;
+    const calculator = user.role === 'student' && duration >= giftMinimum &&
+      (prepaid || planId === annualId);
     const amount = billingCycle === 'yearly'
       ? (plan.price_yearly as number)
-      : (plan.price_monthly as number);
+      : (plan.price_monthly as number) * duration;
 
-    if (!amount || amount <= 0) {
+    if (!Number.isFinite(amount) || amount <= 0) {
       return c.json({ success: false, error: 'Invalid plan price' }, 400);
     }
 
     // Convert to pesewas (Paystack uses smallest currency unit)
     const amountInPesewas = Math.round(amount * 100);
 
+    if ((prepaid || quotedPesewas !== undefined) && quotedPesewas !== amountInPesewas) {
+      return c.json({ success: false, error: 'Prices changed. Refresh the plan and check the total.' }, 409);
+    }
+    if ((planId === monthlyId || planId === annualId) && !studentCheckoutReady(c.env)) {
+      return c.json({ success: false, error: 'Student checkout is temporarily unavailable.' }, 503);
+    }
     // Generate unique reference
     const reference = generateReference('SUB');
 
@@ -339,7 +357,9 @@ paymentsApp.post('/initialize', requireAuth, async (c) => {
       planId,
       user.role,
       billingCycle,
-      JSON.stringify({ discountPercent, originalAmount: amount }),
+      JSON.stringify({ discountPercent, originalAmount: amount,
+        ...(prepaid ? { prepaidMonths: duration } : {}),
+        ...(calculator ? { calculatorPickup: 'Accra' } : {}) }),
       userId,
       userId,
     ).run();
@@ -396,6 +416,7 @@ paymentsApp.post('/initialize', requireAuth, async (c) => {
         userId,
         planId,
         billingCycle,
+        duration,
         transactionId,
         discountPercent,
       }
@@ -453,13 +474,18 @@ paymentsApp.get('/verify/:reference', requireAuth, async (c) => {
     }
 
     const transaction = await c.env.DB.prepare(`
-      SELECT user_id, status, settlement_applied_at
+      SELECT user_id, status, settlement_applied_at, plan_id,
+        json_extract(CASE WHEN json_valid(metadata) THEN metadata ELSE '{}' END,'$.prepaidMonths') AS months,
+        json_extract(CASE WHEN json_valid(metadata) THEN metadata ELSE '{}' END,'$.grantedExpiry') AS expiry
       FROM payment_transactions
       WHERE reference = ?
     `).bind(reference).first<{
       user_id: string;
       status: string;
       settlement_applied_at: string | null;
+      plan_id: string;
+      months: number | null;
+      expiry: string | null;
     }>();
 
     // SECURITY: 404 avoids leaking valid transaction references across users.
@@ -467,13 +493,15 @@ paymentsApp.get('/verify/:reference', requireAuth, async (c) => {
       return c.json({ success: false, error: 'Transaction not found' }, 404);
     }
 
+    const months = transaction.plan_id === annualId ? 12 :
+      transaction.plan_id === monthlyId ? transaction.months ?? 1 : undefined;
     if (transaction.status === 'refunded') {
       return c.json({ success: false, error: 'Payment has been refunded', data: { status: 'refunded' } }, 409);
     }
     if (transaction.status === 'success' || transaction.settlement_applied_at) {
       return c.json({
         success: true,
-        data: { reference, status: 'success', alreadyVerified: true },
+        data: { reference, status: 'success', alreadyVerified: true, months, planId: transaction.plan_id, expiresAt: transaction.expiry },
       });
     }
 
@@ -546,6 +574,7 @@ paymentsApp.get('/verify/:reference', requireAuth, async (c) => {
         reference,
         status: 'success',
         alreadyVerified: settlement.outcome === 'already_applied',
+        months,
         planId: settlement.planId,
         expiresAt: settlement.expiresAt,
       },
