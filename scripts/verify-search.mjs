@@ -22,7 +22,12 @@ const live = process.env.VITE_DEPLOYMENT_TARGET === 'production' &&
   (!process.env.CF_PAGES_BRANCH || process.env.CF_PAGES_BRANCH === 'main')
 const links = new Map()
 const topicPages = paths.filter(path => !path.startsWith('/revision/videos/') && /^\/revision\/[^/]+\/[^/]+\/$/.test(path))
-assert(topicPages.length >= 21, 'Missing topic lessons')
+assert(topicPages.length >= 29, 'Missing topic lessons')
+for (const path of ['/revision/bece-computing/', '/revision/bece-social-studies/']) {
+  assert(paths.includes(path) && topicPages.some(p=>p.startsWith(path)), 'Missing guide or lesson ' + path)
+}
+const agriculture = '/revision/wassce-agricultural-science/'
+assert.equal(paths.includes(agriculture+'waterlogging-and-drainage/'), paths.includes(agriculture))
 const filmed = topicPages.filter(p => read(p.slice(1)+'index.html').includes('https://www.youtube.com/shorts/'))
 assert(filmed.length >= 4, 'Missing original video lessons')
 const titles = new Set()
@@ -86,6 +91,9 @@ for (const url of urls) {
     assert(doc.title.startsWith('Brilla Prep | '))
   }
   assert(JSON.parse(one('#brilla-schema').textContent)['@graph'].some(item => item['@type'] === 'WebPage' && item.url === url))
+  if (path === '/revision/bece-integrated-science/') {
+    assert.equal(doc.querySelectorAll('#changes-of-state details').length, 2)
+  }
   if (path === '/nsmq') {
     assert.equal(doc.querySelectorAll('#science-riddles details').length, 2)
     for (const id of ['waves','ions']) {
