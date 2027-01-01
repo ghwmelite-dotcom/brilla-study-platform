@@ -2,6 +2,7 @@ import {MinuteHub} from '@/components/dashboard/MinuteHub';
 import { challenges } from '../growth/pilot';
 import { warsDay } from '../../shared/wars';
 import { ghToday } from '../../shared/calendar';
+import {catalogue} from '../growth/coach';
 import {DailyGoal, milestones} from '@/growth/DailyGoal';
 import { BrieSuggestion, drillPath, StudyBrief, useStudyPulse } from '@/growth/StudyBrief';
 import {recentExams,owner,validPath} from '@/lib/examRecovery';
@@ -89,6 +90,8 @@ export function DashboardPage() {
   const pulse = useStudyPulse(user?.role === 'student' && progress.ownerId === user.id &&
     !progress.isLoading && !progress.error ? user.id : undefined, currentExamType);
   const rec = pulse?.recommendation;
+  const track = currentExamType.toUpperCase();
+  const priority = rec ? catalogue(track).indexOf(rec.subject.replace(/^Core Mathematics$/, 'Mathematics')) : -1;
   const { fetchProgress, reset } = progress;
   useEffect(() => {
     if (user && user.role !== 'admin' && user.role !== 'parent') {
@@ -245,6 +248,7 @@ export function DashboardPage() {
               {rec ? 'Practise ' + rec.count + (rec.count === 1 ? ' question' : ' questions') : focus ? 'Practice this topic' : 'Choose a subject'}
             </Link>
             {rec && <BrieSuggestion rec={rec} owner={user.id}/>}
+            {['BECE','WASSCE','NSMQ'].includes(track) && <a className="inline-flex min-h-12 items-center text-primary-700 underline" href={'/study-planner#'+track+(priority>=0?'-'+priority:'')}>{priority>=0?'Plan extra time for '+rec?.subject:'Build my study week'}</a>}
             <Link className="inline-flex min-h-12 items-center text-primary-700 underline" to="/practice">All practice modes</Link>
             <a href="#practice-milestones" className="inline-flex min-h-12 items-center text-primary-700 underline">Milestones</a>
           </div>

@@ -25,13 +25,60 @@ const pages:readonly (readonly [string,string,string,string,React.ReactNode])[]=
  <><h2>Email the support team</h2><p>{mail}</p><h2>What to include</h2><ul><li>For a lesson correction, share the page link, question and step that needs checking.</li><li>For an access issue, name the page and describe the error. Include the device and browser if relevant.</li><li>For a school enquiry, describe the subject and year group. See our <a href="/schools">teacher resources</a>.</li></ul>
  <p>Keep passwords, PINs, payment codes and candidate details private. If you attach a screenshot, hide personal information first.</p>
  <p>Read the <a href="/editorial-standards">correction process</a> or compare <a href="/pricing">study plans</a>.</p></>],
- ['/study-planner','Free BECE, WASSCE and NSMQ study planner','Plan seven days of revision','Choose two subjects, a daily time budget and a starting day to make a free printable revision timetable for your week in Ghana.',
- <><h2>Build a weekly timetable</h2><p>Use the first slot for a topic you missed and the second for a subject you want to retain. This timetable runs on your device.</p>
- <form id="weekForm"><label>First topic<input maxLength={55} required defaultValue="Maths"/></label><label>Second topic<input maxLength={55} required defaultValue="Science"/></label>
- <label>Minutes per day<input type="number" min="10" max="180" step="5" defaultValue="30" required/></label>
- <label>Start on<select>{['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map(x=><option key={x}>{x}</option>)}</select></label>
- <button>Build my week</button></form><ol id="weekResult" aria-live="polite"></ol>
- <h2>A simple routine</h2><p>Alternate the two topics for six days. Each day, use the last five minutes to explain a mistake. On day seven, retest yourself on both. Print your plan using your browser’s print menu.</p><p><a href="/readiness">Choose a free practice check</a> or <a href="/study-minute">try the daily question</a>.</p></>]
+ ['/study-planner','Free BECE, WASSCE and NSMQ study planner','AI Study Coach','Build a week around your exam. Check your weak spots, make up missed work and ask Brie for a worked example.',
+ <>
+  <div id="planner">
+   <aside>
+    <form id="weekForm">
+     <h2>Plan your week</h2>
+     <fieldset><legend>Exam</legend><div id="tracks"></div></fieldset>
+     <fieldset><legend>Subjects <span id="selectionCount"></span></legend><div id="choices"></div></fieldset>
+     <label id="moreSubjects">More subjects · self-study<select id="suggested"/></label><details id="extra"><summary>Add your own subject</summary>
+      <label>Subject or topic<input id="custom" maxLength={48} placeholder="e.g. Economics"/></label>
+      <button id="addSubject" type="button">Add subject</button>
+      <p>Custom subjects use your own notes and questions.</p>
+     </details>
+     <label>Give extra time to<select id="focusSubject"/></label>
+     <div className="timing"><label>Start date<input type="date" required id="start" min="2020-01-01" max="2099-12-24"/></label>
+     <label>Daily study time<select id="minutes">{[10,15,20,30,45,60,90,120,150,180].map(n=><option key={n} value={n}>{n} min</option>)}</select></label></div>
+     <label>Exam date <span className="optional">(optional)</span><input type="date" id="examDate" min="2020-01-02" max="2099-12-31"/></label>
+     <p id="planNote" role="status"></p>
+     <button className="build" id="createWeek">Build my week</button>
+    </form>
+    <p id="local"></p>
+    <button type="button" id="forget">Clear this device’s plan</button>
+   </aside>
+   <section id="weekView" aria-label="Your study timetable">
+    <div className="planTop"><div><span id="range"></span><h2 id="planTitle" tabIndex={-1}>Seven days of practice</h2></div><button type="button" id="printWeek">Print week</button></div>
+    <div id="progressLine"><progress id="progress" max="14" value="0" aria-label="Sessions completed"/><span id="progressLabel"></span></div>
+    <div id="weekResult" aria-label="Choose a day"></div>
+    <div id="coachNote"></div>
+    <details className="coachBox" id="checkPanel"><summary>Check your starting point</summary>
+     <p>Try three questions in a subject. Your first answers help set study time for upcoming sessions.</p>
+     <label>Diagnostic subject<select id="checkSubject"></select></label><div id="checkQuiz"></div>
+    </details>
+    <div id="sessions"></div>
+    <p role="status" id="update"></p>
+    <div className="planEnd"><button type="button" id="nextDay">Next day</button><button type="button" id="newWeek">Plan next week</button></div>
+    <details className="coachBox" id="forecast"><summary>Readiness &amp; achievements</summary><div id="evidence"></div>
+     <a href="/my-plan">Open my account study plan</a></details>
+    <details className="coachBox"><summary>Study reminders &amp; Telegram</summary>
+     <label>Study time in Ghana<input type="time" id="alertTime" defaultValue="17:00"/></label>
+     <p>Import this week into your calendar for reminders five minutes before each session. Import once and replace old events if you change your plan.</p>
+     <button type="button" id="downloadWeek">Download calendar</button>
+     <p>Review your selected day’s subjects and times in Telegram before sending. Scores stay private.</p>
+     <button type="button" id="telegram">Share this day on Telegram</button>
+    </details>
+    <details className="coachBox"><summary>Parent view</summary>
+     <p>This device’s weekly summary stays here. Linked parents can also view authorised account progress in their own dashboard.</p>
+     <div id="family"></div>
+     <a href="/parent">Open parent dashboard</a>
+    </details>
+    <div id="printList"></div>
+   </section>
+  </div>
+  <noscript><p>Enable JavaScript for the timetable, or <a href="/readiness">choose a free subject quiz</a>.</p></noscript>
+ </>]
 ] as const
 
 export function trustPages(videos:Pick<SearchPage,'path'|'heading'>[]=[]):SearchPage[]{
@@ -40,7 +87,19 @@ export function trustPages(videos:Pick<SearchPage,'path'|'heading'>[]=[]):Search
   path,heading,description,title:name+' | Brilla Prep',
   markup:renderToStaticMarkup(<main id="main-content" className="bpInfo" lang="en-GH">
    <nav><a href="/"><img width="36" height="36" alt="" src="/icons/icon-192x192.png"/>Brilla Prep</a><a href="/revision/videos/">Video lessons</a></nav>
-   <header><small>BRILLA PREP &nbsp; / &nbsp; GHANA</small><h1>{heading}</h1><p>{description}</p></header>
+   <header><div><small>{path==='/study-planner'?'Brilla Prep   /   Study planner':'BRILLA PREP   /   GHANA'}</small><h1>{heading}</h1><p>{description}</p></div>
+   {path==='/study-planner'&&<svg viewBox="0 0 305 164" fill="none" aria-hidden="true">
+    <g transform="rotate(-8 155 80)" strokeLinejoin="round">
+     <path d="M34 46Q92 22 153 48Q215 22 274 46V140Q212 119 153 144Q93 119 34 140Z" fill="var(--mint)" stroke="var(--mint)" strokeWidth="10"/>
+     <path d="M34 34Q92 10 153 36Q215 10 274 34V128Q212 107 153 132Q93 107 34 128Z" fill="var(--paper)"/>
+     <path d="M153 36V132" stroke="var(--line)" strokeWidth="5"/>
+     <path d="M57 49Q90 40 130 50M57 65Q90 56 130 66M57 81Q90 72 130 82M57 97Q80 90 98 93" stroke="var(--teal)" strokeWidth="4" strokeLinecap="round"/>
+     <path d="M176 88V69H190V88M199 85V54H213V85M222 85V40H236V85" fill="var(--gold)"/>
+     <path d="M176 105Q211 94 250 102" stroke="var(--ink)" strokeWidth="4" strokeLinecap="round"/>
+     <path d="M114 120L195 57L206 71L124 134L102 140Z" fill="var(--gold)" stroke="var(--ink)" strokeWidth="3"/>
+     <path d="M102 140L114 120L124 134Z" fill="var(--ink)"/>
+    </g><path d="M40 4L46 20L61 26L46 31L40 48L34 31L18 26L34 20ZM270 106L274 119L288 124L274 128L270 141L265 128L252 124L265 119Z" fill="var(--gold)"/>
+   </svg>}</header>
    <article>{body}
     {path==='/schools'&&picks.length>0&&<section>
      <h2>Choose a question for your class</h2>

@@ -8,6 +8,7 @@ import { brandSummary } from '../../shared/searchPages';
 import { LabShowcase, type DemoSlug } from '../growth/LabShowcase';
 import { useAuthStore } from '@/stores/authStore';
 import { TelegramPractice } from '../growth/TelegramPractice';
+import { CoachFeature } from '../growth/CoachFeature';
 import {
   BookOpen,
   Brain,
@@ -1141,6 +1142,7 @@ export function LandingPage({ onLabIntent, firstVisit=false }: { onLabIntent?: (
         </div>
       </section>
 
+      <CoachFeature />
       <div id="practice-previews">
         <TelegramPractice />
         <LabShowcase onContinue={openExperiment} />
