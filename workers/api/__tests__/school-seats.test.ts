@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { sign } from 'hono/jwt';
 import worker from '../index';
 import {
@@ -203,7 +203,18 @@ function apiRequest(
 // ---------------------------------------------------------------------------
 // Code redemption state machine
 // ---------------------------------------------------------------------------
+// These redemption fixtures model active subscriptions in September 2026.
+// Keep timer callbacks real and restore the wall clock outside these suites.
+function useRedemptionClock() {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-08T12:00:00Z'));
+  });
+  afterEach(() => { vi.useRealTimers(); });
+}
+
 describe('POST /api/schools/redeem-code', () => {
+  useRedemptionClock();
   it('valid code under cap grants the seat, snapshots prior (free) entitlement, extends coverage', async () => {
     const { db, batchCalls, runs } = makeDb({ userRow: FREE_STUDENT, schoolByCode: SCHOOL });
     const res = await worker.fetch(
@@ -361,6 +372,7 @@ describe('POST /api/schools/redeem-code', () => {
 // Conflict rule (decision 6): extend-only + snapshot restore
 // ---------------------------------------------------------------------------
 describe('conflict rule: individual sub vs school seat', () => {
+  useRedemptionClock();
   it('individual paid student with LATER expiry keeps it — seat granted, tier untouched', async () => {
     const paid = {
       ...FREE_STUDENT,
