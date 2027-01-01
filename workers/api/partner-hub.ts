@@ -1,6 +1,7 @@
 import {emailRecipient,videoResults} from './partner-videos'
 import { Hono } from 'hono'
 import { requireAuth, requireAdmin } from './auth-middleware'
+import { dispatchPartnerAlert } from './partner-owner-alerts'
 import { partnerActivity } from './partner-activity'
 
 type Env = { Bindings:{DB:D1Database;JWT_SECRET:string}; Variables:{userId:string;userRole:string} }
@@ -155,6 +156,10 @@ hub.post('/me',async c=>{
  }catch(err){
   if(String(err).includes('evaluation unavailable'))return fail('Your current access has been preserved. Contact support for a plan review.')
   throw err
+ }
+ if (b.action==='claim' || b.action==='start' || b.action==='sign') {
+   const event = b.action==='claim' ? 'claimed' : b.action==='start' ? 'premium' : 'signed'
+   await dispatchPartnerAlert(c.env,event,id,task=>c.executionCtx.waitUntil(task))
  }
  return c.json({success:true})
 })

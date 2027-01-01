@@ -1,5 +1,6 @@
 import {notifyReadyEdition,deliverVideoMail} from './partner-videos'
 import partnerHub from './partner-hub';
+import { dispatchPartnerAlert, retryPartnerAlerts } from './partner-owner-alerts';
 import { decidePayout, retryPayoutAlerts } from './manual-payouts';
 import { houseId as canonicalHouse } from '../../shared/house';
 import { miniChat, studentForChat, plan, saveMinute, summary, preferences, minuteReport, reminders } from './minute';
@@ -1543,6 +1544,7 @@ publicApp.post('/auth/register', async (c) => {
     }
 
     await c.env.DB.batch(statements);
+    if (preference) await dispatchPartnerAlert(c.env, 'registered', id, task => c.executionCtx.waitUntil(task));
 
     // Attribution and rewards are best-effort side effects. They must never
     // turn a successfully committed student account into a reported failure.
@@ -13673,6 +13675,8 @@ export default {
             sendEmail(env.RESEND_API_KEY!,env.FROM_EMAIL||'noreply@brillaprep.org',email,title,html,key)) : undefined)
           .catch(()=>console.error('Monday partner alerts deferred')))
       }
+      if (env.STUDIO_TELEGRAM_HANDLE) ctx.waitUntil(retryPartnerAlerts(env)
+        .catch(() => console.error('Partner alert retry deferred')));
       if (env.STUDIO_TELEGRAM_HANDLE) ctx.waitUntil(retryPayoutAlerts(env)
         .catch(() => console.error('Withdrawal alert retry deferred')));
       if (!env.PAYMENT_WATCH || !env.RESEND_API_KEY || env.NOTIFICATION_EMAILS !== 'brillaprepgh@gmail.com') {

@@ -15,6 +15,7 @@ function fixture(){
  CREATE TABLE subscription_tiers(id TEXT,is_active INTEGER,ai_grading_quota INTEGER,features TEXT);
  INSERT INTO subscription_tiers VALUES ('tier_student_monthly',1,50,'{}');`)
  db.exec(readFileSync('database/migrations/656_partner_hub.sql','utf8'))
+ db.exec(readFileSync('database/migrations/658_partner_owner_alerts.sql','utf8'))
  const prepare=(sql:string,args:string[]=[])=>({
   bind:(...a:string[]):unknown=>prepare(sql,a),
   first:()=>db.prepare(sql).get(...args),
@@ -76,6 +77,8 @@ it('limits offers to admins and verified owners, requires two signatures and gra
  expect((await call('me','me')).pilots[0]).toMatchObject({state:'accepted',terms:expect.stringContaining('GH₵200')})
  await call('admin','admin',{id,action:'close',state:'accepted'})
  expect((await call('me','me')).pilots[0].state).toBe('closed')
+ expect(db.prepare('SELECT kind FROM partner_owner_alerts ORDER BY rowid').all().map(r=>r.kind))
+   .toEqual(['claimed','premium','signed'])
  db.exec("UPDATE users SET subscription_expires_at='2000-01-01' WHERE id='me'")
  expect(await premium()).toBe(false)
  db.close()
@@ -88,6 +91,7 @@ it('protects an existing subscription and an application cannot issue its own te
  await call('admin','admin',{id,...offer})
  db.exec("UPDATE users SET subscription_tier_id='paid' WHERE id='me'")
  await call('me','me',{id,action:'start'},400)
+ expect(db.prepare('SELECT kind FROM partner_owner_alerts').all()).toHaveLength(0)
  expect(db.prepare('SELECT trial_start FROM partner_pilots').get()?.trial_start).toBeNull()
  expect(db.prepare("SELECT subscription_tier_id FROM users WHERE id='me'").get()?.subscription_tier_id).toBe('paid')
  db.close()
