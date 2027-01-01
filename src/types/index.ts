@@ -2150,6 +2150,7 @@ export interface AffiliatePayout {
 }
 
 export interface AffiliateDashboard {
+  activity?: Array<{day:string; clicks:number; signups:number; payments:number; pesewas:number}>;
   stats: {
     totalReferrals: number;
     referralsThisMonth: number;

@@ -142,12 +142,20 @@ export function revisionPages():Plugin{
   const rewrites:string[]=[]
   if(production){
    const allowed=pages.map(p=>p.path)
-   const include=[...allowed.filter(p=>!p.startsWith('/revision/')),'/revision/*','/google-measure']
+   const include=[...allowed.filter(p=>!p.startsWith('/revision/')),'/revision/*','/google-measure','/ref/*']
    write('_routes.json',JSON.stringify({version:1,include,exclude:[]}))
    write('_worker.js',`const paths=new Set(${JSON.stringify(allowed)})
 export default {
  fetch(request,env){
   const url=new URL(request.url)
+  // The branded URL is shared by both the Scout card and the affiliate portal.
+  const invite=url.pathname.match(/^[/]ref[/]([a-z0-9]{6,10})[/]?$/i)
+  if(invite && ['GET','HEAD'].includes(request.method) && ['brillaprep.org','www.brillaprep.org'].includes(url.hostname)){
+   return new Response(null,{status:302,headers:{
+    Location:'https://brilla-api.ghwmelite.workers.dev/api/affiliates/ref/'+invite[1].toUpperCase(),
+    'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex'
+   }})
+  }
   if(url.pathname==='/google-measure'){
    // This document has no forms, user data, app bundle or history changes.
    return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Brilla Prep</title></head><body id="measurement"></body></html>',{headers:{
