@@ -1,3 +1,4 @@
+import {mountRound} from './formulaChallenge'
 import {formulas,calculate,display,working,type Formula} from '../../shared/formulaBank'
 
 const root=document.querySelector<HTMLElement>('.fb')!
@@ -6,12 +7,12 @@ const all=(selector:string)=>Array.from(root.querySelectorAll<HTMLElement>(selec
 const items=all('[data-item]')
 const search=find<HTMLInputElement>('input[type=search]')
 const clear=find<HTMLButtonElement>('[data-clear]')
-const statusText=find('[role=status]')
+const statusText=find('.fb-status')
 const saved=find<HTMLButtonElement>('[data-saved]')
 const deck=find<HTMLButtonElement>('[data-deck]')
 const filters=all('[data-filter]')
 const groups=all('[data-group]')
-const dialog=find<HTMLDialogElement>('dialog')
+const dialog=find<HTMLDialogElement>('dialog[aria-label="Formula flashcards"]')
 const key='brilla:formulas:saved:v1'
 const known=new Map(formulas.map(f=>[f.id,f]))
 let selected='0'
@@ -98,7 +99,7 @@ function tools(container:HTMLElement,f:Formula){
    const numbers=inputs.map(el=>el.valueAsNumber)
    const value=calculate(f,numbers)
    if(!Number.isFinite(value)){
-    result.textContent='Check the units and limits above. Use positive divisors and whole numbers for counts.'
+    result.textContent='Check the formula conditions, units and allowed values above.'
     return
    }
    const correct=answer&&[3,4,5,6,7,8,9,10,11,12,13,14,15,16,17].some(precision=>
@@ -186,6 +187,7 @@ if(ref&&/^[\w-]{1,64}$/.test(ref))for(const a of root.querySelectorAll<HTMLAncho
  url.searchParams.set('ref',ref)
  a.href=url.href
 }
+if(deck)mountRound(root)
 all('[data-js]').forEach(el=>{el.hidden=false})
 filter()
 openLink()

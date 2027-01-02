@@ -1,3 +1,4 @@
+import {advancedFormulas} from './advancedFormulas'
 // Keep examples, printable sheets, recall cards and calculators on one reviewed dataset.
 // Each field specifies a symbol and unit, worked value, and independent practice value.
 export const subjects = {
@@ -72,9 +73,14 @@ const records: Record<Subject, Entry[]> = {
 }
 function hypotenuse(a:number,b:number){return Math.hypot(a,b)}
 function fraction(a:number,b:number){return a<=b?percent(a,b):NaN}
-export const formulas=keys.flatMap(subject=>records[subject].map(([id,name,expression,unit,fields,solve,hint,lesson,bece])=>
+const core=keys.flatMap(subject=>records[subject].map(([id,name,expression,unit,fields,solve,hint,lesson,bece])=>
  ({id,subject,name,expression,unit,fields,solve,hint,lesson,bece})))
-export type Formula=typeof formulas[number]
+export type Formula=Omit<typeof core[number],'lesson'|'bece'> & {
+ lesson?: string
+ bece?: boolean
+ substitute?:(a:string,b:string,c:string)=>string
+}
+export const formulas:Formula[]=[...core,...advancedFormulas]
 export function calculate(f:Formula,values:number[]){
  if(values.length!==f.fields.length||values.some((v,i)=>{
    const rule=f.fields[i][3]
@@ -91,6 +97,7 @@ export const example=(f:Formula)=>display(calculate(f,f.fields.map(v=>v[1])))+' 
 // Show the actual substitution, including brackets around negative inputs.
 export function working(f:Formula,values:number[]){
  const [a,b,c]=values.map(v=>v<0?'('+v+')':String(v))
+ if(f.substitute)return f.substitute(a,b,c)
  if(f.solve===times)return a+' × '+b
  if(f.solve===ratio)return a+' ÷ '+b
  if(f.solve===percent||f.solve===fraction)return '100 × '+a+' ÷ '+b
